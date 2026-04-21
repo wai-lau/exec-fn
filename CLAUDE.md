@@ -62,7 +62,10 @@ CONTEXT UPDATE:
 DEPLOY:
 1. scp <files> $DROPLET:/tmp/
 2. ssh $DROPLET "docker cp /tmp/<file> exec-fn-api-1:/app/<file> [...]"
-3. ssh $DROPLET "docker compose -f /exec-fn/docker-compose.yml restart api"
+3. If Dockerfile, requirements.txt, entrypoint.sh, or exec-fn.cron changed:
+     ssh $DROPLET "cd /exec-fn && git pull && docker compose up -d --build"
+   Otherwise (normal restart):
+     ssh $DROPLET "docker compose -f /exec-fn/docker-compose.yml restart api"
 4. ssh $DROPLET "docker compose -f /exec-fn/docker-compose.yml logs --tail=20 api"
 
 Report logs and what context was updated.
