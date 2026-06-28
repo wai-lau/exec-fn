@@ -297,7 +297,7 @@ OS: Ubuntu 24.04 · IP: `<droplet-ip>` · Domain: `wai-lau.net`
 
 - nginx: HTTP 80 → HTTPS redirect, HTTPS 443 → localhost:8080
 - Certs: `/etc/letsencrypt/live/wai-lau.net/` (auto-renews)
-- SSH: password auth disabled, fail2ban active
+- SSH: key-only (password auth disabled), **direct root login disabled** (`PermitRootLogin no`); log in as `droplet-user` (sudo NOPASSWD) — `ssh $DROPLET`. fail2ban active.
 - Container: `restart: unless-stopped`
 
 Fresh setup: `bash bootstrap.sh`.
