@@ -42,7 +42,7 @@ function drawCoreHud() {
   if (!G.core) return;
   const c = G.core, now = performance.now();
   ctx.lineCap = "round";
-  drawTimeStop(c);
+  if (!q3d()) drawTimeStop(c); // (3D: on the floor, in the board's picture - owner rule, 2026-10-09 (wording removed))
   for (const t of G.towers) {
     const left = (t.relayUntil || 0) - (G.clock || 0);
     if (left <= 0) continue;
