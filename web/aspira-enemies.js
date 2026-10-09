@@ -9,7 +9,8 @@
 // trail a much SHORTER one (owner); only the star adds a shadow-blur glow (a
 // whole Fast wave blurring would cost too much).
 // EVERY enemy trails one now, fast the longest after the star (owner rule, 2026-10-09 (wording removed); fast was 48, the rest had none); a swarm's is short - there are hundreds
-const TRAIL = { bonus: 160, fast: 120, shield: 40, armor: 40, swarm: 24 }, TRAIL_STEP = 6, TRAIL_ALPHA = 0.55;
+const TRAIL = { bonus: 160, fast: 120, shield: 40, armor: 40 }, // swarm: none (owner: "remove tracers on swarm")
+  TRAIL_STEP = 6, TRAIL_ALPHA = 0.55;
 const BREACH_SPOKES = 24; // the most Breach spokes drawn on one enemy
 function drawStarTrail(e, size) {
   const tail = TRAIL[e.type], pts = [];
