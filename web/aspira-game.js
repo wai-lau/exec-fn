@@ -440,7 +440,7 @@ function step(dt) {
   // the game is WON when the 10th boss (wave WIN_WAVE) falls (owner)
   // (no wave after it: the field plays out, then the clear wins)
   if (G.wave >= WIN_WAVE) { if (waveClear()) { winGame(); return; } }
-  else if (!stopped && (G.nextIn <= 0 || waveClear())) { sendWave(); return; }
+  else if (!stopped && ((G.nextIn <= 0 && !bossNext()) || waveClear())) { sendWave(); return; } // a BOSS wave never comes on the timer, only on a clear field (owner rule, 2026-10-09 (wording removed))
   if (!stopped) stepSpawns(dt);
   stepEnemies(dt);
   if (G.over) return;
