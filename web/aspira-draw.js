@@ -441,7 +441,9 @@ function shakeOffset() {
 function render() { // round 4 (2026-10-09, (wording removed)): ONE draw, then the sky's circle flipped (skyFlip, aspira-bosses.js)
   bossSkyStep(); // the sky's state: phase, radius, full (aspira-bosses.js)
   const shake = shakeOffset();
-  drawScene(shake, 0); skyFlip(shake);
+  // round 5 (2026-10-11, owner: (wording removed)): the FULL sky is no pass at all - the frame drawn in the inverted
+  // palette (skyPal); only the spreading / collapsing circle is still flipped
+  if (skyPal() && !q3d()) withPalette(() => drawScene(shake, 0)); // (3D: the shader flips the bell - warpDraw) else { drawScene(shake, 0); skyFlip(shake); }
 }
 function drawScene([sx, sy], clipR) {
   ctx.setTransform(cam.k, 0, 0, cam.k, cam.ox + sx, cam.oy + sy);
