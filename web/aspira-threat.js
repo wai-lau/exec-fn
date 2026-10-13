@@ -41,7 +41,7 @@ function drawThreat() {
     // squared, so a far one stays a whisper and one about to land is loud
     const k = (1 - t / THREAT_FROM) ** 2, fade = Math.min(1, (THREAT_FROM - t) / THREAT_FADE), w = (THREAT_W_MIN + (THREAT_W_MAX - THREAT_W_MIN) * k) * (t <= AUTO_WAIT2_S ? 2 : 1); // THICKER as it nears again (owner, 2026-10-12), doubled inside auto-wait's second stage
     const al = fade * (THREAT_A_MIN + (THREAT_A_MAX - THREAT_A_MIN) * k), core = fade * k;
-    ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(e.x, e.y); threatStroke(al, w, core); // the spoke, full strength
+    // (no SPOKE - owner rule, 2026-10-12 (wording removed))
     // the RING fades fast with the angle away from its enemy (owner rule, 2026-10-12 (wording removed)): THREAT_SEG arcs, each exp(-angle / THREAT_FALL) as strong; the faint far side is skipped
     if (i >= THREAT_RINGS) return; // a RING for the closest THREAT_RINGS only (owner, 2026-10-12), spokes for all THREAT_N
     const r = Math.hypot(e.x - CX, e.y - CY), a0 = Math.atan2(e.y - CY, e.x - CX), step = 2 * Math.PI / THREAT_SEG;
