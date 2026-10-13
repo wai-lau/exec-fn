@@ -2,7 +2,7 @@
 // threatBounce (a leak, aspira-game.js); AUTO_WAIT_S and etaToCore come from aspira-ui.js
 // THE THREAT, SHOWN (owner rule, 2026-10-12 (wording removed)): each enemy within AUTO_WAIT_S of the core (the soonest THREAT_N) rings the
 // core at its own distance with a spoke out to it, fainter far off and stronger as it closes
-const THREAT_A_MIN = 0.1, THREAT_A_MAX = 0.75, THREAT_W_MIN = 1, THREAT_W_MAX = 6; // world units wide
+const THREAT_A_MIN = 0.1, THREAT_A_MAX = 0.75, THREAT_W = 3; // world units wide
 // LATER and SHARPER (owner rule, 2026-10-12 (wording removed); "increase threat ring visibility
 // when thickness increases, maybe add white ring inside amber"): from THREAT_FROM s out (was auto-wait's 6), fully in after
 // THREAT_FADE s, and a WHITE core inside the ember that grows with the width, THREAT_CORE of it, as strong as k
@@ -25,7 +25,7 @@ function drawThreatBounces() {
     const b = threatBounces[i], p = (now - b.at) / THREAT_BOUNCE_T;
     if (p >= 1) { threatBounces.splice(i, 1); continue; }
     ctx.beginPath(); ctx.arc(CX, CY, b.r + THREAT_BOUNCE_R * (1 - (1 - p) ** 3), 0, 6.283);
-    threatStroke(THREAT_A_MAX * (1 - p), THREAT_W_MAX * 2, 1 - p); // as wide as it was on contact (doubled inside AUTO_WAIT2_S)
+    threatStroke(THREAT_A_MAX * (1 - p), THREAT_W, 1 - p);
   }
 }
 function drawThreat() {
@@ -38,7 +38,7 @@ function drawThreat() {
   for (const [t, e] of near.slice(0, THREAT_N)) {
     // STRONGER and THICKER the nearer (owner rule, 2026-10-12 (wording removed)):
     // squared, so a far one stays a whisper and one about to land is loud
-    const k = (1 - t / THREAT_FROM) ** 2, fade = Math.min(1, (THREAT_FROM - t) / THREAT_FADE), w = (THREAT_W_MIN + (THREAT_W_MAX - THREAT_W_MIN) * k) * (t <= AUTO_WAIT2_S ? 2 : 1); // DOUBLE inside auto-wait's second stage
+    const k = (1 - t / THREAT_FROM) ** 2, fade = Math.min(1, (THREAT_FROM - t) / THREAT_FADE), w = THREAT_W; // ONE width, ring and spoke (owner rule, 2026-10-12 (wording removed)) - only the brightness and the white core grow
     ctx.beginPath(); ctx.arc(CX, CY, Math.hypot(e.x - CX, e.y - CY), 0, 6.283); ctx.moveTo(CX, CY); ctx.lineTo(e.x, e.y);
     threatStroke(fade * (THREAT_A_MIN + (THREAT_A_MAX - THREAT_A_MIN) * k), w, fade * k);
   }
