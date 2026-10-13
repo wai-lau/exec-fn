@@ -447,7 +447,7 @@ function step(dt) {
   // (no wave after it: the field plays out, then the clear wins)
   if (G.wave >= WIN_WAVE) { if (waveClear()) { winGame(); return; } }
   // ...and not while the boss's inverted sky is still CLOSING (owner rule, 2026-10-09 (wording removed); bossInv runs in the UI's render, so the simulator never waits)
-  else if (!stopped && bossInv.phase !== "out" && ((G.nextIn <= 0 && !bossNext()) || waveClear())) { sendWave(); return; } // a BOSS wave never comes on the timer, only on a clear field (owner rule, 2026-10-09 (wording removed))
+  else if (!stopped && bossInv.phase !== "out" && !afterBoss() && ((G.nextIn <= 0 && !bossNext()) || waveClear())) { sendWave(); return; } // a BOSS wave never comes on the timer, only on a clear field (owner rule, 2026-10-09 (wording removed))
   if (!stopped) { stepSpawns(dt); stepFleetQ(dt); } // a boss fleet still riding in (aspira-bosses.js)
   stepEnemies(dt);
   if (G.over) return;
