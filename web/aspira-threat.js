@@ -8,7 +8,7 @@ const THREAT_A_MIN = 0.1, THREAT_A_MAX = 0.75, THREAT_W = 3; // world units wide
 // THREAT_FADE s, and a WHITE core inside the ember that grows with the width, THREAT_CORE of it, as strong as k
 const THREAT_FROM = 4, THREAT_FADE = 0.4, THREAT_CORE = 0.4;
 const THREAT_SEG = 36, THREAT_FALL = 0.35; // the ring's arcs, and the angle (radians) over which it falls to 1/e
-const THREAT_N = 10, THREAT_RINGS = 3; // up to the 10 soonest (owner rule, 2026-10-12 (wording removed))
+const THREAT_N = 3, THREAT_RINGS = 3; // spokes AND rings for the closest 3 only (owner rule, 2026-10-12; spokes were 10) // up to the 10 soonest (owner, 2026-10-12 (wording removed))
 // ...and when one REACHES the core its ring BOUNCES back out (owner rule, 2026-10-12 (wording removed)): from where it touched, THREAT_BOUNCE_R further out over THREAT_BOUNCE_T s (real
 // time, eased out), its width kept, its alpha down to nothing
 const THREAT_BOUNCE_T = 1.6, THREAT_BOUNCE_R = 520, /* twice as far, as slow to fade (owner, 2026-10-12; were 0.8 / 260) */ threatBounces = [];
