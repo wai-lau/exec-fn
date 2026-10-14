@@ -104,7 +104,7 @@ function temporalFreeze() {
   c.freeze = { t: 0, dur: lv.dur, hit: new Set() };
   c.frozenIds = c.freeze.hit; c.freezeUntil = c.clock + lv.dur; // for the look (aspira-core-fx.js)
   if (typeof sfx === "function") sfx("powertemporal");
-  if (typeof q3d === "function" && q3d() && typeof shakeScreen === "function") shakeScreen(); // the core SLAMS into the floor (coreH3d, aspira-warp.js)
+  // (no screen shake - owner rule, 2026-10-14 (wording removed): the core SLAMS into the floor (coreH3d, aspira-warp.js) and the first ring goes out as it lands)
   return true;
 }
 
