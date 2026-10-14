@@ -49,7 +49,7 @@ const LANE_SPLIT = { fast: [3, 5] /* 3 or 5 (was 3-4, owner 2026-10-12; was 2-3)
 const NO_LANES = 4; // NOTHING rides exactly four lanes (owner rule, 2026-10-13 (wording removed))
 // SWARM on 20 or 24 lanes, FOUR times its old 5-6 (owner rule, 2026-10-12 (wording removed); doubled again 2026-10-13, "mostly a visual change, double the swarm lanes again, but keep the counts"): the count is
 // still rounded to the old lane-fulls (k / SWARM_K), then shared over the k lanes, some one more (sendWave)
-const SWARM_LANES = [20, 24], SWARM_K = 4;
+const SWARM_LANES = [20, 24], SWARM_K = 4; // (kept with HALF the bodies - owner rule, 2026-10-14 (wording removed))
 const ARMOR_LANES = 2; // ALWAYS two (owner rule, 2026-10-12 (wording removed); was 1-3)
 const SHIELD_LANES = [2, 3]; // 2-3 (owner, 2026-10-12; briefly 3 or 5, never 4)
 function formSplit(type, count, n) {
