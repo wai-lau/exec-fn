@@ -53,7 +53,7 @@ function grantPowers(n) {
     if (w !== n || powerLvl(id)) continue;
     const c = coreState(); c.pw = { ...c.pw, [id]: CORE_TIERS }; // a fresh object: the simulator's stat cache keys on it
     const p = CORE_POWERS.find(q => q.id === id);
-    if (typeof flashPower === "function") flashPower(id); // its button flashes (owner rule, 2026-10-12 (wording removed))
+    (c.flashAt ||= {})[id] = n + 1; // its button flashes when the NEXT wave starts (owner rule, 2026-10-14 (wording removed); updatePowers)
   }
 }
 // (unused since 2026-10-11 - no picks) from bossKilled, the last boss of a CORE_PICKS wave down: one power to choose
