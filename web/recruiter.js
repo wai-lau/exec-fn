@@ -13,12 +13,12 @@
   var typer = null;  // the live type-out while dark, else null
 
   // The full site CRT stack, in the load-bearing DOM/paint order
-  // (bg -> lines -> blur -> crt -> scan) — the glass caches only while the
+  // (bg -> lines -> crt -> scan) — the punch caches only while the
   // one animated layer (.cyber-scan) is painted ABOVE it. Mirrors _CRT_FX in
-  // pages.py so dark mode matches every other page, not a 3-layer subset.
+  // pages.py so dark mode matches every other page, not a subset.
   function setFx(on) {
     if (on && !fxEls.length) {
-      ['cyber-bg', 'cyber-lines', 'cyber-blur', 'cyber-crt', 'cyber-scan'].forEach(function (cls) {
+      ['cyber-bg', 'cyber-lines', 'cyber-crt', 'cyber-scan'].forEach(function (cls) {
         var d = document.createElement('div');
         d.className = cls;
         document.body.appendChild(d);

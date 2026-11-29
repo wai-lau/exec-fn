@@ -196,10 +196,10 @@
    carries it: `$` becomes `●`.
 
    It does NOT pulse, and that is load-bearing rather than taste. Both surfaces
-   ride under the CRT stack, whose .cyber-blur and .cyber-crt panes are
-   backdrop-filters: a full-viewport readback with no partial invalidation,
-   cheap only while nothing beneath them animates. A one-character element
-   pulsing forever re-fires both panes every frame for the whole time the mic is
+   ride under the CRT stack, whose .cyber-crt pane is a backdrop-filter:
+   a full-viewport readback with no partial invalidation, cheap only while
+   nothing beneath it animates. A one-character element pulsing forever
+   re-fires the pane every frame for the whole time the mic is
    open -- reported as the page freezing while voice mode was on, and exactly
    the trap crt.css warns about for .cyber-scan. A colour change is one
    repaint; an animation is one per frame, forever. */
