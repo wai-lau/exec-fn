@@ -5,10 +5,10 @@
 
 /* Ambient CRT stack — injected on every page via _render_page as four fixed,
    pointer-events:none layers. Paint order (DOM order in _CRT_FX, all same z):
-   bg (phosphor overlay) → lines (black scanline gaps, hard-light) → blur (glass)
-   → scan (sweep beam). The glass blurs the static bg+lines+content composite; the
-   ONLY animated layer (scan) sits ABOVE it so the blur's backdrop never animates
-   and the compositor caches it. nightfall composes separately, never gets the
+   bg (phosphor overlay) → lines (black scanline gaps, hard-light) → crt
+   (brightness/contrast punch) → scan (sweep beam). The punch filters the static
+   bg+lines+content composite; the ONLY animated layer (scan) sits ABOVE it so the
+   punch's backdrop never animates and the compositor caches it. nightfall composes separately, never gets the
    markup. */
 
 /* 1. scanline gaps — a hard 1px dark line every 4px (owner, 2026-11-28: "for
@@ -67,34 +67,17 @@
 
 @keyframes cyber-sweep { 0%{transform:translateY(-480px)} 100%{transform:translateY(100vh)} }
 
-/* 4. CRT glass — a backdrop-filter pane that blurs the whole composite behind it
-   into a phosphor haze. This USED to be the single most expensive thing on the
-   site (233ms/frame WebKit, ~45% of frame time) and was removed 2026-08-30 --
-   NOT because backdrop-filter is inherently slow, but because it sat UNDER the
-   animated .cyber-scan sweep: a full-viewport backdrop-filter must read back and
-   re-blur its backdrop whenever ANY pixel under it changes, and the perpetual
-   sweep dirtied it every single frame forever. Reinstated 2026-08-31 with the fix
-   that makes it cheap: the glass is now painted ABOVE bg+lines (DOM order in
-   _CRT_FX), and the ONLY animated layer, .cyber-scan, is painted ABOVE the glass.
-   So the glass's backdrop (bg + lines + static page content) never animates -> the
-   compositor blurs it ONCE on first paint / resize and re-composites the cached
-   texture every frame after. Per-frame readback cost = 0 while the page is idle;
-   a discrete content change (card drag, chat line) re-blurs that one frame only,
-   never continuously. The sweep on top stays sharp + plain-alpha (NO blend mode --
-   a blend on the animated layer is the same per-frame-readback trap as the old
-   under-glass blur, see .cyber-scan). Dense pages (/rd, /hq, /mtg) keep the stack on
-   top like everywhere else, but dim it (opacity .75 on the colour layers, both
-   filters pulled a quarter of the way to identity) — see crt-dim.css. */
-.cyber-blur {
-  position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
-  backdrop-filter: blur(var(--blur-2xs));
-}
+/* 4. (The CRT glass, a 0.5px backdrop-filter blur pane, sat here until
+   2026-11-28. Owner chose to drop it: measured on a software-composited
+   machine it halved the frame rate (8 vs 16 fps, Chromium no GPU) for a
+   softening barely visible at 0.5px. A horizontal-only SVG blur was measured
+   too and was slower still, 6 fps. See docs/answered-questions.md.) */
 
-/* 5. CRT phosphor punch — a brightness/contrast backdrop-filter over the same
-   static composite as .cyber-blur (painted right after it, UNDER .cyber-scan).
+/* 5. CRT phosphor punch — a brightness/contrast backdrop-filter over the
+   static composite (bg + lines + content), painted UNDER .cyber-scan.
    Pumps the phosphor greens without touching the palette (a filter, not a colour).
-   Kept below the animated sweep for the exact reason the glass is: its backdrop
-   (bg + lines + blur + static content) never animates, so the compositor runs the
+   Kept below the animated sweep: its backdrop (bg + lines + static content)
+   never animates, so the compositor runs the
    brightness/contrast pass ONCE and re-composites the cached texture — idle
    per-frame readback cost 0. Over the sweep it would re-fire every frame (the
    backdrop-filter trap). Contrast is 1.5 (was 1.25 until 2026-09-21: it
@@ -110,7 +93,6 @@
 }
 
 /* crt-lite.js measured this machine too slow to composite the stack: keep the
-   static scanlines + tint, drop the two backdrop-filter panes and the sweep. */
-html.crt-lite .cyber-blur,
+   static scanlines + tint, drop the backdrop-filter pane and the sweep. */
 html.crt-lite .cyber-crt,
 html.crt-lite .cyber-scan { display: none; }

@@ -36,18 +36,15 @@ _FAVICON = ('<link rel="icon" type="image/svg+xml" href="/exec-skull.svg?v=1">'
 # layer set stays in one place. nightfall composes separately and never gets it.
 # ORDER MATTERS (same z, DOM order = paint order), bottom→top: cyber-bg (green
 # phosphor overlay) → cyber-lines (hard-light black, re-blacks the rows the green
-# tinted) → cyber-blur (backdrop-filter glass, blurs that static composite) →
-# cyber-crt (backdrop-filter brightness/contrast punch on that same static
+# tinted) → cyber-crt (backdrop-filter brightness/contrast punch on that static
 # composite — the CRT phosphor pop) → cyber-scan (the ONE animated layer, sweep
-# beam, plain alpha, painted ABOVE the glass). The glass reinstated 2026-08-31
-# (removed 2026-08-30): keeping the sweep ABOVE it means the blur's backdrop is
-# 100% static, so the compositor blurs once and caches it instead of re-blurring
-# every frame — the sweep-under-glass was the whole reason the old pane cost
-# 233ms/frame. cyber-crt sits UNDER the sweep for the same reason (static backdrop
-# = cached brightness/contrast pass, idle readback cost 0). See crt.css.
+# beam, plain alpha, painted ABOVE the punch). Keeping the sweep ABOVE it means the
+# punch's backdrop is 100% static, so the compositor runs it once and caches it
+# (idle readback cost 0). The cyber-blur glass pane that sat under the punch was
+# dropped 2026-11-28 (half the frame rate without a GPU, barely visible). See crt.css.
 _CRT_FX = (
     '<div class="cyber-bg"></div><div class="cyber-lines"></div>'
-    '<div class="cyber-blur"></div><div class="cyber-crt"></div>'
+    '<div class="cyber-crt"></div>'
     '<div class="cyber-scan"></div>'
     '<script src="/crt-zoom.js?v=2"></script>'
 )
