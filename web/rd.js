@@ -120,7 +120,10 @@ function renderCard(c) {
   const displayDate = c.due_date;
   const urgent = isUrgent(displayDate);
   // late in either live column -- hq holds overdue work too (rolled-over cards)
-  const overdue = (c.column === 'rd' || c.column === 'hq') && isOverdue(displayDate);
+  // ...or scheduled for a day AFTER its due date: the plan already misses it
+  // (owner rule, 2026-11-28 (wording removed)). /hq flags the same case per day row (hq-core.js).
+  const schedLate = !!(displayDate && c.scheduled_day && c.scheduled_day > displayDate.slice(0, 10));
+  const overdue = (c.column === 'rd' || c.column === 'hq') && (isOverdue(displayDate) || schedLate);
   const dueSoon = !overdue && isDueSoon(displayDate);
   const dateLabel = displayDate ? fmtDate(c.due_date) : '';
   const RECUR_LABEL = {week:'↺wk', 'bi-week':'↺2wk', month:'↺mo', holiday:'↺yr', birthday:'↺bday'};
