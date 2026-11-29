@@ -9,7 +9,7 @@
 | Layer | What it is |
 |---|---|
 | `.cyber-bg` | phosphor tint — `--cat-social` dialled TOWARDS WHITE (`calc()` on its channels: saturation −40, lightness +25; no new literal) as 4px-period stripes peaking in the gaps between the black lines @ 0.45, plus a centre glow @ 0.06. Static. |
-| `.cyber-lines` | **static black scanlines** (`--bg-hsl` @ 0.45), `hard-light` — the ONE blend layer. A thin triangle ramp (0.75px shoulder, NOT a hard stop), near single-frequency so it does not alias into moiré on zoom. After bg so it re-blacks the line rows the tint lit. |
+| `.cyber-lines` | **static black scanlines** (`--bg-hsl` @ 0.45), `hard-light` — the ONE blend layer. A hard 1-unit line every 4 units (Wai, 2026-11-28: "each line is exactly 1px"; was a soft triangle ramp, kept then because a hard stop aliased into moiré). Moiré-safe now because one unit is a whole number of device pixels (below). After bg so it re-blacks the line rows the tint lit. |
 | `.cyber-blur` | **CRT glass** — `backdrop-filter: blur(var(--blur-2xs))` (0.5px) over the static composite. |
 | `.cyber-crt` | **phosphor punch** — `backdrop-filter: brightness(0.85) contrast(1.5)` over the same composite, under the sweep. |
 | `.cyber-scan` | sweep beam, 480px tall, same whitened hue @ 0.06, plain alpha, `cyber-sweep` 7s linear. The **ONE animated layer**, painted LAST. |
@@ -24,7 +24,7 @@ So the glass and punch cache (their backdrop is bg+lines+static content) and the
 
 ### 10b. Zoom-lock
 
-Scanline geometry is `calc(N * var(--crt-u))`, `--crt-u = 1px * var(--crt-scale)`. `web/crt-zoom.js` (loaded via `_CRT_FX`) sets `--crt-scale = baseDPR/currentDPR` on resize, holding a constant on-screen size across browser zoom (not written on load; pinch-zoom does not change DPR, so it is uncompensated).
+Scanline geometry is `calc(N * var(--crt-u))`, `--crt-u = 1px * var(--crt-scale)`. `web/crt-zoom.js` (loaded via `_CRT_FX`) sets `--crt-scale = max(1, round(baseDPR)) / currentDPR`, so one unit is always a WHOLE number of device pixels (1 at 1x, 3 on an iPhone, 1 at a fractional 125%/150% scale) and holds that on-screen size across browser zoom. Written on load only when it is not 1 (a fractional-DPR screen); pinch-zoom does not change DPR, so it is uncompensated. The `.cyber-bg` stripe is the same: a hard 1-unit green row at units 2-3.
 
 ### 10b-bis. CRT lite (measured, per machine)
 

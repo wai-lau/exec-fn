@@ -11,25 +11,24 @@
    and the compositor caches it. nightfall composes separately, never gets the
    markup. */
 
-/* 1. scanline gaps — black lines multiplied onto the content. A TRIANGLE ramp
-   (black peak @ 0.8 at 0/4px, fading to transparent at 0.75px each side, so a
-   1.5px-wide symmetric spike per 4px period) instead of a hard 1px stop: the
-   pure-triangle profile is near single-frequency, so it barely aliases against
-   the pixel grid — no low-frequency moiré band every N lines on zoom. Shoulder
-   widened from 0.25px → 0.75px 2026-08-31 (the hairline read too faint); opacity
-   stays 0.8 (a brief bump to full-opacity black was reverted). Still a triangle,
-   so still moiré-safe. */
+/* 1. scanline gaps — a hard 1px dark line every 4px (owner, 2026-11-28: "for
+   ALL crt effects, is it possible to make it so that each line is exactly
+   1px?"). Was a soft TRIANGLE ramp (~1.5px wide) chosen because a hard 1px stop
+   aliased into moiré bands on zoom; crt-zoom.js now snaps --crt-u to a WHOLE
+   number of device pixels (1 on a 1x screen, 3 on an iPhone, 1 device px at a
+   fractional 125%/150% scale), so the hard edges land on the pixel grid and do
+   not beat against it. Pinch zoom is not compensated (see crt-zoom.js). */
 .cyber-lines {
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
   mix-blend-mode: hard-light;
   background: repeating-linear-gradient(0deg,
-    hsl(var(--bg-hsl) / 0.45) 0, transparent calc(0.75 * var(--crt-u)),
-    transparent calc(3.25 * var(--crt-u)), hsl(var(--bg-hsl) / 0.45) calc(4 * var(--crt-u)));
+    hsl(var(--bg-hsl) / 0.45) 0, hsl(var(--bg-hsl) / 0.45) var(--crt-u),
+    transparent var(--crt-u), transparent calc(4 * var(--crt-u)));
 }
 
-/* 2. Ono-Sendai overlay — phosphor green peaking in the gap BETWEEN the black
-   lines (triangle, peak at 2px, same 4px period, opposite phase) + a centre
-   glow. Soft profile = uniform, no moiré.
+/* 2. Ono-Sendai overlay — a hard 1px phosphor-green line in the gap BETWEEN the
+   black lines (rows 2-3 of the same 4px period; was a soft triangle peaking at
+   2px, made 1px with the lines above on 2026-11-28) + a centre glow.
    NO blend mode (was plus-lighter): every full-viewport mix-blend layer forces
    the whole screen to re-blend whenever anything under it changes, and three of
    them cost 3x baseline frame time. Plain alpha at the same 0.45 is visually
@@ -45,9 +44,10 @@
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
   background:
     repeating-linear-gradient(0deg,
-      transparent 0,
+      transparent 0, transparent calc(2 * var(--crt-u)),
       hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.45) calc(2 * var(--crt-u)),
-      transparent calc(4 * var(--crt-u))),
+      hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.45) calc(3 * var(--crt-u)),
+      transparent calc(3 * var(--crt-u)), transparent calc(4 * var(--crt-u))),
     radial-gradient(circle at 50% 45%,
       hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.06), transparent 70%);
 }
