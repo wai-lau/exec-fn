@@ -70,6 +70,7 @@ def _tool_exile_card(input_: dict) -> dict:
         from_col = card.get("column")
         card["column"] = "exile"
         card["scheduled_day"] = None
+        card.pop("scheduled_time", None)
         n = card.get("nudge")
         if n and n.get("stage") == "consequences":
             n["consequences"]["decision"] = "delete"
@@ -202,6 +203,7 @@ def _tool_schedule_card(input_: dict) -> dict:
             return {"error": _RESCHED_GUARD_MSG}
         if not requested:
             card["scheduled_day"] = None
+            card.pop("scheduled_time", None)
             card.pop("dir_start_min", None)
             _save_rd(rd)
             _append_rd_log("scheduled", card["title"], source="Exec", day=None)

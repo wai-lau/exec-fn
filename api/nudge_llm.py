@@ -98,6 +98,8 @@ def _card_brief(card: dict) -> str:
             )
     if card.get("due_date"):
         parts.append(f"DUE: {card['due_date']}")
+    if card.get("scheduled_time"):
+        parts.append(f"EVENT TIME: {card['scheduled_time']} on {card.get('scheduled_day')}")
     ans = (card.get("nudge") or {}).get("consequences", {}).get("answer")
     if ans:
         parts.append(f"WAI'S STATED CONSEQUENCE IF NOT DONE: {ans}")

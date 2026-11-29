@@ -198,48 +198,10 @@ def _flag_triage(new_cards: list, old_cards: dict) -> None:
             c["nudge"]["triage_pending"] = True
 
 
-def _apply_patch_schedule(new_cards, old_cards):
-    """Mutate new_cards in place for scheduling side-effects of a PATCH: handle
-    hq<->rd column moves, and re-pin a today card's timeline block when its event
-    TIME was edited."""
-    from scheduler import schedule_to_day, logical_today_iso, timed_start_min
-    for c in new_cards:
-        old = old_cards.get(c.get("id"))
-        if old and old.get("column") != c.get("column"):
-            if old.get("column") == "hq" and c.get("column") != "hq":
-                # Leaving hq drops the card off the week -- EXCEPT into archives,
-                # where the move means "done" and scheduled_day is the only
-                # record of the day it actually happened. Clearing it there sent
-                # the calendar back to due_date, so a card finished early (or
-                # rescheduled, then completed) drew on the wrong day or, once
-                # due_date was in the future, on no day at all. Inert elsewhere:
-                # get_week_data takes column == "hq", the morning rollover takes
-                # ("rd", "hq"), and nudges need decomposable() -> hq.
-                if c.get("column") != "archives":
-                    c["scheduled_day"] = None
-                c.pop("dir_start_min", None)
-            elif c.get("column") == "hq" and old.get("column") != "hq":
-                # manual drag into hq: schedule on the card's due day (latest
-                # actionable), today if no due_date; clamp so it stays in hq
-                today_iso = logical_today_iso()
-                target = (c.get("due_date") or "").split("T")[0] or today_iso
-                schedule_to_day(c, new_cards, target, today_iso=today_iso, clamp_to_window=True)
-        elif (old and c.get("column") == "hq"
-                and c.get("scheduled_day") == logical_today_iso()
-                and ((old.get("due_date") or "") != (c.get("due_date") or "")
-                     or (old.get("prep_time") or 0) != (c.get("prep_time") or 0))):
-            # Event TIME or PREP edited (e.g. in the card dialog) on a card already
-            # placed today: re-pin its block to event_time - prep so the today
-            # timeline repositions it (prep back-schedules to finish at the event).
-            # A plain drag (no due/prep change) and timeless edits are left alone.
-            pinned = timed_start_min(c)
-            if pinned is not None:
-                c["dir_start_min"] = pinned
-
-
 @protected.patch("/api/rd")
 async def api_rd_patch(request: Request, source: str = "rd"):
     from helpers import _load_rd, _save_rd, _merge_cards, _RD_LOCK
+    from rd_patch_schedule import apply_patch_schedule
     body = await request.json()
     # Whole read-modify-write cycle under _RD_LOCK: this runs on the event loop
     # while nudge scans + chat tools run on real OS threads — unlocked, either
@@ -258,7 +220,7 @@ async def api_rd_patch(request: Request, source: str = "rd"):
         new_cards = _merge_cards(disk_cards, body.get("cards", []))
 
         # Apply side-effects that mutate new_cards in place (scheduled_day logic)
-        _apply_patch_schedule(new_cards, old_cards)
+        apply_patch_schedule(new_cards, old_cards)
 
         log_entries = _log_entries_for_patch(new_cards, old_cards, source)
 

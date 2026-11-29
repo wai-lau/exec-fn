@@ -50,11 +50,11 @@ def apply_schedule(card_id: str, requested: str, dir_start_min: int | None = Non
 
 
 def drop_on_day(card_id: str, day: str) -> dict:
-    """A card dropped on a /rd calendar cell. The drop IS the due date, so it is
-    written first — before scheduling, since a timed due_date is what pins the
-    block on today's timeline (scheduler.timed_start_min back-schedules prep to
-    finish at the event). An existing clock time survives the move: dragging a
-    7pm concert to another day keeps it at 7pm.
+    """A card dropped on a /rd calendar cell. The drop is written as the due
+    date first; schedule_to_day then turns it into scheduled_day (+
+    scheduled_time) inside the window (scheduler.adopt_due), and the clock time
+    pins the block on today's timeline. An existing clock time survives the
+    move: dragging a 7pm concert to another day keeps it at 7pm.
 
     Then the card is scheduled the way the exec tool schedules it: inside the
     7-day window it goes rd->hq with a scheduled_day; beyond it, it stays in the
@@ -79,23 +79,29 @@ def drop_on_day(card_id: str, day: str) -> dict:
             return {"error": f"Card not found: {card_id}"}
         if nudge_resched_blocked(card, day):
             return {"error": _RESCHED_GUARD_MSG, "blocked": True}
+        from scheduler import adopt_due
         old = card.get("due_date") or ""
-        clock = old.split("T", 1)[1] if "T" in old else ""
+        clock = card.get("scheduled_time") or (old.split("T", 1)[1] if "T" in old else "")
         due = f"{day}T{clock}" if clock else day
-        card["due_date"] = due
-        result = {"due_date": due}
         dateable_only = bool(card.get("is_reminder") or card.get("is_book"))
-        if not dateable_only:
+        if dateable_only:
+            # a reminder the morning already placed on a day moves its day; an
+            # unplaced one just takes the date (adopt_due is inert on it)
+            if card.get("scheduled_day"):
+                card["scheduled_day"] = day
+                result = {"scheduled_day": day}
+            else:
+                card["due_date"] = due
+                result = {"due_date": due}
+            adopt_due(card)
+        else:
+            card.pop("scheduled_time", None)
+            card["due_date"] = due     # schedule_to_day moves its clock to the day
             if card.get("column") not in ("rd", "hq"):
                 card["column"] = "rd"      # back from archives/exile
             result = schedule_to_day(card, rd.get("cards", []), day)
             if "error" in result:
                 return result
-            # beyond the window schedule_to_day rewrites due_date as a bare
-            # date; the card's clock is not the window's business.
-            card["due_date"] = due
-            if "due_date" in result:
-                result["due_date"] = due
         _save_rd(rd)
     if "scheduled_day" in result:
         _append_rd_log("scheduled", card["title"], source="rd", day=result["scheduled_day"])

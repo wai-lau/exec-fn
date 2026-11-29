@@ -281,9 +281,15 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     """
     if not card.get("recur_type"):
         return None
-    next_due = _next_recurrence(card.get("due_date") or "", card["recur_type"])
+    # A scheduled card has no due date (scheduler.adopt_due): step from its
+    # scheduled day instead, and carry its clock time onto the next due date.
+    base = card.get("due_date") or card.get("scheduled_day") or ""
+    next_due = _next_recurrence(base, card["recur_type"])
     if not next_due:
         return None
+    clock = card.get("scheduled_time") or (base.split("T")[1][:5] if "T" in base else "")
+    if clock:
+        next_due = f"{next_due}T{clock}"
     key = (card.get("title", "").lower(), next_due[:10])
     if key in {(c.get("title", "").lower(), (c.get("due_date") or "")[:10]) for c in all_cards}:
         return None
@@ -298,6 +304,7 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     clone["column"] = "rd"
     clone["due_date"] = next_due
     clone["scheduled_day"] = None
+    clone.pop("scheduled_time", None)
     clone["order"] = min((c.get("order", 0) for c in all_cards if c.get("column") == "rd"), default=0) - 1
     clone.pop("nudge", None)  # next occurrence starts its own loop
     clone.pop("dir_start_min", None)
