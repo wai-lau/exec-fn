@@ -1,27 +1,32 @@
-// Lock the CRT scanline period to a constant ON-SCREEN size across browser
-// (ctrl/cmd +/-) zoom. Browser zoom scales CSS px, so a fixed-px scanline would
-// grow/shrink as you zoom. window.devicePixelRatio tracks browser zoom (note:
-// pinch/visual-viewport zoom does NOT change it, so that case is not
-// compensated). Capture DPR at load as the baseline, then set --crt-scale =
-// baseline/current on zoom; chrome.css multiplies the scanline geometry
-// (var(--crt-u)) by it, so the pattern holds its load-time on-screen size.
+// Size the CRT scanline unit (--crt-u, chrome.css) in WHOLE device pixels, and
+// keep that size constant across browser (ctrl/cmd +/-) zoom.
 //
-// We do NOT write --crt-scale on load: at load baseDPR == currentDPR, so the
-// ratio is 1 — identical to the CSS default. Writing it anyway would invalidate
-// the full-viewport gradient + backdrop-filter stack and force a visible
-// top-down repaint. Only write when a later resize actually changes the ratio.
+// The scanlines are hard 1-unit lines (crt.css), and a hard edge that falls
+// between device pixels aliases into moiré bands. So one unit is always an
+// integer number of device pixels: round(load-time devicePixelRatio), at least
+// 1 -- 1 on a 1x screen, 3 on an iPhone, 1 at a fractional 125%/150% Windows
+// scale. --crt-scale = that / current DPR, in CSS px.
+//
+// Browser zoom changes window.devicePixelRatio, so the same formula re-run on
+// resize holds the on-screen size. Pinch / visual-viewport zoom does NOT change
+// it, so that case is not compensated (the lines scale and may alias).
+//
+// We do NOT write --crt-scale when it comes out 1 (every integer-DPR screen at
+// load -- the CSS default): writing it anyway would invalidate the full-viewport
+// gradient + backdrop-filter stack and force a visible top-down repaint.
 (function () {
   'use strict';
   var de = document.documentElement;
-  var base = window.devicePixelRatio || 1;
-  var last = '1';
+  var devPx = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  var last = '1.0000';
   function update() {
     var cur = window.devicePixelRatio || 1;
-    var v = (base / cur).toFixed(4);
+    var v = (devPx / cur).toFixed(4);
     if (v !== last) {
       last = v;
       de.style.setProperty('--crt-scale', v);
     }
   }
+  update();
   window.addEventListener('resize', update);
 })();
