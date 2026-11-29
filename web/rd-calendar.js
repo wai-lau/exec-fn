@@ -90,8 +90,9 @@ function _calCellHtml(d, dots, todayMs) {
   // Every pill is rendered; packCalDots() lays them out once the cell has a
   // width, so the day grows instead of clipping.
   const day = dots[_isoLocal(d)] || [];
-  // data-day marks the cell as a drop target (wireCalendarDrops); the
-  // out-of-month padding cells deliberately have none.
+  // data-day marks the cell as a drop target (wireCalendarDrops); the blank
+  // out-of-month padding cells deliberately have none (current-week days that
+  // spill over a month edge are real cells and do).
   return `<div class="${cls.join(' ')}" data-day="${_isoLocal(d)}">
     <div class="cal-n">${String(d.getDate()).padStart(2, '0')}</div>
     <div class="cal-dots">${day.map(d => `<i data-u="${d.units}" data-imp="${d.imp}" style="background:${d.color}"></i>`).join('')}</div>
@@ -113,11 +114,28 @@ function buildCalendar() {
   const y = shown.getFullYear(), mo = shown.getMonth();
   const lead = new Date(y, mo, 1).getDay();          // blank cells before the 1st
   const days = new Date(y, mo + 1, 0).getDate();
-  const rows = Math.ceil((lead + days) / 7);         // 4, 5 or 6 - never a spare row
+  let rows = Math.ceil((lead + days) / 7);           // 4, 5 or 6 - never a spare row
+  // The current week always shows in full, even where it crosses into the
+  // next or previous month (owner, 2026-11-28): from the Sunday of today's row
+  // through the end of the 7-day this-week window (the .cw cells). Those days
+  // fill the padding cells instead of leaving them blank, and when the window
+  // runs past the grid's last row, the grid gains the row that holds it.
+  const gridStart = new Date(y, mo, 1 - lead);
+  const liveFrom = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
+  const liveTo = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6);
+  const gridEnd = () => new Date(y, mo, rows * 7 - lead);
+  if (today >= gridStart && today <= gridEnd()) {
+    while (gridEnd() < liveTo) rows++;
+  }
   const dots = calDots();
   let html = '';
   for (let i = 0; i < rows * 7; i++) {
     const dom = i - lead + 1;
+    const cellDay = new Date(y, mo, dom);
+    if ((dom < 1 || dom > days) && cellDay >= liveFrom && cellDay <= liveTo) {
+      html += _calCellHtml(cellDay, dots, todayMs);
+      continue;
+    }
     if (dom < 1 || dom > days) {
       // out-of-month padding: no number, but the weekend column keeps its
       // shading so the two dark columns run unbroken top to bottom
