@@ -1,13 +1,14 @@
 // CRT lite: drop the expensive half of the CRT stack on a machine that cannot
-// composite it. Without a GPU the two backdrop-filter panes (.cyber-blur,
-// .cyber-crt) are re-run on the CPU for every frame anything moves, and the
-// .cyber-scan sweep moves every frame, forever: the landing measured 5fps idle
-// at 1440x900 (Chromium, GPU off, 4x CPU throttle) and 60fps with those three
-// gone -- the scanlines and tint, which are static, cost nothing and stay.
+// composite it. Without a GPU the backdrop-filter pane (.cyber-crt) is re-run
+// on the CPU for every frame anything moves, and the .cyber-scan sweep moves
+// every frame, forever: the landing measured 5fps idle at 1440x900 (Chromium,
+// GPU off, 4x CPU throttle) and 60fps with those gone (then three layers: the
+// .cyber-blur glass pane went 2026-11-28) -- the scanlines and tint, which
+// are static, cost nothing and stay.
 //
 // So it is measured, not guessed: time a run of frames once the page has
 // settled, and if the median is slow, add html.crt-lite (chrome.css hides the
-// three layers). The verdict is remembered for a week so a slow machine's next
+// two layers). The verdict is remembered for a week so a slow machine's next
 // visit starts light instead of lagging for the second it takes to find out.
 (function () {
   'use strict';
