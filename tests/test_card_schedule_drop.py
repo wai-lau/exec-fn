@@ -5,11 +5,12 @@ properties pinned here are the ones the drop gesture promises and that are
 easy to break from either side (the pure scheduler or the persistence around
 it):
 
-  - the dropped day IS the due date, whatever the window says;
-  - an existing clock time survives the move -- a 7pm concert dragged to
-    another day is still at 7pm, which is what keeps scheduler.timed_start_min
-    able to pin its block. schedule_to_day rewrites due_date as a BARE date on
-    the beyond-window path, so that one needs the clock put back;
+  - the dropped day becomes the card's one date: a scheduled_day inside the
+    7-day window (with NO due date -- scheduler.adopt_due), a due date beyond;
+  - an existing clock time survives the move both ways -- a 7pm concert
+    dragged to another day is still at 7pm (scheduled_time on a scheduled
+    card, the due date's clock otherwise), which is what keeps
+    scheduler.timed_start_min able to pin its block;
   - inside the 7-day window the card is promoted rd->hq with a scheduled_day;
     beyond it, it stays in the backlog carrying the date alone;
   - reminders and books get the date and nothing else -- neither belongs in a
@@ -71,7 +72,8 @@ def test_in_window_drop_promotes_to_hq(data_dir):
     result = card_schedule.drop_on_day("c1", NEAR)
     assert result == {"scheduled_day": NEAR}
     c = _card(data_dir, "c1")
-    assert (c["column"], c["due_date"], c["scheduled_day"]) == ("hq", NEAR, NEAR)
+    # a scheduled card loses its due date (scheduler.adopt_due, owner 2026-11-28)
+    assert (c["column"], c["due_date"], c["scheduled_day"]) == ("hq", None, NEAR)
 
 
 def test_beyond_window_drop_sets_the_due_date_only(data_dir):
@@ -85,7 +87,16 @@ def test_beyond_window_drop_sets_the_due_date_only(data_dir):
 def test_clock_time_survives_an_in_window_drop(data_dir):
     _seed(data_dir, [_base(due_date=f"{FAR}T19:30")])
     card_schedule.drop_on_day("c1", NEAR)
-    assert _card(data_dir, "c1")["due_date"] == f"{NEAR}T19:30"
+    c = _card(data_dir, "c1")
+    # the clock moves off the dropped due date onto the scheduled day
+    assert (c["due_date"], c["scheduled_day"], c["scheduled_time"]) == (None, NEAR, "19:30")
+
+
+def test_clock_time_survives_a_drop_back_beyond_the_window(data_dir):
+    _seed(data_dir, [_base(column="hq", scheduled_day=NEAR, scheduled_time="19:30")])
+    card_schedule.drop_on_day("c1", FAR)
+    c = _card(data_dir, "c1")
+    assert (c["due_date"], c["scheduled_day"], c.get("scheduled_time")) == (f"{FAR}T19:30", None, None)
 
 
 def test_clock_time_survives_a_beyond_window_drop(data_dir):

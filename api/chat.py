@@ -243,7 +243,8 @@ def _turn_context(stage: str = "planning", actions: list | None = None) -> str:
     week_days = [(date.today() + timedelta(days=i)).isoformat() for i in range(7)]
     scheduled_cards = [c for c in cards if c.get("scheduled_day") in week_days]
     scheduled_text = "\n".join(
-        f"- {c.get('scheduled_day')} id:{c['id']} [{c.get('size','idea')}] {c['title']}"
+        f"- {c.get('scheduled_day')}{' ' + c['scheduled_time'] if c.get('scheduled_time') else ''}"
+        f" id:{c['id']} [{c.get('size','idea')}] {c['title']}"
         for c in sorted(scheduled_cards, key=lambda x: x.get("scheduled_day", ""))
     ) or "None."
 

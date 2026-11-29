@@ -67,7 +67,9 @@ function renderCard(c, dayIso) {
   const recur = c.recur_type ? `<span style="opacity:0.45">${RECUR_LABEL[c.recur_type]||'↺'}</span>` : '';
   const late = !!(dayIso && isOverdue(c, dayIso));
   // on its own day the date is the row's label already: show the time alone
-  const dueTxt = !c.due_date ? '' : (dayIso && c.due_date.startsWith(dayIso)) ? c.due_date.slice(11) : c.due_date.slice(5).replace('T',' ');
+  // a scheduled card carries its clock as scheduled_time (no due date)
+  const dueTxt = c.scheduled_time ? c.scheduled_time
+    : !c.due_date ? '' : (dayIso && c.due_date.startsWith(dayIso)) ? c.due_date.slice(11) : c.due_date.slice(5).replace('T',' ');
   // overdue: the .overdue chip (hq.css) carries its own colour, readable on any fill
   const due = dueTxt ? `<span class="hq-due${late ? ' overdue' : ''}"${late ? '' : ` style="color:${metaC}"`}>${dueTxt}</span>` : '';
   const metaHtml = (recur || due) ? `<div class="hq-card-meta" style="color:${metaC}">${recur}${due}</div>` : '';

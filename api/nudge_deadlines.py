@@ -23,7 +23,8 @@ def _total_min(c: dict) -> int:
 
 def _has_fixed_deadline(c: dict) -> bool:
     """A real, user-set deadline: a timeline slot (event/placed) or a timed due_date."""
-    return slot_datetime(c) is not None or "T" in (c.get("due_date") or "")
+    from scheduler import event_clock
+    return slot_datetime(c) is not None or event_clock(c) is not None
 
 
 def card_deadline(c: dict) -> datetime:
@@ -37,12 +38,10 @@ def card_deadline(c: dict) -> datetime:
     slot = slot_datetime(c)              # dir_start_min based = block start
     if slot is not None:
         return slot + timedelta(minutes=_total_min(c))
-    dd = c.get("due_date") or ""
-    if "T" in dd:
-        try:
-            return datetime.fromisoformat(dd) + timedelta(minutes=_work_min(c))
-        except ValueError:
-            pass
+    from scheduler import event_clock
+    ev = event_clock(c)                  # scheduled_time, else a timed due_date
+    if ev is not None:
+        return ev + timedelta(minutes=_work_min(c))
     auto = (c.get("nudge") or {}).get("auto_deadline")
     if auto:
         d = _parse_et(auto)

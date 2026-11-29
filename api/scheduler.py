@@ -53,16 +53,49 @@ def is_dir_card(c: dict, today_iso: str) -> bool:
     )
 
 
-def timed_start_min(c: dict) -> int | None:
-    """Block-start minute for a card with a fixed event TIME: the event time
-    (its due_date clock) minus its prep, so prep back-schedules to finish exactly
-    at the event. None when the due_date carries no time component."""
-    dd = c.get("due_date") or ""
-    if "T" not in dd:
+def event_clock(c: dict) -> datetime | None:
+    """The card's fixed event start, or None. A scheduled card carries it as
+    scheduled_day + scheduled_time ("HH:MM"); an unscheduled one as a timed
+    due_date ("YYYY-MM-DDTHH:MM"). Never both: see adopt_due."""
+    sd, st = c.get("scheduled_day"), c.get("scheduled_time")
+    raw = f"{sd[:10]}T{st}" if sd and st else (c.get("due_date") or "")
+    if "T" not in raw:
         return None
     try:
-        t = datetime.fromisoformat(dd)
+        return datetime.fromisoformat(raw)
     except ValueError:
+        return None
+
+
+def adopt_due(card: dict) -> None:
+    """A scheduled card has NO due date (owner, 2026-11-28: "due date is only
+    for things that are not scheduled / as soon as something is scheduled, it
+    loses a due date, and gains a scheduled date"). Call after setting
+    scheduled_day: the due date is dropped and its clock time, if any, moves to
+    scheduled_time. Inert on an unscheduled card."""
+    if not card.get("scheduled_day"):
+        return
+    dd = card.get("due_date") or ""
+    if "T" in dd and not card.get("scheduled_time"):
+        card["scheduled_time"] = dd.split("T")[1][:5]
+    if dd:
+        card["due_date"] = None
+
+
+def unschedule_due(card: dict, day_iso: str) -> None:
+    """The reverse, for a card leaving the week with a target day (beyond the
+    window): the day becomes its due date again, keeping its clock time."""
+    st = card.pop("scheduled_time", None)
+    card["due_date"] = f"{day_iso}T{st}" if st else day_iso
+    card["scheduled_day"] = None
+
+
+def timed_start_min(c: dict) -> int | None:
+    """Block-start minute for a card with a fixed event TIME (event_clock) minus
+    its prep, so prep back-schedules to finish exactly at the event. None when
+    the card has no clock time."""
+    t = event_clock(c)
+    if t is None:
         return None
     m = t.hour * 60 + t.minute
     if m < TL_START_MIN:        # after-midnight event sits past the 24h mark
@@ -151,16 +184,18 @@ def schedule_to_day(card: dict, cards: list[dict], target_iso: str,
         else:
             if card.get("column") != "rd":
                 card["column"] = "rd"
-            card["due_date"] = target.isoformat()
-            card["scheduled_day"] = None
+            if not card.get("scheduled_time") and "T" in (card.get("due_date") or ""):
+                card["scheduled_time"] = card["due_date"].split("T")[1][:5]
+            unschedule_due(card, target.isoformat())
             card.pop("dir_start_min", None)
-            return {"due_date": target.isoformat(), "note": "beyond 7-day window, set as due date in backlog"}
+            return {"due_date": card["due_date"], "note": "beyond 7-day window, set as due date in backlog"}
     if target < today:
         target = today
     if card.get("column") == "rd":
         card["column"] = "hq"
     target_s = target.isoformat()
     card["scheduled_day"] = target_s
+    adopt_due(card)
     card.pop("dir_start_min", None)
     if target == today:
         if dir_start_min is not None:

@@ -301,12 +301,13 @@ Tarot tools (separate handler set in `tarot/tools.py`):
   "no_rollover": false,
   "recur_type": null,
   "scheduled_day": null,
+  "scheduled_time": null,
   "dir_start_min": null
 }
 ```
 
 - `recur_type`: null | "week" | "bi-week" | "month" | "holiday" | "birthday"
-- `scheduled_day`: ISO date — which day the card is planned for (HQ)
+- `scheduled_day`: ISO date — which day the card is planned for (HQ). **A scheduled card has no `due_date`**: setting `scheduled_day` drops it and moves its clock to `scheduled_time` (`"HH:MM"`) (`scheduler.adopt_due`; the event time is read by `scheduler.event_clock`). **ARCHITECTURE.md §3b**.
 - `dir_start_min`: minutes from midnight — the card block's start (= prep start) for a card scheduled today. Timed due → pinned at `event_time - prep` (`scheduler.timed_start_min`); timeless cards stack from 10 AM. All scheduling lives in `scheduler.py`. **ARCHITECTURE.md §3b**.
 - `size`: **importance** (low→high) `wisp | idea | plan | commitment` — a manual rating, NOT derived from time (estimated_time holds duration; no size→duration mapping). Drives card-fill intensity. Default `idea`.
 - `estimated_time`: TOTAL minutes (prep + event) — the timeline block length read by scheduler + nudge.

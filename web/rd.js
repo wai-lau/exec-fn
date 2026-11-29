@@ -111,13 +111,21 @@ function notePreview(c) {
   return String(c.notes || c.description || '').replace(/\[\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}\]\s*/g, '').trim();
 }
 
+// The date a card shows: its due date while unscheduled, else its scheduled
+// day (+ clock time). A scheduled card carries no due date (scheduler.adopt_due).
+function cardDate(c) {
+  if (c.due_date) return c.due_date;
+  if (!c.scheduled_day) return null;
+  return c.scheduled_time ? `${c.scheduled_day}T${c.scheduled_time}` : c.scheduled_day;
+}
+
 function renderCard(c) {
   const {bg, border, dark} = cardStyle(c);
   const hasStyle = !!bg;
   const bright = hasStyle && !dark;
   const titleC = !hasStyle ? 'hsl(var(--green-hsl) / 1)' : dark ? 'inherit' : 'rgba(0,0,0,0.92)';
   const tc     = !hasStyle ? 'hsl(var(--green-hsl) / 0.45)' : dark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.8)';
-  const displayDate = c.due_date;
+  const displayDate = cardDate(c);
   const urgent = isUrgent(displayDate);
   // late in either live column -- hq holds overdue work too (rolled-over cards)
   // ...or scheduled for a day AFTER its due date: the plan already misses it
@@ -126,7 +134,7 @@ function renderCard(c) {
   const schedLate = !!(displayDate && c.scheduled_day && c.scheduled_day > displayDate.slice(0, 10));
   const overdue = (c.column === 'rd' || c.column === 'hq') && (isOverdue(displayDate) || schedLate);
   const dueSoon = !overdue && isDueSoon(displayDate);
-  const dateLabel = displayDate ? fmtDate(c.due_date) : '';
+  const dateLabel = displayDate ? fmtDate(displayDate) : '';
   const RECUR_LABEL = {week:'↺wk', 'bi-week':'↺2wk', month:'↺mo', holiday:'↺yr', birthday:'↺bday'};
   const recurBadge = c.recur_type ? `<span style="margin-left:4px">${RECUR_LABEL[c.recur_type]||'↺'}</span>` : '';
   const reminderBadge = c.is_reminder ? `<span style="opacity:0.4;font-size:0.55rem;margin-left:4px">[reminder]</span>` : '';
@@ -204,7 +212,7 @@ function renderCol(col) {
       if (da !== db) return da ? -1 : 1;
       if (da && db) return a.due_date.localeCompare(b.due_date);
     } else if (floatSoon) {
-      const sa = isDueSoon(a.due_date) ? 0 : 1, sb = isDueSoon(b.due_date) ? 0 : 1;
+      const sa = isDueSoon(cardDate(a)) ? 0 : 1, sb = isDueSoon(cardDate(b)) ? 0 : 1;
       if (sa !== sb) return sa - sb;
     }
     return a.order - b.order;
@@ -217,9 +225,10 @@ function renderCol(col) {
 
 
 function _remChipHtml(c) {
-  const date = !c.due_date ? ''
-    : isOverdue(c.due_date) ? ` <span class="rem-due overdue" title="overdue">! ${c.due_date.slice(5)}</span>`
-    : ` <span style="opacity:0.45;font-size:0.9em">${c.due_date.slice(5)}</span>`;
+  const d = cardDate(c);
+  const date = !d ? ''
+    : isOverdue(d) ? ` <span class="rem-due overdue" title="overdue">! ${d.slice(5)}</span>`
+    : ` <span style="opacity:0.45;font-size:0.9em">${d.slice(5)}</span>`;
   const {color, bg, border} = chipStyle(c);
   const title = esc(c.title);
   return `<div class="rem-item" data-id="${c.id}" style="color:${color};background:${bg};border:1px solid ${border}">${title}${date}</div>`;
@@ -250,11 +259,11 @@ function _syncRemH() {
 
 function buildReminders() {
   const all = cards.filter(c => c.is_reminder && c.column !== 'archives' && c.column !== 'exile')
-    .sort((a, b) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : 1);
+    .sort((a, b) => (cardDate(a) || '9999') < (cardDate(b) || '9999') ? -1 : 1);
   const cutoff = new Date(); cutoff.setDate(cutoff.getDate() + 30);
   const cutoffIso = cutoff.toISOString().slice(0, 10);
-  const visible = all.filter(c => c.pinned_reminder || !c.due_date || c.due_date.slice(0, 10) <= cutoffIso);
-  const overflow = all.filter(c => !c.pinned_reminder && c.due_date && c.due_date.slice(0, 10) > cutoffIso);
+  const visible = all.filter(c => c.pinned_reminder || !cardDate(c) || cardDate(c).slice(0, 10) <= cutoffIso);
+  const overflow = all.filter(c => !c.pinned_reminder && cardDate(c) && cardDate(c).slice(0, 10) > cutoffIso);
   if (!all.length) { document.body.classList.remove('has-reminders'); }
   else { document.body.classList.add('has-reminders'); }
   const bar = document.getElementById('reminders-bar');
@@ -286,16 +295,16 @@ function buildReminders() {
 
 function showRemOverflow() {
   const all = cards.filter(c => c.is_reminder && c.column !== 'archives' && c.column !== 'exile')
-    .sort((a, b) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : 1);
+    .sort((a, b) => (cardDate(a) || '9999') < (cardDate(b) || '9999') ? -1 : 1);
   const cutoff = new Date(); cutoff.setDate(cutoff.getDate() + 30);
   const cutoffIso = cutoff.toISOString().slice(0, 10);
   // same partition as buildReminders — a pinned reminder stays on the bar, so
   // it must not also be counted into, and listed by, the overflow
-  const overflow = all.filter(c => !c.pinned_reminder && c.due_date && c.due_date.slice(0, 10) > cutoffIso);
+  const overflow = all.filter(c => !c.pinned_reminder && cardDate(c) && cardDate(c).slice(0, 10) > cutoffIso);
   const modal = document.getElementById('rem-overflow-modal');
   document.getElementById('rem-overflow-list').innerHTML = overflow.map(c => {
     const color = chipStyle(c).color;
-    return `<div class="rem-ov-row" data-id="${c.id}" style="color:${color}">${esc(c.title)}<span style="opacity:0.45;margin-left:8px;font-size:0.85em">${c.due_date.slice(5)}</span></div>`;
+    return `<div class="rem-ov-row" data-id="${c.id}" style="color:${color}">${esc(c.title)}<span style="opacity:0.45;margin-left:8px;font-size:0.85em">${cardDate(c).slice(5)}</span></div>`;
   }).join('');
   modal.style.display = 'flex';
   modal.querySelectorAll('.rem-ov-row').forEach(el => {
