@@ -286,7 +286,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     document.getElementById('cd-title').value = c.title||'';
     document.getElementById('cd-cat').value = c.category||'Self';
     document.getElementById('cd-size').value = c.size||'idea';
-    document.getElementById('cd-due').value = c.due_date ? _fmt(c.due_date) : '';
+    document.getElementById('cd-due').value = _cdDate(c) ? _fmt(_cdDate(c)) : '';
     document.getElementById('cd-recur').value = c.recur_type||'week';
     document.getElementById('cd-recurring').checked = !!c.recur_type;
     document.getElementById('cd-recur-wrap').style.display = c.recur_type ? 'block' : 'none';
@@ -329,6 +329,15 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     _cdId = null;
   };
 
+  // The date field shows the due date while unscheduled, else the scheduled
+  // day (+ time): a scheduled card has no due date (scheduler.adopt_due). An
+  // edit is sent as due_date and the server moves the scheduled day to it.
+  function _cdDate(c) {
+    if (c.due_date) return c.due_date;
+    if (!c.scheduled_day) return null;
+    return c.scheduled_time ? c.scheduled_day + 'T' + c.scheduled_time : c.scheduled_day;
+  }
+
   // Read every dialog field onto the card and persist it. Shared by cdSave
   // (which then closes) and cdChat (which keeps the dialog open).
   async function _collectAndPatch() {
@@ -352,7 +361,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     // when the text actually changed -- round-tripping the untouched string
     // through _parseMD's "already passed this year -> bump" heuristic would
     // silently corrupt the year on every save that doesn't touch due date.
-    const dueWasShown = c.due_date ? _fmt(c.due_date) : '';
+    const dueWasShown = _cdDate(c) ? _fmt(_cdDate(c)) : '';
     if (dueRaw !== dueWasShown) {
       const res = await _resolve(dueRaw, c.size, c.estimated_time);
       c.due_date = res.due;

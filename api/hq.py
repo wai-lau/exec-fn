@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from helpers import _load_rd, _save_rd, _append_rd_log, get_rd_log, _RD_LOCK
-from scheduler import place_card_today
+from scheduler import place_card_today, adopt_due, timed_start_min
 
 _ET = ZoneInfo("America/New_York")
 
@@ -76,12 +76,14 @@ def bulk_update_scheduled_days(updates: list[dict]) -> dict:
                 if old_day != new_day:
                     card["scheduled_day"] = new_day
                     card.pop("dir_start_min", None)
+                    adopt_due(card)          # scheduled -> no due date
                     if new_day is None:
+                        card.pop("scheduled_time", None)   # off the week: no date at all
                         card["column"] = "rd"
                         rd_orders = [c.get("order", 0) for c in rd.get("cards", []) if c.get("column") == "rd"]
                         card["order"] = (min(rd_orders) - 1) if rd_orders else 0
                     elif new_day == _today_iso():
-                        card["dir_start_min"] = place_card_today(rd.get("cards", []), new_day)
+                        card["dir_start_min"] = timed_start_min(card) or place_card_today(rd.get("cards", []), new_day)
                     log_hq_change(cid, old_day, new_day, title=card.get("title", cid))
                     changed_this = True
 
