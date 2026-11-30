@@ -1,0 +1,41 @@
+/* wai-lau.net/status layout (status-box/wai-status.py writes the page). Loaded AFTER /status/chrome.css
+   (exec-fn web/chrome.css): palette, scale and the doc-card theme come from there; this is layout only,
+   every token with a fallback so the page stays readable if chrome.css cannot load. Both are served
+   straight from the /exec-fn checkout by nginx (status.conf), so the page keeps its look while the
+   Exec app is down. */
+body{margin:0;background:#000;color:hsl(var(--green-hsl,135 100% 50%));font-family:var(--font-mono,ui-monospace,monospace)}
+.doc-h2{text-transform:none}
+.doc-card{box-sizing:border-box;padding-left:var(--space-5,14px);padding-right:var(--space-5,14px)}
+/* Only the banner + services + bars sit on the card; the title above and the outage history below
+   are transparent, card-width containers (Wai, 2026-11-29: "only put this on card ... + bars /
+   everything else in a transparent container the width of card"). */
+.st-clear{background:none;border-color:transparent;box-shadow:none}
+.st-top{margin-bottom:0;padding-top:0;padding-bottom:0}
+.st-main{margin-top:0;margin-bottom:0;padding-top:var(--space-7,28px);padding-bottom:var(--space-7,28px)}
+.st-main .st-comp:last-child{margin-bottom:0}
+.st-bottom{margin-top:0;padding-top:var(--space-7,28px)}
+.st-banner{font-size:var(--fs-xl,1.25rem);font-weight:var(--fw-bold,700);margin:0 0 var(--space-7,28px)}
+.st-comp{margin:0 0 var(--space-7,28px)}
+.st-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.st-row h3{margin:0;font-size:var(--fs-xl,1.25rem);color:hsl(var(--green-hsl,135 100% 50%))}
+.st-row p{margin:2px 0 0;font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6)}
+.ok{color:hsl(var(--green-hsl,135 100% 50%))}.partial{color:hsl(var(--orange-hsl,33 100% 68%))}
+.down{color:hsl(var(--orange-glow-hsl,24 100% 50%))}.unknown{color:hsl(var(--gray-hsl,0 0% 78%))}
+/* Each bar is clipped to the middle 60% of its slot: same count and row width, bars 0.6 as wide,
+   the rest goes to the gaps (Wai, 2026-11-29: "keep current bar counts, but make the bars 0.6 their
+   current widths but increasing space between each bar"). The hover tooltip still covers the slot. */
+.st-bars{display:flex;gap:2px;height:28px;margin-top:10px}
+.st-bars i{flex:1;clip-path:inset(0 20% round var(--radius-1,2px));background:hsl(var(--green-hsl,135 100% 50%) / .12)}
+.st-bars i.ok{background:hsl(var(--cat-social-h,125) var(--cat-social-s,55%) var(--cat-social-l,68%))}.st-bars i.partial{background:hsl(var(--orange-hsl,33 100% 68%))}
+.st-bars i.down{background:hsl(var(--orange-glow-hsl,24 100% 50%))}
+.d-mid{color:hsl(var(--cat-interfacing-h,33) var(--cat-interfacing-s,100%) var(--cat-interfacing-l,68%))}
+.d-long{color:hsl(var(--cat-hobby-h,8) var(--cat-hobby-s,85%) var(--cat-hobby-l,68%))}
+.st-bars i.d-mid{background:hsl(var(--cat-interfacing-h,33) var(--cat-interfacing-s,100%) var(--cat-interfacing-l,68%))}
+.st-bars i.d-long{background:hsl(var(--cat-hobby-h,8) var(--cat-hobby-s,85%) var(--cat-hobby-l,68%))}
+.st-axis{display:flex;justify-content:space-between;font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6);margin-top:4px}
+.st-out{display:grid;column-gap:var(--space-5,14px)}
+.st-oh{font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6);padding-bottom:4px}
+.st-day{grid-column:1/-1;margin-top:10px;padding-top:6px;border-top:1px solid hsl(var(--green-hsl,135 100% 50%) / .12);font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6)}
+.st-cell{font-weight:var(--fw-normal,400);font-size:var(--fs-sm,.97rem);line-height:1.6;white-space:nowrap}.st-long{font-weight:var(--fw-bold,700)}
+.st-none{color:hsl(var(--green-hsl,135 100% 50%))}   /* "if no outages put none in green" (Wai, 2026-11-29) */
+.st-foot{font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6);margin-top:var(--space-7,28px)}

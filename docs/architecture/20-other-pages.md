@@ -55,3 +55,11 @@ Guest-or-full. **Saves are scoped PER CALLER** (`gamesave_store.py`): owner at `
 
 ---
 
+
+### 20j. `/status` (status-box/)
+
+**Public, static, outside the app.** https://wai-lau.net/status/ is written every minute by `status-box/wai-status.py`, run by the HOST systemd `wai-status.timer` as `www-data`, **straight from the `/exec-fn` checkout**, so a commit is live on the next run with no install step. It checks each service in `COMPONENTS` (tv.wai-lau.net, wai-lau.net), appends one line a minute to `/var/lib/wai-status/history.txt` (90 days), and writes `/var/www/status/index.html` + `status.json`. nginx (`status-box/status.conf`, installed as `snippets/status.conf`) serves that folder, plus `chrome.css`, `status.css` and `status.js` from the checkout, so the page keeps its look while the Exec app is down. Moved here from the warrz repo 2026-11-29 (Wai: "status page should be owned by you"). `sudo bash status-box/install.sh` (re)installs the units and the nginx snippet only.
+
+- **Layout:** title in a transparent strip, a card with the banner and each service (`[OK] name`, description, 90 day bars), then "outage history" in a transparent strip: one row per day, one column per service, "none" in green when a service had none that day.
+- **Colours by downtime:** under 15 min Marigold, else Coral (`dur_class`); bold only over 30 min. A clean day's bar is Chatsubo. Each bar is clipped to the middle 60% of its slot (`clip-path`), so the gaps widen without changing the count.
+- **Incident** = a run of 2+ down minutes. Test a change with `WAI_STATUS_OUT=<dir> python3 status-box/wai-status.py --render-only`.
