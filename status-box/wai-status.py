@@ -198,7 +198,8 @@ def outage_line(a, b, now):
     """One outage: coloured by its length (dur_class); bold only when over 30 min (owner rule, 2026-11-29 (wording removed))."""
     dur = (now if b is None else b) - a
     at = datetime.fromtimestamp(a, TZ).strftime("%-I:%M %p")
-    txt = ("since %s, %s so far" % (at, fmt_dur(dur))) if b is None else ("%s for %s" % (at, fmt_dur(dur)))
+    # An ongoing one reads "down since 12:01 PM", no running duration (owner rule, 2026-11-30 (wording removed)).
+    txt = ("down since %s" % at) if b is None else ("%s for %s" % (at, fmt_dur(dur)))
     return '<div class="%s%s">%s</div>' % (dur_class(dur), " st-long" if dur > 30 * 60 else "", txt)
 
 
