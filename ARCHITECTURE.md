@@ -278,6 +278,7 @@ every `§N` reference still resolves here, then one click to the file.
 - [20g. `/recruiter`](docs/architecture/20-other-pages.md#20g-recruiter)
 - [20h. `PATCH /api/rd`](docs/architecture/20-other-pages.md#20h-patch-apird)
 - [20i. The card dialog](docs/architecture/20-other-pages.md#20i-the-card-dialog)
+- [20j. `/status` (status-box/)](docs/architecture/20-other-pages.md#20j-status-status-box)
 
 ## 21. noodle — moved to its own repo
 
