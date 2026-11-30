@@ -201,7 +201,9 @@ def outage_line(a, b, now):
     "bold the 'Nov 29, 7:27 AM for 2 h 50 min' also / but, no bold for <=30m outages")."""
     dur = (now if b is None else b) - a
     at = datetime.fromtimestamp(a, TZ).strftime("%-I:%M %p")
-    txt = ("since %s, %s so far" % (at, fmt_dur(dur))) if b is None else ("%s for %s" % (at, fmt_dur(dur)))
+    # An ongoing one reads "down since 12:01 PM", no running duration (Wai, 2026-11-30: "should say
+    # down since X, no need to specify duration").
+    txt = ("down since %s" % at) if b is None else ("%s for %s" % (at, fmt_dur(dur)))
     return '<div class="%s%s">%s</div>' % (dur_class(dur), " st-long" if dur > 30 * 60 else "", txt)
 
 
