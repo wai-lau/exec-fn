@@ -93,6 +93,12 @@ def incidents(rows, i, since):
     return out
 
 
+def hm(d, prefix=""):
+    """Clock time with a lowercase am/pm attached, "12:01pm" (Wai, 2026-11-30: "am and pm should be
+    lowercase, attached to the time"); `prefix` is a strftime date part to lead it."""
+    return d.strftime(prefix + "%-I:%M") + d.strftime("%p").lower()
+
+
 def live_notes(rows, now):
     """{key: {text, ts}} for the notes still showing. A note goes once its service has been up for
     every check in the NOTE_CLEAR after it was posted (so one posted while green lasts 30 min)."""
@@ -120,7 +126,7 @@ def note_html(note):
         return ""
     t = datetime.fromtimestamp(note["ts"], ZoneInfo("UTC"))
     return ('<p class="st-note">%s <time datetime="%s">%s UTC</time></p>'
-            % (html.escape(note["text"]), t.strftime("%Y-%m-%dT%H:%M:%SZ"), t.strftime("%b %-d, %-I:%M %p")))
+            % (html.escape(note["text"]), t.strftime("%Y-%m-%dT%H:%M:%SZ"), hm(t, "%b %-d, ")))
 
 
 def fmt_dur(sec):
@@ -140,7 +146,7 @@ def dur_class(down_sec):
 
 
 def fmt_t(t):
-    return datetime.fromtimestamp(t, TZ).strftime("%b %-d, %-I:%M %p")
+    return hm(datetime.fromtimestamp(t, TZ), "%b %-d, ")
 
 
 def banner_for(rows, cur):
@@ -200,7 +206,7 @@ def outage_line(a, b, now):
     """One outage: coloured by its length (dur_class); bold only when over 30 min (Wai, 2026-11-29:
     "bold the 'Nov 29, 7:27 AM for 2 h 50 min' also / but, no bold for <=30m outages")."""
     dur = (now if b is None else b) - a
-    at = datetime.fromtimestamp(a, TZ).strftime("%-I:%M %p")
+    at = hm(datetime.fromtimestamp(a, TZ))
     # An ongoing one reads "down since 12:01 PM", no running duration (Wai, 2026-11-30: "should say
     # down since X, no need to specify duration").
     txt = ("down since %s" % at) if b is None else ("%s for %s" % (at, fmt_dur(dur)))
@@ -233,7 +239,7 @@ def checked_html(rows):
     if not rows:
         return "not yet"
     t = datetime.fromtimestamp(rows[-1][0], ZoneInfo("UTC"))
-    return '<time id="last-check" datetime="%s">%s UTC</time>' % (t.strftime("%Y-%m-%dT%H:%M:%SZ"), t.strftime("%b %-d, %-I:%M %p"))
+    return '<time id="last-check" datetime="%s">%s UTC</time>' % (t.strftime("%Y-%m-%dT%H:%M:%SZ"), hm(t, "%b %-d, "))
 
 
 # The card holds only the banner + services + bars; the title above and the outage history below are

@@ -4,7 +4,9 @@
   var opts = {month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short"};
   document.querySelectorAll("time[datetime]").forEach(function (e) {
     var d = new Date(e.getAttribute("datetime"));
-    if (!isNaN(d)) e.textContent = d.toLocaleString(undefined, opts);
+    // am/pm lowercase and attached, "12:01pm" (Wai, 2026-11-30), whatever spacing the locale uses.
+    if (!isNaN(d)) e.textContent = d.toLocaleString(undefined, opts)
+      .replace(/(\d)[\s ]*([AaPp])\.?\s?[Mm]\.?(?![A-Za-z])/g, function (_, n, x) { return n + x.toLowerCase() + "m"; });
   });
 
   // Reload each minute (the page is rewritten every minute). Script does it rather than a meta refresh
