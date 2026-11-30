@@ -6,7 +6,7 @@
     var d = new Date(e.getAttribute("datetime"));
     // am/pm lowercase and attached, "12:01pm" (Wai, 2026-11-30), whatever spacing the locale uses.
     if (!isNaN(d)) e.textContent = d.toLocaleString(undefined, opts)
-      .replace(/(\d)[\s ]*([AaPp])\.?\s?[Mm]\.?(?![A-Za-z])/g, function (_, n, x) { return n + x.toLowerCase() + "m"; });
+      .replace(/(\d)[\s\u202f]*([AaPp])\.?\s?[Mm]\.?(?![A-Za-z])/g, function (_, n, x) { return n + x.toLowerCase() + "m"; });
   });
 
   // Reload each minute (the page is rewritten every minute). Script does it rather than a meta refresh
