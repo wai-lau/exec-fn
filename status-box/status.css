@@ -39,3 +39,9 @@ body{margin:0;background:#000;color:hsl(var(--green-hsl,135 100% 50%));font-fami
 .st-cell{font-weight:var(--fw-normal,400);font-size:var(--fs-sm,.97rem);line-height:1.6;white-space:nowrap}.st-long{font-weight:var(--fw-bold,700)}
 .st-none{color:hsl(var(--green-hsl,135 100% 50%))}   /* "if no outages put none in green" (Wai, 2026-11-29) */
 .st-foot{font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6);margin-top:var(--space-7,28px)}
+/* Owner note under a service (status.js edits it, wai-status.py renders it; Wai, 2026-11-30). */
+.st-note{margin:6px 0 0;font-size:var(--fs-sm,.97rem);color:hsl(var(--orange-hsl,33 100% 68%));white-space:pre-wrap}
+.st-note time{font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6);white-space:nowrap}
+.st-edit,.st-form button{background:none;border:0;padding:0;margin:4px 12px 0 0;font:inherit;font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6);cursor:pointer}
+.st-form textarea{display:block;box-sizing:border-box;width:100%;margin-top:6px;background:none;color:hsl(var(--green-hsl,135 100% 50%));font:inherit;font-size:var(--fs-sm,.97rem);border:1px solid hsl(var(--green-hsl,135 100% 50%) / .6)}
+.st-msg{font-size:var(--fs-2xs,.85rem);color:hsl(var(--green-hsl,135 100% 50%) / .6)}

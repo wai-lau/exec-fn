@@ -27,6 +27,9 @@ from zoneinfo import ZoneInfo
 
 OUT = os.environ.get("WAI_STATUS_OUT", "/var/www/status")
 HIST = os.environ.get("WAI_STATUS_HIST", "/var/lib/wai-status/history.txt")
+# Owner notes, one per service, written by the Exec app (api/routes_status_notes.py, owner-only).
+NOTES = os.environ.get("WAI_STATUS_NOTES", "/exec-fn/api/data/status_notes.json")
+NOTE_CLEAR = 30 * 60   # Wai, 2026-11-30: "these updates should disappear after status is green for 30m"
 TZ = ZoneInfo("America/Toronto")
 DAYS = 90
 # (key, name, what it is, [(url, healthy(status, body)), ...]): a component is up when all its checks pass.
@@ -90,6 +93,36 @@ def incidents(rows, i, since):
     return out
 
 
+def live_notes(rows, now):
+    """{key: {text, ts}} for the notes still showing. A note goes once its service has been up for
+    every check in the NOTE_CLEAR after it was posted (so one posted while green lasts 30 min)."""
+    try:
+        with open(NOTES) as f:
+            notes = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for i, (key, *_rest) in enumerate(COMPONENTS):
+        n = notes.get(key) if isinstance(notes, dict) else None
+        if not isinstance(n, dict) or not isinstance(n.get("text"), str) or not isinstance(n.get("ts"), int):
+            continue
+        since = max(n["ts"], now - NOTE_CLEAR)
+        window = [s[i] for t, s in rows if t >= since]
+        if n["ts"] <= now - NOTE_CLEAR and window and all(window):
+            continue
+        out[key] = n
+    return out
+
+
+def note_html(note):
+    """The note under a service: its text and when it was posted (status.js shows that in local time)."""
+    if not note:
+        return ""
+    t = datetime.fromtimestamp(note["ts"], ZoneInfo("UTC"))
+    return ('<p class="st-note">%s <time datetime="%s">%s UTC</time></p>'
+            % (html.escape(note["text"]), t.strftime("%Y-%m-%dT%H:%M:%SZ"), t.strftime("%b %-d, %-I:%M %p")))
+
+
 def fmt_dur(sec):
     m = int(sec // 60)
     if m < 60:
@@ -144,21 +177,23 @@ def bar_html(d, up, checked):
     return '<i class="%s" title="%s"></i>' % ("ok" if not dn else dur_class(dn * 60), html.escape(tip))
 
 
-def component_html(comp, totals, days, state_now):
+def component_html(comp, totals, days, state_now, note=None):
     """A service row on the card. The state leads the name in brackets, "[OK] tv.wai-lau.net" (Wai,
-    2026-11-29: "for the two services move OK to the left, put in []"). Returns (html, json)."""
+    2026-11-29: "for the two services move OK to the left, put in []"); the owner's note, if any, sits
+    under the description. Returns (html, json)."""
     key, name, what, _ = comp
     up = sum(a[0] for a in totals.values())
     n = sum(a[1] for a in totals.values())
     pct = (100.0 * up / n) if n else None
     label, cls = {1: ("OK", "ok"), 0: ("Down", "down")}.get(state_now, ("Checking", "unknown"))
     out = (
-        '<section class="st-comp"><div class="st-row"><div><h3><b class="st-state %s">[%s]</b> '
-        '<a href="https://%s/">%s</a></h3><p>%s</p></div></div><div class="st-bars">%s</div>'
+        '<section class="st-comp" data-key="%s"><div class="st-row"><div><h3><b class="st-state %s">[%s]</b> '
+        '<a href="https://%s/">%s</a></h3><p>%s</p>%s</div></div><div class="st-bars">%s</div>'
         '<div class="st-axis"><span>%d days ago</span><span>%s uptime</span><span>today</span></div></section>'
-        % (cls, label, html.escape(name), html.escape(name), html.escape(what),
+        % (key, cls, label, html.escape(name), html.escape(name), html.escape(what), note_html(note),
            "".join(bar_html(d, *totals[d]) for d in days), DAYS, ("%.2f%%" % pct) if pct is not None else "no"))
-    return out, {"key": key, "name": name, "up": state_now == 1, "uptime_90d": round(pct, 3) if pct is not None else None}
+    return out, {"key": key, "name": name, "up": state_now == 1, "uptime_90d": round(pct, 3) if pct is not None else None,
+                 "note": note}
 
 
 def outage_line(a, b, now):
@@ -205,7 +240,7 @@ def checked_html(rows):
 # Wai 2026-11-27) plus status.css for layout, both served from the /exec-fn checkout by nginx.
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="60">
+<noscript><meta http-equiv="refresh" content="60"></noscript>
 <title>wai-lau.net · status</title>
 <link rel="icon" type="image/svg+xml" href="/exec-skull.svg">
 <link rel="stylesheet" href="/status/chrome.css">
@@ -230,7 +265,8 @@ def render(rows):
     banner, cls = banner_for(rows, cur)
     days = [today - timedelta(days=d) for d in range(DAYS - 1, -1, -1)]
     agg = day_totals(rows, days)
-    comps = [component_html(c, agg[i], days, cur[i]) for i, c in enumerate(COMPONENTS)]
+    notes = live_notes(rows, now)
+    comps = [component_html(c, agg[i], days, cur[i], notes.get(c[0])) for i, c in enumerate(COMPONENTS)]
     json_comps = [j for _, j in comps]
     page = PAGE.format(cls=cls, banner=html.escape(banner), comps="".join(h for h, _ in comps),
                        outages=outages_html(rows, now), checked=checked_html(rows))
