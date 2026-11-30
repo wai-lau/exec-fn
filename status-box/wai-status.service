@@ -1,0 +1,9 @@
+[Unit]
+Description=wai-lau.net/status: check the services and write the status page
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www-data
+# Runs from the exec-fn checkout itself (status-box/), so a commit there is live on the next run.
+ExecStart=/usr/bin/python3 /exec-fn/status-box/wai-status.py
