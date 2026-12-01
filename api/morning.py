@@ -216,6 +216,9 @@ def build_morning() -> dict:
     _run_step(errors, "gcal_import", lambda: __import__("gcal").import_gcal_cards(days_ahead=14))
     _run_step(errors, "prune_cron", _prune_cron_logs)
     _run_step(errors, "purge_done_todos", lambda: _purge_done_todos(DATA_DIR / "exec_todos.json"))
+    overnight = _run_step(errors, "host_cron", lambda: __import__("cron_health").overnight_failures(_now_et().date() - timedelta(days=1)))
+    if overnight:
+        errors["host_cron"] = "; ".join(overnight)
 
     if _RD_LOG.exists():
         archive_name = DATA_DIR / f"activity_log_{_now_et().strftime('%Y%m%d')}.json"
