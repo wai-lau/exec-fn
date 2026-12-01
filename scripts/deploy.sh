@@ -46,7 +46,11 @@ main() {
 
   old="$(git rev-parse HEAD)"
   git fetch -q origin
+  # A file that just left the index (CLAUDE.md went local-only 2026-12-01) is DELETED by the
+  # reset that moves past its untracking; keep a copy and put it back.
+  keep="$(mktemp)"; [ -f CLAUDE.md ] && cp -p CLAUDE.md "$keep"
   git reset -q --hard origin/master
+  [ -f CLAUDE.md ] || { [ -s "$keep" ] && cp -p "$keep" CLAUDE.md; }; rm -f "$keep"
   git submodule update -q --init
   new="$(git rev-parse HEAD)"
   echo "deploy: ${old:0:8} -> ${new:0:8}"
