@@ -279,6 +279,7 @@ every `§N` reference still resolves here, then one click to the file.
 - [20h. `PATCH /api/rd`](docs/architecture/20-other-pages.md#20h-patch-apird)
 - [20i. The card dialog](docs/architecture/20-other-pages.md#20i-the-card-dialog)
 - [20j. `/status` (status-box/)](docs/architecture/20-other-pages.md#20j-status-status-box)
+- [20k. `/exec` + `/privacy` (Google OAuth verification)](docs/architecture/20-other-pages.md#20k-exec--privacy-google-oauth-verification)
 
 ## 21. noodle — moved to its own repo
 
