@@ -131,7 +131,7 @@ function execStatusRender() {
   const row = bar.querySelector('.cs-meta');
   row.textContent = '';
   // Each field with its pill is one group; the groups spread evenly across
-  // the row (owner rule, 2026-11-18 (wording removed)).
+  // the row (owner rule, 2026-11-18: space the text out equally).
   let grp = null;
   const group = () => { grp = row.appendChild(document.createElement('span')); grp.className = 'cs-grp'; };
   const add = (el) => grp.appendChild(el);
