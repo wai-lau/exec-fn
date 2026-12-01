@@ -1,7 +1,7 @@
 """Phone notifications through Wai's own ntfy server (her `notify` repo, ntfy.wai-lau.net).
 
-Two things go to the phone (owner rule, 2026-11-24 (wording removed),
-"Also any debug errors on the site"):
+Two things go to the phone (owner request, 2026-11-24: Exec sends notifications,
+plus any debug errors on the site):
 
 - Every exec-bubble comment (nudges and monitor comments), topic NTFY_TOPIC (default `exec`),
   read off the same fan-out the Discord bridge uses, so no nudge or monitor site changes.

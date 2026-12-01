@@ -1,9 +1,9 @@
 """Regression tests for the Exec turn that announces an action it never takes.
 
-Observed 2026-09-02: Wai said "shadowdark hosting sept 15", Exec called
+Observed 2026-09-02: the owner asked for one dated card, Exec called
 `create_card` once, and its follow-up turn then claimed a duplicate card had
 "already been in the pool from earlier this turn" and said it would exile it.
-`rd.json` held exactly ONE Shadowdark card and the activity log carried no
+`rd.json` held exactly ONE such card and the activity log carried no
 exile — both halves of that sentence were wrong.
 
 Two independent defects:
@@ -64,10 +64,10 @@ def test_non_text_tool_blocks_dropped():
 def test_actions_block_names_the_created_card():
     block = _actions_taken_block([{
         "name": "create_card",
-        "input": {"title": "Host Shadowdark session"},
-        "result": {"ok": True, "title": "Host Shadowdark session"},
+        "input": {"title": "Host game night"},
+        "result": {"ok": True, "title": "Host game night"},
     }])
-    assert "created a NEW card 'Host Shadowdark session'" in block
+    assert "created a NEW card 'Host game night'" in block
     assert "because you just made it" in block
 
 
