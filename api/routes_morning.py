@@ -58,7 +58,12 @@ def api_nightly():
 def _morning_error_fix(step: str, msg) -> str:
     """A tappable fix for a failure that only the owner can clear by hand."""
     if step == "gcal_import" and "invalid_grant" in str(msg):
-        return " — [re-grant Google Calendar](https://wai-lau.net/api/gcal/auth)"
+        # Google expires a refresh token after 7 days while the OAuth app's
+        # publishing status is "Testing" (failures 2026-11-08 onward, exactly a
+        # week after the last grant). A re-grant alone buys one more week.
+        return (" — [re-grant Google Calendar](https://wai-lau.net/api/gcal/auth);"
+                " if it dies again in 7 days, set the OAuth app to *In production*"
+                " (Cloud Console → OAuth consent screen) first")
     return ""
 
 
