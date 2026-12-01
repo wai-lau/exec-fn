@@ -37,6 +37,7 @@ import routes_status_notes  # noqa: F401  — owner notes under each service on 
 import routes_zombo  # noqa: F401  — registers /zombo (secret: gated, but linked from nowhere)
 import routes_aspira  # noqa: F401  — registers /spire (+ the /aspira 301); lives in the apps/spire submodule
 import routes_exec   # noqa: F401  — registers /api/exec/tool* (the sidecar runs Exec's card tools here)
+import routes_legal  # noqa: F401  — /exec + /privacy: public pages for Google OAuth verification
 
 log_masking.install()   # noodle slugs + draft tokens never reach the access log
 
