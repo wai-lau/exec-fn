@@ -1,0 +1,42 @@
+<main class="doc-card legal">
+  <h1 class="legal-title">EXEC privacy policy</h1>
+  <p class="legal-lede">Effective 1 December 2026</p>
+
+  <h2 class="doc-h2">Who this covers</h2>
+  <p>EXEC is a personal planning app run by Wai Lau at <a href="/exec">wai-lau.net/exec</a>. She is its only user. This policy covers the data EXEC handles, including the data it gets from Google. Other pages on wai-lau.net do not access any Google user data.</p>
+
+  <h2 class="doc-h2">Google user data EXEC accesses</h2>
+  <p>EXEC asks for one Google permission: <code>calendar.events</code>, for the owner's primary calendar. With it, EXEC reads these fields of her upcoming events:</p>
+  <ul>
+    <li>title, start and end time, and whether the event repeats</li>
+    <li>location</li>
+    <li>description, the first 300 characters only</li>
+    <li>her own reply to the invitation, so that events she declined are skipped</li>
+  </ul>
+  <p>It does not read other attendees' details, other calendars, email, contacts or files.</p>
+
+  <h2 class="doc-h2">How EXEC uses it</h2>
+  <ul>
+    <li>Each new event becomes a task card on the owner's board, holding the title, the date and time, and a note with the location and description.</li>
+    <li>To sort the new cards, each event's title, date and location go to Anthropic's Claude API, which suggests a category and an importance.</li>
+    <li>When the owner talks to EXEC's assistant, her cards, imported events included, go to Anthropic's Claude so it can answer questions about her plans. That runs through the Claude API or through her own Claude account.</li>
+    <li>When the owner asks, EXEC adds an event to her calendar. It never edits or deletes her existing events.</li>
+  </ul>
+  <p>EXEC does not use Google user data for advertising, does not sell it, and does not use it to train AI models. Anthropic receives it only to run those requests, with model training turned off for both the API and the owner's Claude account.</p>
+  <p>EXEC's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+  <h2 class="doc-h2">Where it is stored</h2>
+  <p>Cards and the Google sign-in token are stored on the wai-lau.net server, hosted by DigitalOcean in New York, and are reachable only behind the owner's login. Traffic to the site is encrypted with HTTPS. A card stays until the owner archives or deletes it. The daily activity log is archived each morning on the same server.</p>
+
+  <h2 class="doc-h2">Sharing</h2>
+  <p>Google user data is shared with nobody except Anthropic, for the two uses above, and DigitalOcean, which hosts the server. No person other than the owner reads it.</p>
+
+  <h2 class="doc-h2">Removing access and deleting data</h2>
+  <p>Access can be removed at any time from the Google Account's <a href="https://myaccount.google.com/connections">third-party connections</a> page. That stops all further reads. To have the stored copies deleted, email the address below.</p>
+
+  <h2 class="doc-h2">Changes</h2>
+  <p>If this policy changes, the new version is posted here with a new effective date.</p>
+
+  <h2 class="doc-h2">Contact</h2>
+  <p>Wai Lau, <a href="mailto:wl.wailau@gmail.com">wl.wailau@gmail.com</a></p>
+</main>

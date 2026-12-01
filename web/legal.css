@@ -1,0 +1,12 @@
+/* /exec (the app's public homepage) and /privacy: reading pages on the shared
+   document theme (.doc-card / .doc-h2 in chrome.css); only layout lives here. */
+.legal-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-3xl);
+  color: hsl(var(--green-hsl));
+}
+.legal-lede { margin: 0 0 var(--space-10); }
+.legal .doc-h2 { margin-top: var(--space-10); }
+.legal p { margin: 0 0 var(--space-4); }
+.legal ul { margin: 0 0 var(--space-4); padding-left: var(--space-6); }
+.legal li { margin-bottom: var(--space-2); }
