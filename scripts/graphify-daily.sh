@@ -39,7 +39,9 @@ export GRAPHIFY_REBUILD_TIMEOUT=1800
 # regression, so the ceiling moves with it. The real guard is the RLIMIT above:
 # if the viz ever gets genuinely too big, it must die of MemoryError and log it
 # rather than be skipped into a 404.
-export GRAPHIFY_VIZ_NODE_LIMIT=8000
+# Raised 8000 -> 12000 on 2026-12-01: the repo hit 8061 nodes on 2026-11-27 and
+# /graph served a stale graph for four nights.
+export GRAPHIFY_VIZ_NODE_LIMIT=12000
 
 mkdir -p "$(dirname "$LOG")"
 
