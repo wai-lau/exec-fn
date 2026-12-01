@@ -201,7 +201,19 @@ def _get(client, path, headers):
                 return r
         except httpx.ReadTimeout:
             return _HELD_OPEN
-    return client.get(target, headers=headers, timeout=15.0)
+    try:
+        return client.get(target, headers=headers, timeout=15.0)
+    except httpx.ReadTimeout:
+        # Auth refuses before the handler runs, so a refusal is instant; only
+        # an ACCEPTED caller reaches a slow handler. /api/cc/title generates a
+        # haiku title on the subscription and took >15s on 2026-12-01.
+        if path in _SLOW:
+            return _HELD_OPEN
+        raise
+
+
+# Admin routes whose handler may legitimately run past the client timeout.
+_SLOW = {"/api/cc/title"}
 
 
 # ── the scan itself must be sound, or every test below passes vacuously ──────
