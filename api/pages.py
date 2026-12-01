@@ -361,7 +361,7 @@ def _render_page(active: str | None, content: str, full_height: bool = False, gu
     body = content if full_height else '<div class="page-scroll">' + content + "</div>"
     # cyberpunk ambient fx on every page (nightfall composes separately and is
     # excluded; landing + graph inject the same _CRT_FX) - except crt=False
-    # (/spire, owner 2026-10-09: "just get rid of the crt effects for this game")
+    # (/spire, owner rule 2026-10-09: no CRT effects on this game)
     return (base
         .replace("</head>", head_inject + "</head>", 1)
         .replace("</body>", (_CRT_FX if crt else "") + body + nav + "</body>", 1))

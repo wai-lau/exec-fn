@@ -223,11 +223,11 @@ fi
 # ARCHITECTURE.md §13 (docs/architecture/13-pre-commit-hooks.md).
 LINE_CAP=500
 # allowlist (paths as the committing repo stages them): /spire's changelog is DATA, one line a change, and grows by design
-# (owner, 2026-10-20: "allow overcap on changelog")
+# (owner rule, 2026-10-20: the changelog may exceed the cap)
 # mtg/data/mtg_rules.txt is WotC's Comprehensive Rules, vendored verbatim and replaced whole per edition
 # (owner, 2026-11-10: exempt it -- the OPEN-QUESTIONS.md answer)
 LINE_CAP_ALLOW="web/aspira-changelog.js mtg/data/mtg_rules.txt"
-# owner, 2026-11-10: "add a 500 line limit to every file, including docs"
+# owner rule, 2026-11-10: a 500-line limit on every file, including docs
 LINE_CAP_ALL_REPOS="exec-fn"
 cap_fail=0
 case " $LINE_CAP_ALL_REPOS " in

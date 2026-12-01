@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """wai-status: the public status page at https://wai-lau.net/status.
 
-Lives in exec-fn's status-box/ since 2026-11-29 (Wai: "status page should be owned by you"; it
+Lives in exec-fn's status-box/ since 2026-11-29 (owner decision: the status page is owned by this repo; it
 started in the warrz repo). wai-status.service runs it straight from the /exec-fn checkout, so an edit
 here is live on the next minute's run -- no install step. Docs: exec-fn ARCHITECTURE.md section 20j.
 
-Wai, 2026-11-27: "create a status page on wai-lau.net/status, a super simple readable page" (like
-githubstatus.com), "when tv is down point to this page". Run every minute by wai-status.timer on the
+Owner request, 2026-11-27: a super simple, readable status page on wai-lau.net/status (like
+githubstatus.com), which tv points to when it is down. Run every minute by wai-status.timer on the
 droplet: checks each service, appends one line to the history, and writes a static page (no
 JavaScript, nothing to log in to) plus status.json.
 
@@ -29,11 +29,11 @@ OUT = os.environ.get("WAI_STATUS_OUT", "/var/www/status")
 HIST = os.environ.get("WAI_STATUS_HIST", "/var/lib/wai-status/history.txt")
 # Owner notes, one per service, written by the Exec app (api/routes_status_notes.py, owner-only).
 NOTES = os.environ.get("WAI_STATUS_NOTES", "/exec-fn/api/data/status_notes.json")
-NOTE_CLEAR = 30 * 60   # Wai, 2026-11-30: "these updates should disappear after status is green for 30m"
+NOTE_CLEAR = 30 * 60   # owner rule, 2026-11-30: notes clear once status has been green for 30 minutes
 TZ = ZoneInfo("America/Toronto")
 DAYS = 90
 # (key, name, what it is, [(url, healthy(status, body)), ...]): a component is up when all its checks pass.
-COMPONENTS = [   # Wai, 2026-11-27: "only 2 sections: tv.wai-lau.net and wai-lau.net"
+COMPONENTS = [   # owner rule, 2026-11-27: only 2 sections, tv.wai-lau.net and wai-lau.net
     ("tv", "tv.wai-lau.net", "Watching shows and movies, and asking for new ones",
      [("https://tv.wai-lau.net/System/Info/Public", lambda st, b: st == 200)]),
     ("web", "wai-lau.net", "The main site",
@@ -155,7 +155,7 @@ def banner_for(rows, cur):
     if not rows:
         return "Checking...", "unknown"
     if not down:
-        return "All systems OK", "ok"   # Wai, 2026-11-29: "replace operational with OK"
+        return "All systems OK", "ok"   # owner rule, 2026-11-29: say OK, not operational
     if len(down) == len(COMPONENTS):
         return "Major outage", "down"
     return "Some things are down: " + ", ".join(down), "partial"
@@ -215,9 +215,8 @@ def outage_line(a, b, now):
 
 def outages_html(rows, now):
     """Outages of the past 7 days as a table: one row per day (newest first), one column per service
-    (Wai, 2026-11-29: "group outages into two cols, one row for eaach day, one col for each service"),
-    under the "outage history" header. A service with none that day says "none" in green ("if no
-    outages put none in green")."""
+    (owner rule, 2026-11-29: one row per day, one column per service),
+    under the "outage history" header. A service with none that day says "none" in green."""
     by_day = {}
     for i in range(len(COMPONENTS)):
         for a, b in incidents(rows, i, now - 7 * 86400):
@@ -234,7 +233,7 @@ def outages_html(rows, now):
 
 
 def checked_html(rows):
-    """Footer: only the last check (Wai, 2026-11-27: "just show / Last check: Nov 27, 12:57 PM"), as a UTC
+    """Footer: only the last check (owner rule, 2026-11-27: just show "Last check: Nov 27, 12:57 PM"), as a UTC
     moment that status.js rewrites into the viewer's own time zone."""
     if not rows:
         return "not yet"

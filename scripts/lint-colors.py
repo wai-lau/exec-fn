@@ -136,7 +136,7 @@ def _strip_comments(text):
 # A custom property that only ALIASES a palette token (`--tc-gray:
 # var(--gray-hsl);`, noodle's palette sheets) draws nothing: the colour is
 # used wherever the alias is read, with that use's own alpha. Not a usage
-# (owner, 2026-11-10: "exempt this from the color linter if needed"). The
+# (owner rule, 2026-11-10: exempt this from the colour linter if needed). The
 # second deliberate divergence from /api/ui/usage.
 _ALIAS = re.compile(r"--[\w-]+\s*:\s*var\(--[\w-]+-hsl\)\s*(?=[;}])")
 

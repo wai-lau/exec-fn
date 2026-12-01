@@ -14,7 +14,7 @@ flowchart LR
 | Layer | What it is |
 |---|---|
 | `.cyber-bg` | phosphor tint — `--cat-social` dialled TOWARDS WHITE (`calc()` on its channels: saturation −40, lightness +25; no new literal) as 4px-period stripes peaking in the gaps between the black lines @ 0.45, plus a centre glow @ 0.06. Static. |
-| `.cyber-lines` | **static black scanlines** (`--bg-hsl` @ 0.45), `hard-light` — the ONE blend layer. A hard 1-unit line every 4 units (Wai, 2026-11-28: "each line is exactly 1px"; was a soft triangle ramp, kept then because a hard stop aliased into moiré). Moiré-safe now because one unit is a whole number of device pixels (below). After bg so it re-blacks the line rows the tint lit. |
+| `.cyber-lines` | **static black scanlines** (`--bg-hsl` @ 0.45), `hard-light` — the ONE blend layer. A hard 1-unit line every 4 units (owner rule, 2026-11-28: each line is exactly 1px; was a soft triangle ramp, kept then because a hard stop aliased into moiré). Moiré-safe now because one unit is a whole number of device pixels (below). After bg so it re-blacks the line rows the tint lit. |
 | `.cyber-crt` | **phosphor punch** — `backdrop-filter: brightness(0.85) contrast(1.5)` over the static composite, under the sweep. |
 
 **No glass blur.** A `.cyber-blur` pane (`backdrop-filter: blur(0.5px)`) sat between lines and punch until 2026-11-28; Wai chose to drop it. Measured headless, Chromium without a GPU at 1440x900: 8 fps with it, 16 fps without; a horizontal-only SVG blur was 6 fps (an SVG filter misses the browser's fast blur path). At 0.5px the look barely changed.
