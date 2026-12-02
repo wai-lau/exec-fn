@@ -85,10 +85,17 @@
    per-frame readback cost 0. Over the sweep it would re-fire every frame (the
    backdrop-filter trap). Contrast is 1.5 (was 1.25 until 2026-09-21: it
    multiplies whatever green is left, so dropping the stripe alone left the
-   punch doing half the tinting). Dense pages dim it like the rest (crt-dim.css). */
+   punch doing half the tinting). Dense pages dim it like the rest (crt-dim.css).
+   blur(0.5px) is back IN this pane (owner, 2026-12-02: the live-week outline on
+   the /rd calendar "looks weird with the CRT fx / maybe we need to bring the
+   blur back"): folded into the existing filter chain rather than its own
+   layer, so it rides the same cached, never-animating backdrop. The old
+   separate .cyber-blur pane halved the frame rate on a no-GPU machine (see
+   item 4); headless WebKit does not composite backdrop-filter into a
+   screenshot, so judge this one on a real screen. */
 .cyber-crt {
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
-  backdrop-filter: brightness(0.85) contrast(1.5);
+  backdrop-filter: blur(0.5px) brightness(0.85) contrast(1.5);
 }
 
 @media (prefers-reduced-motion: reduce) {
