@@ -85,6 +85,11 @@ function _calCellHtml(d, dots, todayMs) {
   if (dow === 6) cls.push('cal-eow');   // last column: no dangling right stub
   const ahead = Math.round((d.getTime() - todayMs) / 86400000);
   if (ahead >= 0 && ahead <= 6) cls.push('cw');
+  // the gold outline wraps the whole 7-day window; only its first and last day
+  // draw a side, so where the window wraps Saturday -> Sunday the box stays
+  // open at the grid edges (no vertical line there, Wai 2026-12-02)
+  if (ahead === 0) cls.push('cw-l');
+  if (ahead === 6) cls.push('cw-r');
   if (ahead === 0) cls.push('today');
   if (typeof QcHolidays !== 'undefined' && QcHolidays.isQcHoliday(d)) cls.push('hol');
   // Every pill is rendered; packCalDots() lays them out once the cell has a
