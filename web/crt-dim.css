@@ -3,7 +3,7 @@
    The four `cyber-*` layers ride OVER the content at `--z-modal` on every page
    (crt.css). That is the look, and it stays; but on a page you READ rather
    than glance at — a packed board, a chat transcript — full strength costs
-   legibility. So the three colour layers drop to opacity .75 and the
+   legibility. So the three colour layers drop to opacity .65 and the
    backdrop-filter punch is pulled a quarter of the way back toward identity
    (brightness .85 -> .8875, contrast 1.5 -> 1.375).
 
@@ -21,5 +21,9 @@
    for the same reason the boards did (/cc has since folded into the Exec
    panel). /tarot deliberately does NOT — its CRT is
    the mood, and the reader is paced to be looked at, not scanned. */
-.cyber-bg, .cyber-lines, .cyber-scan { opacity: 0.75; }
-.cyber-crt { backdrop-filter: brightness(0.8875) contrast(1.375); }
+.cyber-bg, .cyber-lines, .cyber-scan { opacity: 0.65; }
+
+/* Must repeat the blur: this rule REPLACES crt.css's whole filter chain, so
+   without it the dense pages (/rd included) silently lost the blur. Opacity
+   .75 -> .65 and the punch eased with the base stack, 2026-12-02. */
+.cyber-crt { backdrop-filter: blur(0.5px) brightness(0.9) contrast(1.3); }

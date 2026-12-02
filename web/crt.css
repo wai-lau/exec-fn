@@ -95,8 +95,14 @@
    screenshot, so judge this one on a real screen. */
 .cyber-crt {
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
-  backdrop-filter: blur(0.5px) brightness(0.85) contrast(1.5);
+  backdrop-filter: blur(0.5px) brightness(0.875) contrast(1.4);
 }
+
+/* Whole stack a notch softer (owner, 2026-12-02: "slightly reduce intensity of
+   CRT fx"): the colour layers at opacity .85 and the punch above eased from
+   brightness .85 / contrast 1.5. opacity, not the gradient alphas, for the
+   reason crt-dim.css gives (a scaled alpha falls off the snap scale). */
+.cyber-bg, .cyber-lines, .cyber-scan { opacity: 0.85; }
 
 @media (prefers-reduced-motion: reduce) {
   .cyber-lines, .cyber-bg, .cyber-scan { animation: none !important; }
