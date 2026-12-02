@@ -287,23 +287,28 @@ body { overflow: hidden !important; background: transparent !important; }
 }
 .rd-toast.show { opacity: 1; }
 
-/* today: a bright 1px box, drawn as an overlay rather than as this cell's
-   border. A `border` override would REPLACE the 5px grid rules on this one
-   cell — punching a thin spot in the grid, and leaving the bright line riding
-   the outer edge of a 5px band so it read as shifted ~4px right and down.
-   Absolutely positioned at inset:0, the overlay is laid out against the
-   PADDING box, so it lands exactly on the cell's visual interior: flush to the
-   neighbouring rules above and left, flush to its own (still 5px) rules right
-   and below. It stays a 1px hairline — today reads as today by being BRIGHT
-   (0.8 vs the grid's 0.12), and thickening it to match would trade a crisp
-   outline for a slab. */
-.cal-d.today::after {
+/* The live week (today + 6, the .cw cells): ONE bright 1px box around the
+   whole window, drawn as per-cell overlays rather than as cell borders (Wai,
+   2026-12-02: the outline goes around the whole week, not just today). A
+   `border` override would REPLACE the 5px grid rules on those cells, punching
+   thin spots in the grid. Absolutely positioned, each overlay sits on the
+   cell's PADDING box; every cell draws the box's top + bottom edge, a cell that
+   does not close the box reaches right across its own 5px rule (right: -5px)
+   so the top and bottom lines run unbroken to the next cell, and only today
+   and today + 6 (.cw-l / .cw-r, set by _calCellHtml) draw a side. A window
+   that wraps past Saturday stays OPEN at the grid edges, Saturday's right and
+   Sunday's left (Wai: "no vertical line when wrapping around"). Stays a 1px
+   hairline: it reads by being BRIGHT, not thick. */
+.cal-d.cw::after {
   content: '';
   position: absolute;
-  inset: 0;
-  border: 1px solid hsl(var(--orange-hsl) / 1); /* gold: see .cal-d.today .cal-n */
+  inset: 0 -5px 0 0;
+  border-top: 1px solid hsl(var(--orange-hsl) / 1); /* gold: see .cal-d.today .cal-n */
+  border-bottom: 1px solid hsl(var(--orange-hsl) / 1);
   pointer-events: none;
 }
+.cal-d.cw-l::after { border-left: 1px solid hsl(var(--orange-hsl) / 1); }
+.cal-d.cw-r::after { right: 0; border-right: 1px solid hsl(var(--orange-hsl) / 1); }
 
 /* Weekend = a cyan DATE, exactly what HQ does (it tints the day name, and the
    date shares that hue). Nothing else about the cell changes, so the two
