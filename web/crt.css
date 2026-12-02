@@ -11,10 +11,10 @@
    punch's backdrop never animates and the compositor caches it. nightfall composes separately, never gets the
    markup. */
 
-/* 1. scanline gaps — a hard 1px dark line every 2px, alternating with the 1px
-   phosphor line below, no gap between them (owner, 2026-12-02: "crt lines
-   should be 1px tall, but so should the dark lines"; was 1px dark every 4px,
-   which left 3px of plain ground between green lines). Earlier (owner, 2026-11-28: "for
+/* 1. scanline gaps — a hard 2px dark line every 4px, alternating with the 2px
+   phosphor line below, no gap between them (owner, 2026-12-02: "change both
+   CRT line thicknesses to 2px wide"; briefly 1px + 1px the same day, and
+   before that 1px dark every 4px with 2px of plain ground). Earlier (owner, 2026-11-28: "for
    ALL crt effects, is it possible to make it so that each line is exactly
    1px?"). Was a soft TRIANGLE ramp (~1.5px wide) chosen because a hard 1px stop
    aliased into moiré bands on zoom; crt-zoom.js now snaps --crt-u to a WHOLE
@@ -25,12 +25,12 @@
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
   mix-blend-mode: hard-light;
   background: repeating-linear-gradient(0deg,
-    hsl(var(--bg-hsl) / 0.45) 0, hsl(var(--bg-hsl) / 0.45) var(--crt-u),
-    transparent var(--crt-u), transparent calc(2 * var(--crt-u)));
+    hsl(var(--bg-hsl) / 0.45) 0, hsl(var(--bg-hsl) / 0.45) calc(2 * var(--crt-u)),
+    transparent calc(2 * var(--crt-u)), transparent calc(4 * var(--crt-u)));
 }
 
-/* 2. Ono-Sendai overlay — a hard 1px phosphor-green line in the gap BETWEEN the
-   black lines (row 2 of the same 2px period, so green and dark alternate 1px
+/* 2. Ono-Sendai overlay — a hard 2px phosphor-green line in the gap BETWEEN the
+   black lines (rows 3-4 of the same 4px period, so green and dark alternate 2px
    each, 2026-12-02; was row 3 of a 4px period, a soft triangle peaking at 2px
    before 2026-11-28) + a centre glow.
    NO blend mode (was plus-lighter): every full-viewport mix-blend layer forces
@@ -48,9 +48,9 @@
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
   background:
     repeating-linear-gradient(0deg,
-      transparent 0, transparent var(--crt-u),
-      hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.45) var(--crt-u),
-      hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.45) calc(2 * var(--crt-u))),
+      transparent 0, transparent calc(2 * var(--crt-u)),
+      hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.45) calc(2 * var(--crt-u)),
+      hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.45) calc(4 * var(--crt-u))),
     radial-gradient(circle at 50% 45%,
       hsl(var(--cat-social-h) calc(var(--cat-social-s) - 40%) calc(var(--cat-social-l) + 25%) / 0.06), transparent 70%);
 }
