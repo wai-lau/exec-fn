@@ -316,8 +316,15 @@ body { overflow: hidden !important; background: transparent !important; }
   border-bottom: 1px solid hsl(var(--orange-hsl) / 1);
   pointer-events: none;
 }
-.cal-d.cw-l::after { left: -3px; border-left: 1px solid hsl(var(--orange-hsl) / 1); }
-.cal-d.cw-r::after { right: -3px; border-right: 1px solid hsl(var(--orange-hsl) / 1); }
+
+/* rounded at the box's four real corners only (Wai, 2026-12-02); the open
+   wrap ends stay square */
+.cal-d.cw-l::after { left: -3px; border-left: 1px solid hsl(var(--orange-hsl) / 1);
+  border-radius: var(--radius-2) 0 0 var(--radius-2); }
+
+.cal-d.cw-r::after { right: -3px; border-right: 1px solid hsl(var(--orange-hsl) / 1);
+  border-radius: 0 var(--radius-2) var(--radius-2) 0; }
+.cal-d.cw-l.cw-r::after { border-radius: var(--radius-2); }
 .cal-d.cw-l.cal-sow::after { left: 0; }
 .cal-d.cw-r.cal-eow::after { right: 0; }
 
