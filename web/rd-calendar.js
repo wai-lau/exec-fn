@@ -83,6 +83,7 @@ function _calCellHtml(d, dots, todayMs) {
   const cls = ['cal-d'];
   if (dow === 0 || dow === 6) cls.push('we');
   if (dow === 6) cls.push('cal-eow');   // last column: no dangling right stub
+  if (dow === 0) cls.push('cal-sow');   // first column: no gutter to its left
   const ahead = Math.round((d.getTime() - todayMs) / 86400000);
   if (ahead >= 0 && ahead <= 6) cls.push('cw');
   // the gold outline wraps the whole 7-day window; only its first and last day
