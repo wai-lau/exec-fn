@@ -26,4 +26,4 @@
 /* Must repeat the blur: this rule REPLACES crt.css's whole filter chain, so
    without it the dense pages (/rd included) silently lost the blur. Opacity
    .75 -> .65 and the punch eased with the base stack, 2026-12-02. */
-.cyber-crt { backdrop-filter: blur(0.5px) brightness(0.9) contrast(1.3); }
+.cyber-crt { backdrop-filter: blur(0.3px) brightness(0.9) contrast(1.3); }
