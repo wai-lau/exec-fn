@@ -86,7 +86,8 @@
    backdrop-filter trap). Contrast is 1.5 (was 1.25 until 2026-09-21: it
    multiplies whatever green is left, so dropping the stripe alone left the
    punch doing half the tinting). Dense pages dim it like the rest (crt-dim.css).
-   blur(0.5px) is back IN this pane (owner, 2026-12-02: the live-week outline on
+   blur(0.3px) is back IN this pane (owner, 2026-12-02, 0.5px then eased to 0.3px
+   on "reduce blur a bit": the live-week outline on
    the /rd calendar "looks weird with the CRT fx / maybe we need to bring the
    blur back"): folded into the existing filter chain rather than its own
    layer, so it rides the same cached, never-animating backdrop. The old
@@ -95,7 +96,7 @@
    screenshot, so judge this one on a real screen. */
 .cyber-crt {
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
-  backdrop-filter: blur(0.5px) brightness(0.875) contrast(1.4);
+  backdrop-filter: blur(0.3px) brightness(0.875) contrast(1.4);
 }
 
 /* Whole stack a notch softer (owner, 2026-12-02: "slightly reduce intensity of
