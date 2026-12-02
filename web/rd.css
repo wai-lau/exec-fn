@@ -208,6 +208,13 @@ body { overflow: hidden !important; background: transparent !important; }
   display: grid;
   grid-template-columns: repeat(6, calc((100% + 5px) / 7)) calc((100% + 5px) / 7 - 5px);
 
+  /* A 5px rule above the top row, the same as every cell's own rules, so row 1
+     has a gutter over it like the rest (Wai, 2026-12-02) and the live-week
+     outline has a gutter middle to ride when the week sits in row 1. On the
+     container, not the cells: clientHeight (rd-split row height) excludes it,
+     offsetHeight (--cal-h) includes it, which is what each wants. */
+  border-top: 5px solid hsl(var(--green-hsl) / 0.12);
+
   /* Drag/swipe sideways to page through months (wireCalendarSwipe). The cells
      themselves are still inert -- nothing here is clickable, the whole band is
      just a gesture surface -- but it can no longer be pointer-events:none.
@@ -291,24 +298,28 @@ body { overflow: hidden !important; background: transparent !important; }
    whole window, drawn as per-cell overlays rather than as cell borders (Wai,
    2026-12-02: the outline goes around the whole week, not just today). A
    `border` override would REPLACE the 5px grid rules on those cells, punching
-   thin spots in the grid. Absolutely positioned, each overlay sits on the
-   cell's PADDING box; every cell draws the box's top + bottom edge, a cell that
-   does not close the box reaches right across its own 5px rule (right: -5px)
-   so the top and bottom lines run unbroken to the next cell, and only today
-   and today + 6 (.cw-l / .cw-r, set by _calCellHtml) draw a side. A window
-   that wraps past Saturday stays OPEN at the grid edges, Saturday's right and
-   Sunday's left (Wai: "no vertical line when wrapping around"). Stays a 1px
-   hairline: it reads by being BRIGHT, not thick. */
+   thin spots in the grid. The line rides the MIDDLE of the 5px gutter (Wai:
+   "in the middle of the gutter, not inside it"): an absolutely positioned
+   overlay is laid out against the padding box, so -3px puts its 1px edge on
+   the gutter's centre pixel (index 2 of 0-4) on every side. A cell that does
+   not close the box reaches right across its whole rule (-5px) so the top and
+   bottom lines run unbroken into the next cell. Only today and today + 6
+   (.cw-l / .cw-r, set by _calCellHtml) draw a side, so a window that wraps
+   past Saturday stays OPEN at the grid edges (Wai: "no vertical line when
+   wrapping around"). At the grid's outer edge there is no gutter to centre
+   in, so a side there sits flush (Sunday's left, Saturday's right). */
 .cal-d.cw::after {
   content: '';
   position: absolute;
-  inset: 0 -5px 0 0;
+  inset: -3px -5px -3px 0;
   border-top: 1px solid hsl(var(--orange-hsl) / 1); /* gold: see .cal-d.today .cal-n */
   border-bottom: 1px solid hsl(var(--orange-hsl) / 1);
   pointer-events: none;
 }
-.cal-d.cw-l::after { border-left: 1px solid hsl(var(--orange-hsl) / 1); }
-.cal-d.cw-r::after { right: 0; border-right: 1px solid hsl(var(--orange-hsl) / 1); }
+.cal-d.cw-l::after { left: -3px; border-left: 1px solid hsl(var(--orange-hsl) / 1); }
+.cal-d.cw-r::after { right: -3px; border-right: 1px solid hsl(var(--orange-hsl) / 1); }
+.cal-d.cw-l.cal-sow::after { left: 0; }
+.cal-d.cw-r.cal-eow::after { right: 0; }
 
 /* Weekend = a cyan DATE, exactly what HQ does (it tints the day name, and the
    date shares that hue). Nothing else about the cell changes, so the two
