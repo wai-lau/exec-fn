@@ -275,6 +275,10 @@ function openingMarker() {
 }
 
 (async function initReading() {
+  // Unlock on the first gesture from the very start: the server lookup below
+  // is a wait before any opening arms its own unlock, and a tap that lands in
+  // it must still count (the opening then sees audio already unlocked).
+  tarotVoice.armPersistedUnlock();
   if (!messages.length && !significator && !spread) {
     await restoreFromServer();
     renderSigCard();
@@ -288,10 +292,9 @@ function openingMarker() {
   } else if (messages[messages.length - 1].role === 'user') {
     resumePendingTurn();
   } else {
-    // Returning mid-reading -> still unlock on first gesture so the next reader
-    // turn narrates. Nothing is about to speak here, so if the reader's voice is
-    // down the note can go up straight away.
-    tarotVoice.armPersistedUnlock();
+    // Returning mid-reading: the unlock armed above makes the next reader turn
+    // narrate. Nothing is about to speak here, so if the reader's voice is down
+    // the note can go up straight away.
     tarotVoice.probeHome().then(() => TarotOpening.noteIfVoiceDown());
   }
 })();

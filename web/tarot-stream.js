@@ -30,6 +30,7 @@ function createTypewriter(st, body, cur) {
   return {
     guessed: () => twGuess(st, render, { speed: SPEED }).start(),
     audio: (ctl) => twAudio(st, render, ctl, { speed: SPEED, leadMs: LEAD_MS }).start(),
+    series: (ser, onDone) => twSeries(st, render, ser, { speed: SPEED, leadMs: LEAD_MS, onDone }).start(),
   };
 }
 
@@ -74,7 +75,7 @@ const TAROT_IDLE_MS = 45000;
 // Read the turn's SSE into `st.buffered`, feeding tool calls to
 // handleToolCall. Throws on a server `error` event, a stream that ends without
 // its `done`, or TAROT_IDLE_MS of silence. Returns the dealt frame, if any.
-async function readTurn(st, pendingSys) {
+async function readTurn(st, pendingSys, onText) {
   const ac = new AbortController();
   let idle = null;
   const bump = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), TAROT_IDLE_MS); };
@@ -103,7 +104,7 @@ async function readTurn(st, pendingSys) {
         if (!line.startsWith('data: ')) continue;
         let data;
         try { data = JSON.parse(line.slice(6)); } catch { continue; }
-        if (data.type === 'text') st.buffered += data.delta;
+        if (data.type === 'text') { st.buffered += data.delta; if (onText) onText(st.buffered); }
         else if (data.type === 'error') throw new Error(data.detail || 'reader error');
         else if (data.type === 'done') sawDone = true;
         else if (data.type === 'tool_call') {
@@ -145,15 +146,27 @@ async function streamResponse(holdForGesture = null, retry = null) {
   const willNarrate = tarotVoice.isOn() && tarotVoice.ready();
   let voiceCtl = null;
   if (!willNarrate && !holdForGesture) tw.guessed();
+  // Voice on and nothing held: speak while the reply is still being written
+  // (tarot-speech.js). A held turn (the opening, a resumed turn) keeps the
+  // whole-reply path -- its text is all here before the gesture anyway.
+  const ser = (willNarrate && !holdForGesture && tarotVoice.series) ? tarotVoice.series() : null;
+  const cutter = ser ? tarotSpeechCutter(ser) : null;
+  let seriesDone = false;
+  if (ser) tw.series(ser, () => { seriesDone = true; });
 
   let ok = true;
   try {
-    pendingDeal = await readTurn(st, pendingSys);
+    pendingDeal = await readTurn(st, pendingSys, cutter ? (t => cutter.feed(t)) : null);
+    if (cutter) {
+      // The held last sentence goes now -- minus any flip invite on a deal turn.
+      if (pendingDeal) st.buffered = stripDealInvite(st.buffered);
+      cutter.end(st.buffered);
+    }
     st.serverDone = true;
     // Held opening: generation is done; wait for the first gesture (unlocks
     // audio) before revealing/narrating — no LLM round-trip on the click.
     if (holdForGesture) await holdForGesture;
-    const speakNow = holdForGesture ? (tarotVoice.isOn() && tarotVoice.ready()) : willNarrate;
+    const speakNow = ser ? false : holdForGesture ? (tarotVoice.isOn() && tarotVoice.ready()) : willNarrate;
     // Voice mode strips the trailing flip-invite BEFORE narrating so voice and
     // typewriter share the final text; silent mode strips after typing (below).
     if (speakNow && pendingDeal) st.buffered = stripDealInvite(st.buffered);
@@ -161,10 +174,11 @@ async function streamResponse(holdForGesture = null, retry = null) {
     // A live utterance paces the reveal across itself; a DEAD controller (voice
     // off, never unlocked, upstream gone) means type now, at the reader's pace.
     if (voiceCtl && voiceCtl.ok) tw.audio(voiceCtl);
-    else if (holdForGesture || speakNow) tw.guessed();
+    else if (!ser && (holdForGesture || speakNow)) tw.guessed();
     // wait for the reveal to catch up — and, in voice mode, for the voice to end
     while (
       st.displayed.length < st.buffered.length ||
+      (ser && !seriesDone) ||
       (voiceCtl && voiceCtl.ok && !voiceCtl.ended)
     ) {
       await new Promise(res => setTimeout(res, 50));
@@ -198,6 +212,9 @@ async function streamResponse(holdForGesture = null, retry = null) {
     if (st.buffered && voiceCtl && !voiceCtl.ok && voiceCtl.duration() === 0) {
       setStatus(`[ reader voice unavailable: ${voiceCtl.error || 'no audio'} ]`);
     }
+    if (st.buffered && ser && !ser.ok && !ser.segs.some(sg => sg.chunks.length)) {
+      setStatus(`[ reader voice unavailable: ${ser.error || 'no audio'} ]`);
+    }
     if (st.buffered) {
       messages.push({role: 'assistant', content: st.buffered});
       persistReading();
@@ -206,6 +223,7 @@ async function streamResponse(holdForGesture = null, retry = null) {
     ok = false;
     st.serverDone = true;
     st.cancelled = true;
+    if (ser) ser.abort('turn failed');
     // The whole turn is void: a half-typed reply would only be typed again by
     // the retry, under itself. Nothing was saved, so `messages` still ends on
     // the querent's side and the retry asks the same question.

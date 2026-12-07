@@ -98,6 +98,7 @@ const tarotVoice = (() => {
   return {
     speak: n.speak,
     speakClip: n.speakClip,
+    series: n.series,
     ready: n.ready,
     isSpeaking: n.isSpeaking,
     isOn: n.isOn,
