@@ -13,7 +13,8 @@ JavaScript, nothing to log in to) plus status.json.
     wai-status.py [--render-only]
 
 History: HIST, one line a minute, "epoch c1 c2 ..." with 1 (up) or 0 (down) per component in
-COMPONENTS order; kept 90 days. An incident is a run of 2+ down minutes in a row.
+COMPONENTS order; kept 90 days. An incident is a run of MIN_DOWN+ down minutes in a row; shorter
+blips count as up everywhere in the history (bars, uptime, outage table), but not in the live state.
 """
 import html
 import json
@@ -31,6 +32,9 @@ HIST = os.environ.get("WAI_STATUS_HIST", "/var/lib/wai-status/history.txt")
 NOTES = os.environ.get("WAI_STATUS_NOTES", "/exec-fn/api/data/status_notes.json")
 NOTE_CLEAR = 30 * 60   # owner rule, 2026-11-30: notes clear once status has been green for 30 minutes
 TZ = ZoneInfo("America/Toronto")
+# owner rule, 2026-12-07 (wording removed). A run of fewer down minutes (one history
+# row a minute) is treated as up in the day bars, the uptime figure and the outage history.
+MIN_DOWN = 5
 DAYS = 90
 # (key, name, what it is, [(url, healthy(status, body)), ...]): a component is up when all its checks pass.
 COMPONENTS = [   # owner rule, 2026-11-27: only 2 sections, tv.wai-lau.net and wai-lau.net
@@ -74,8 +78,25 @@ def save(rows):
     os.replace(tmp, HIST)
 
 
+def smooth(rows):
+    """`rows` with every down run shorter than MIN_DOWN rows flipped to up, per component. An ongoing
+    short run is flipped too: it shows once it reaches MIN_DOWN minutes."""
+    out = [(t, list(s)) for t, s in rows]
+    for i in range(len(COMPONENTS)):
+        run = []
+        for j, (_, s) in enumerate(out + [(None, None)]):
+            if s is not None and s[i] == 0:
+                run.append(j)
+                continue
+            if len(run) < MIN_DOWN:
+                for k in run:
+                    out[k][1][i] = 1
+            run = []
+    return out
+
+
 def incidents(rows, i, since):
-    """Runs of 2+ down minutes for component i after `since`: [(start, end or None if ongoing)]."""
+    """Runs of MIN_DOWN+ down minutes for component i after `since`: [(start, end or None if ongoing)]."""
     out, start, n = [], None, 0
     for t, s in rows:
         if t < since:
@@ -85,10 +106,10 @@ def incidents(rows, i, since):
                 start, n = t, 0
             n += 1
         else:
-            if start is not None and n >= 2:
+            if start is not None and n >= MIN_DOWN:
                 out.append((start, t))
             start = None
-    if start is not None and n >= 2:
+    if start is not None and n >= MIN_DOWN:
         out.append((start, None))
     return out
 
@@ -265,7 +286,7 @@ def render(rows):
     cur = rows[-1][1] if rows else [None] * len(COMPONENTS)
     banner, cls = banner_for(rows, cur)
     days = [today - timedelta(days=d) for d in range(DAYS - 1, -1, -1)]
-    agg = day_totals(rows, days)
+    agg = day_totals(smooth(rows), days)   # live state (cur, banner) stays raw
     notes = live_notes(rows, now)
     comps = [component_html(c, agg[i], days, cur[i], notes.get(c[0])) for i, c in enumerate(COMPONENTS)]
     json_comps = [j for _, j in comps]
