@@ -212,6 +212,7 @@ every `§N` reference still resolves here, then one click to the file.
 - [14c. Ambient music, and why the level is measured](docs/architecture/14-tarot.md#14c-ambient-music-and-why-the-level-is-measured)
 - [14d. The opening turn is pre-generated](docs/architecture/14-tarot.md#14d-the-opening-turn-is-pre-generated)
 - [14e. The nightly voice check](docs/architecture/14-tarot.md#14e-the-nightly-voice-check)
+- [14f. A failed turn is void; a reading always resumes](docs/architecture/14-tarot.md#14f-a-failed-turn-is-void-a-reading-always-resumes)
 
 ## 15. The nudge loop (`nudge.py` + `nudge_deadlines.py` + `nudge_loop.py`)
 

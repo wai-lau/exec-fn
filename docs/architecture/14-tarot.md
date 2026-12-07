@@ -1,6 +1,6 @@
 ## 14. `/tarot` — the reading surface
 
-Guest auth. Spread (top, fixed-height) + Pollack-voiced reader chat (bottom). Per-browser state in `localStorage` (`messages`, `spread`, `significator`), **no server persistence** (the server saves a reading only for the owner, `POST /api/tarot/save`). Prompt/phase logic in `api/tarot/prompt.py`; routes in `api/tarot/routes.py` (per-IP limit 20 req / 60s on chat, history capped).
+Guest auth. Spread (top, fixed-height) + Pollack-voiced reader chat (bottom). Per-browser state in `localStorage` (`messages`, `spread`, `significator`, `reading_id`); a reading **always resumes** and the owner's is also kept on the server after every turn (§14f). Prompt/phase logic in `api/tarot/prompt.py`; routes in `api/tarot/routes.py` (per-IP limit 20 req / 60s on chat, history capped at 60 messages).
 
 ![Reading phases](../arch/14-reading-phases.svg)
 
@@ -8,7 +8,7 @@ Bracketed `[event marker]` user messages drive the flow (`[opened /tarot; …; t
 
 ### 14a. The status bar carries what the chat no longer says
 
-A fixed **status bar under the cards** (`#tarot-status`, tarot.css; height `--status-h`, 3rem) sits between the spread and the nav; the spread, input bar and `#terminal` insets all reserve `--status-h` at the bottom. It holds two dim whole-line credit links (Pollack's *78 Degrees of Wisdom*; card back by u/vegetablebasket) under a single-line `#tarot-statusline` showing the LATEST bracketed sys note (`set_significator`/`deal_spread` results, `reader voice unavailable`, errors). `setStatus()` (tarot-view.js) writes it; **the chat carries only reader/querent prose**.
+A fixed **status bar under the cards** (`#tarot-status`, tarot.css; height `--status-h`, 3rem) sits between the spread and the nav; the spread, input bar and `#terminal` insets all reserve `--status-h` at the bottom. It holds two dim whole-line credit links (Pollack's *78 Degrees of Wisdom*; card back by u/vegetablebasket) under a single-line `#tarot-statusline` holding the LATEST bracketed sys note (`set_significator`/`deal_spread` results, `reader voice unavailable`). `setStatus()` (tarot-view.js) writes it, but the line is **`display:none`** (6cd87a01), so nothing the querent must act on may live there: a failed turn goes in the scrollback instead (§14f). **The chat carries only reader/querent prose** plus that one failed-turn line.
 
 - **Hidden lines.** The deal turn's `[drew a … spread; N cards face-down]` record and the frontend flip invite stay in `messages` (model continuity) but are never rendered. `isHiddenLine()` (tarot-view.js) is the shared predicate; `tarot-chat.js`'s reload replay skips the same lines.
 - **`[State: …]` never reaches the querent.** `routes._build_spread_preamble` hands the model a private per-turn Phase 1 note; `tarot/state_echo.py` guarantees it: `StateEchoFilter` swallows a leading `[State: …]` per round in `agent.stream_chat`, and `scrub_state_echo` (called in routes) strips it from stored reader turns in incoming history (an echo in localStorage teaches the reader to repeat it). Pinned by `tests/test_tarot_state_echo.py`.
@@ -92,3 +92,13 @@ The probe is a real one-line synth through the querent's path (`voice_synth.prob
 The same pass tops every hour back up to ten (`openings_gen.backfill`), skipped when there's no voice to render with.
 
 History: [ARCHAEOLOGY.md §14](../archaeology/14-tarot.md).
+
+### 14f. A failed turn is void; a reading always resumes
+
+owner rule, 2026-12-07 (wording removed). Pinned by `tests/test_tarot_recovery.py` (WebKit) and `tests/test_tarot_journal.py`, `tests/test_tarot_agent.py`.
+
+- **Errors are events, never prose.** `agent.stream_chat` sends `{type:"error", detail}`; it used to send `[error: …]` as a TEXT delta, which the page typed, the reader SAID, `messages` kept as the reader's words, and `flipCard` counted as a read card. A round that fails before any text is retried twice (1.5s, 4s): Opus's mid-stream `overloaded_error` is not covered by the SDK's request retries. A round that already streamed text is not retried.
+- **The page voids a failed turn.** `readTurn` (tarot-stream.js) throws on an `error` event, a stream that ends without `done`, a non-200, or `TAROT_IDLE_MS` (45s) with no byte (the SDK's own timeout was 10 minutes of a blinking cursor with typing and Reset locked). The bubble is removed, nothing is saved, and `showTurnFailed()` (tarot-view.js) puts "the reader lost the thread (reason) [ try again ]" in the scrollback. `autoTrigger` takes its event marker back off `messages` on failure, so a retried card turn sends `[turned …]` once.
+- **Always resume.** The load used to wipe the history of a reading with no Significator yet, so a reload mid-interview (Safari does it to a background tab) started over. Now: no history → an opening (`openingMarker`); history ending on the reader → wait; history ending on the querent → `resumePendingTurn()` asks again (held for the first gesture when the voice needs one, `firstGestureGate`). A typed message is persisted BEFORE its reply for exactly this.
+- **Owner journal.** `persistReading()` writes localStorage and, debounced 1s, `POST /api/tarot/save {id, closed, …}`; the server (owner cookie only) replaces the copy with the same `id`, under `_SAVE_LOCK`. Reset saves `closed:true` and mints a new id. `GET /api/tarot/resume` returns the owner's newest unclosed reading, used only when the browser holds nothing (another device, or Safari's 7-day storage purge). Readings saved before ids existed are never resumed.
+

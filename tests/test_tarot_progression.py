@@ -41,9 +41,11 @@ pytestmark = pytest.mark.browser
 
 
 # ── SSE / route helpers ────────────────────────────────────────────────────
-def sse(*events: dict) -> str:
-    """Frame events as the SSE the reader stream emits: `data: <json>\\n\\n`."""
-    return "".join(f"data: {json.dumps(e)}\n\n" for e in events)
+def sse(*events: dict, done: bool = True) -> str:
+    """Frame events as the SSE the reader stream emits: `data: <json>\\n\\n`,
+    ending on the server's `done` (a stream without one is a dropped turn)."""
+    tail = [{"type": "done"}] if done else []
+    return "".join(f"data: {json.dumps(e)}\n\n" for e in [*events, *tail])
 
 
 def txt(delta: str) -> dict:
@@ -154,7 +156,8 @@ window.tarotVoice = {
 """
 
 # The reading has SETTLED: not streaming, and the turn left a result behind
-# (revealed reader text, or a sys note for a prose-less / errored turn).
+# (revealed reader text, a sys note for a prose-less turn, or the failed-turn
+# line with its retry in the scrollback).
 SETTLED = """() => {
   if (typeof streaming === 'undefined' || streaming) return false;
   const t = document.getElementById('terminal');
@@ -163,7 +166,7 @@ SETTLED = """() => {
   const readerDone = !!(reader && reader.innerText.trim().length > 0);
   const status = document.getElementById('tarot-statusline');
   const statusDone = !!(status && status.innerText.trim().length > 0);
-  return readerDone || statusDone;
+  return readerDone || statusDone || !!t.querySelector('.turn-failed');
 }"""
 
 
@@ -269,17 +272,22 @@ def test_happy_path_reveals_full_text(open_tarot):
     assert_recovered(pg)
 
 
+def failed_line(pg) -> str:
+    el = pg.query_selector("#terminal .turn-failed")
+    return el.inner_text() if el else ""
+
+
 def test_server_500_logs_error_and_recovers(open_tarot):
     pg = open_tarot(lambda r: r.fulfill(status=500, content_type="text/plain", body="boom"))
     settle(pg)
-    assert any("error" in n.lower() for n in sys_texts(pg))
+    assert "server 500" in failed_line(pg)
     assert_recovered(pg)
 
 
 def test_network_abort_logs_error_and_recovers(open_tarot):
     pg = open_tarot(lambda r: r.abort("failed"))
     settle(pg)
-    assert any("error" in n.lower() for n in sys_texts(pg))
+    assert "try again" in failed_line(pg)
     assert_recovered(pg)
 
 
@@ -291,6 +299,7 @@ def test_malformed_sse_skips_bad_lines(open_tarot):
         'data: not-json\n\n'
         'data: {"type":"text","delta":" world."}\n\n'
         'data: {"type":"text","delta":\n\n'
+        'data: {"type":"done"}\n\n'
     )
     pg = open_tarot(fulfill_sse(body))
     settle(pg)

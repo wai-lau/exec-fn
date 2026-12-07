@@ -362,11 +362,11 @@ run_capped() {
   fi
 }
 
-TAROT_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^api/tarot/|^api/templates/tarot\.html$|^web/tarot.*\.js$|^web/hosaka-audio\.js$|^tests/test_tarot_progression\.py$' || true)
+TAROT_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^api/tarot/|^api/templates/tarot\.html$|^web/tarot.*\.js$|^web/hosaka-audio\.js$|^tests/test_tarot_(progression|recovery)\.py$' || true)
 if [ -n "$TAROT_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping tarot progression tests — no pytest venv."
-  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" "$HOST/tests/test_tarot_progression.py" -q; then
+  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" "$HOST/tests/test_tarot_progression.py" "$HOST/tests/test_tarot_recovery.py" -q; then
     echo ""
     echo "Tarot progression tests failed — commit blocked. A reading can hang."
     exit 1

@@ -104,7 +104,7 @@ const TarotOpening = (() => {
     }
     cur.remove();
     messages.push({role: 'assistant', content: clip.text});
-    localStorage.setItem(LS_MESSAGES, JSON.stringify(messages));
+    persistReading();
     streaming = false;
     updateInputBarVisibility();
     terminal.dispatchEvent(new CustomEvent('tarot:reply-done'));
@@ -132,24 +132,39 @@ async function startOpeningTurn(ev, canned) {
     TarotOpening.noteIfVoiceDown();
     return ok;
   }
-  // Voice on but no gesture has unlocked audio yet. Fetch/generate NOW and hold
-  // only the reveal + narration until the first gesture, so the tap starts the
-  // reading with nothing queued behind it. While held, the reader bubble and
-  // input bar are blank (body.opening-pending) and only the hint shows.
-  const clearHint = showBeginHint();
-  document.body.classList.add('opening-pending');
-  let openGate;
-  const gate = new Promise(res => { openGate = res; });
-  tarotVoice.armOpeningUnlock(() => {
-    document.body.classList.remove('opening-pending');
-    clearHint();
-    openGate();
-  });
+  const gate = firstGestureGate();
   const clip = await clipP;
   // The canned opening narrates from a FILE, so it speaks even with the box
   // down — which is why the note waits for it to finish. Silence starts at the
   // querent's first answer, not here.
   const ok = clip ? await TarotOpening.play(ev, gate) : await autoTrigger(ev, gate);
+  TarotOpening.noteIfVoiceDown();
+  return ok;
+}
+
+// Voice on but no gesture has unlocked audio yet. Fetch/generate NOW and hold
+// only the reveal + narration until the first gesture, so the tap starts the
+// reading with nothing queued behind it. While held, the reader bubble and
+// input bar are blank (body.opening-pending) and only the hint shows.
+function firstGestureGate() {
+  const clearHint = showBeginHint();
+  document.body.classList.add('opening-pending');
+  return new Promise(res => {
+    tarotVoice.armOpeningUnlock(() => {
+      document.body.classList.remove('opening-pending');
+      clearHint();
+      res();
+    });
+  });
+}
+
+// A reading reopened on a querent message the reader never answered (a reload
+// mid-turn, a failed turn, Safari dropping the tab): ask again, held for the
+// first gesture exactly like an opening when the voice needs one.
+async function resumePendingTurn() {
+  tarotVoice.probeHome().then(up => { if (up) TarotOpening.warmVoice(); });
+  const gate = tarotVoice.wantsDeferredOpening() ? firstGestureGate() : null;
+  const ok = await answerPending(gate);
   TarotOpening.noteIfVoiceDown();
   return ok;
 }

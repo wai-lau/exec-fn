@@ -110,20 +110,6 @@ document.addEventListener('keydown', e => {
   }
 });
 
-async function saveReading() {
-  if (!messages.length && !spread && !significator) return;
-  try {
-    await fetch('/api/tarot/save', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ significator, spread, messages }),
-      keepalive: true,
-    });
-  } catch (e) {
-    console.warn('reading save failed', e);
-  }
-}
-
 async function resetAll() {
   // Block Reset while a reader turn is in flight: streamResponse() (tarot-stream.js)
   // holds and writes the shared `significator`/`spread`/`messages` globals by name
@@ -137,7 +123,7 @@ async function resetAll() {
     return;
   }
   if (!confirm('Reset everything? This reading will be saved, then Significator, spread, and chat history cleared.')) return;
-  await saveReading();
+  await saveReading(true);
   if (streaming) {
     setStatus('[ reset blocked: reader still speaking — try again once this turn finishes ]');
     return;
@@ -148,6 +134,7 @@ async function resetAll() {
   localStorage.removeItem(LS_SIG);
   localStorage.removeItem(LS_SPREAD);
   localStorage.removeItem(LS_MESSAGES);
+  readingId = newReadingId();
   terminal.innerHTML = '';
   renderSigCard();
   renderSpread();
@@ -229,14 +216,30 @@ terminal.addEventListener('click', e => {
   _focusNow();
 });
 
-// No Significator -> always force Phase 1 (selection interview), wiping any
-// stale chat history so the bot leads cleanly.
-if (!significator && messages.length) {
-  messages = [];
-  localStorage.removeItem(LS_MESSAGES);
+// ALWAYS RESUME (owner rule, 2026-12-07 (wording removed)). This used to wipe the history of a reading with
+// no Significator yet -- so a reload mid-interview, which Safari does to a tab
+// left in the background, threw away every answer and started over.
+//
+// Nothing in this browser (a new device, or Safari clearing storage after a
+// week away): the owner's open reading comes back from the server. Guests get
+// null, and so does a reading that ended with Reset.
+async function restoreFromServer() {
+  try {
+    const r = await fetch('/api/tarot/resume', {signal: AbortSignal.timeout(3000)});
+    const got = r.ok ? (await r.json()).reading : null;
+    if (!got || !Array.isArray(got.messages) || !got.messages.length) return;
+    significator = got.significator || null;
+    spread = got.spread || null;
+    messages = got.messages;
+    readingId = got.id;
+    localStorage.setItem(LS_ID, readingId);
+    if (significator) localStorage.setItem(LS_SIG, JSON.stringify(significator));
+    if (spread) localStorage.setItem(LS_SPREAD, JSON.stringify(spread));
+    localStorage.setItem(LS_MESSAGES, JSON.stringify(messages));
+  } catch { /* no server copy: a fresh reading */ }
 }
 
-if (messages.length) {
+function replayMessages() {
   for (const m of messages) {
     if (isHiddenLine(m)) {
       continue; // deal marker + frontend flip invite: kept for the model, never drawn
@@ -248,9 +251,6 @@ if (messages.length) {
   }
 }
 
-updateInputBarVisibility();
-loadSpreadsMeta().then(renderSpread);
-
 // Faint terminal hint shown while the opening turn waits for the first gesture
 // (voice on, not yet unlocked). Returns a cleanup that removes it.
 function showBeginHint() {
@@ -261,27 +261,37 @@ function showBeginHint() {
   return () => hint.remove();
 }
 
-let _openingEv = null;
-// A FIRST turn (no Significator, no spread) is the one opening whose content is
-// only a function of the hour, so it can come from the pre-generated set
-// (tarot-opening.js). The other two openings answer a state the canned clips
-// know nothing about, so they stay live.
-let _openingCanned = false;
-if (!significator) {
+// The opening marker for a reading with no history yet. A FIRST turn (no
+// Significator, no spread) is the one opening whose content is only a function
+// of the hour, so it can come from the pre-generated set (tarot-opening.js);
+// the other two answer a state the canned clips know nothing about.
+function openingMarker() {
   const tm = tarotTimeMarker();
-  _openingCanned = !spread;
-  _openingEv = spread
-    ? `[opened /tarot; no Significator yet (spread already drawn — Significator must be chosen before any reading continues); ${tm}]`
-    : `[opened /tarot; no Significator yet, no spread; ${tm}]`;
-} else if (!messages.length) {
-  _openingEv = `[opened /tarot; Significator already chosen: ${significator.name}; no spread yet; ${tarotTimeMarker()}]`;
+  if (!significator && spread) {
+    return [`[opened /tarot; no Significator yet (spread already drawn — Significator must be chosen before any reading continues); ${tm}]`, false];
+  }
+  if (!significator) return [`[opened /tarot; no Significator yet, no spread; ${tm}]`, true];
+  return [`[opened /tarot; Significator already chosen: ${significator.name}; no spread yet; ${tm}]`, false];
 }
-if (_openingEv) {
-  startOpeningTurn(_openingEv, _openingCanned);
-} else {
-  // No opening turn (returning mid-reading) -> still unlock on first gesture so
-  // the next reader turn narrates. Nothing is about to speak here, so if the
-  // reader's voice is down the note can go up straight away.
-  tarotVoice.armPersistedUnlock();
-  tarotVoice.probeHome().then(() => TarotOpening.noteIfVoiceDown());
-}
+
+(async function initReading() {
+  if (!messages.length && !significator && !spread) {
+    await restoreFromServer();
+    renderSigCard();
+  }
+  replayMessages();
+  updateInputBarVisibility();
+  loadSpreadsMeta().then(renderSpread);
+  if (!messages.length) {
+    const [ev, canned] = openingMarker();
+    startOpeningTurn(ev, canned);
+  } else if (messages[messages.length - 1].role === 'user') {
+    resumePendingTurn();
+  } else {
+    // Returning mid-reading -> still unlock on first gesture so the next reader
+    // turn narrates. Nothing is about to speak here, so if the reader's voice is
+    // down the note can go up straight away.
+    tarotVoice.armPersistedUnlock();
+    tarotVoice.probeHome().then(() => TarotOpening.noteIfVoiceDown());
+  }
+})();
