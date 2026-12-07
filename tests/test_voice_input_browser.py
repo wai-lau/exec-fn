@@ -170,6 +170,7 @@ window.HosakaAudio = { createPlayer: function () {
     speakBuffer: function (r) { arm(r); return Promise.resolve(); },
     flush: function () {}, setVolume: function () {},
     elapsed: function () { return 0; }, audioDuration: function () { return 0; },
+    now: function () { return performance.now() / 1000; },
     isUnlocked: function () { return unlocked; },
     gestureUnlocked: function () { return unlocked; },
   };
@@ -200,19 +201,22 @@ def tarot(browser, base_url, admin_headers):
     def _chat(route):
         pg.evaluate("b => window.__sent.push(b)", route.request.post_data)
         route.fulfill(status=200, content_type="text/event-stream",
-                      body='data: {"type":"text","delta":"The cards wait."}\n\n')
+                      body='data: {"type":"text","delta":"The cards wait."}\n\n'
+                           'data: {"type":"done"}\n\n')
 
     pg.route("**/api/tarot/chat", _chat)
     pg.goto(f"{base_url}/tarot", wait_until="domcontentloaded")
     # The opening turn is held for the first gesture when the voice is on; tap
     # to start it, then let it settle so the mic is not "busy" on a live turn.
     pg.mouse.click(200, 400)
+    # The tap unlocks the voice, so the opening is spoken (tarot-speech.js):
+    # wait for its one utterance to go out, then end it the way the upstream
+    # would, so the reader is not still "speaking" (which the mic reads as a
+    # moment to drop what it hears) for the rest of the fixture.
+    pg.wait_for_function("() => window.__spoken.length >= 1", timeout=15000)
+    pg.evaluate("() => { if (window.__endLast) window.__endLast(); }")
     pg.wait_for_function("() => typeof streaming !== 'undefined' && streaming === false",
                          timeout=15000)
-    # End the opening's narration the way the upstream would, so the reader is
-    # not still "speaking" (which the mic reads as a moment to drop what it
-    # hears) for the rest of the fixture.
-    pg.evaluate("() => { if (window.__endLast) window.__endLast(); }")
     pg.wait_for_function("() => tarotVoice.isSpeaking() === false", timeout=4000)
     pg.evaluate("() => { window.__sent = []; }")
     pg.wait_for_selector("#input-prompt.mic", timeout=5000)

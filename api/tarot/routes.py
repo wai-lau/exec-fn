@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from auth import SESSION_TOKEN, rate_exempt
 from helpers import DATA_DIR
-from tarot import openings, voice_synth
+from tarot import openings, prefetch, voice_synth
 from tarot.agent import stream_chat
 from tarot.cards import CARDS, CARDS_BY_ID
 from tarot.prompt import build_system
@@ -172,6 +172,13 @@ async def _stream(spread: SpreadContext | None, messages: list) -> AsyncGenerato
         full_messages.insert(0, {"role": "user", "content": preamble})
         if full_messages[1]["role"] != "assistant":
             full_messages.insert(1, {"role": "assistant", "content": "Understood - I'll read what's been turned and wait for you to turn the rest."})
+
+    # A just-turned Major: its chapter is fetched here, so the model reads it
+    # in one round instead of two (tarot/prefetch.py).
+    major = prefetch.turned_major(full_messages)
+    if major:
+        full_messages, evt = prefetch.with_lookup(full_messages, major)
+        yield evt
 
     async for chunk in stream_chat(full_messages, system):
         yield chunk

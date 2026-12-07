@@ -125,6 +125,7 @@
     }
     S.playhead = at + buf.duration;
     S.bufferedDur += buf.duration;
+    if (S.cur && S.cur.onSchedule) S.cur.onSchedule(at, buf.duration);
     S.sources.push(src);
     src.onended = () => {
       S.sources = S.sources.filter((x) => x !== src);
@@ -208,6 +209,13 @@
   //   onStatus(msg)      -- {type:"start"|"end"|"error", detail?}
   //   onFirstAudio(at)   -- first PCM chunk scheduled (ctx clock)
   //   onChunk(seconds)   -- running buffered duration after each chunk
+  //   onSchedule(at, d)  -- each chunk's start on the ctx clock, and its length
+  //
+  // `req.append` keeps what is already playing and schedules this utterance
+  // straight after it, on the same clock: the next sentence of a reply that is
+  // still being written (voice-narrator.js series). Send it only after the
+  // previous utterance's {end} -- the proxy cuts an upstream that is still
+  // generating when a new request arrives (routes_tts._ws_dispatch).
   async function speak(S, req) {
     S.streaming = true;    // before unlock(), so its release timer stands down
     unlock(S);
@@ -219,8 +227,9 @@
       endStream(S);
       throw e;
     }
-    flush(S);
-    S.cur = { onStatus: req.onStatus, onFirstAudio: req.onFirstAudio, onChunk: req.onChunk };
+    if (!req.append) flush(S);
+    S.cur = { onStatus: req.onStatus, onFirstAudio: req.onFirstAudio, onChunk: req.onChunk,
+              onSchedule: req.onSchedule };
     S.ws.send(
       JSON.stringify({
         input: req.input,
@@ -279,6 +288,10 @@
       setVolume(v) {
         S.volume = v;
         if (S.gainNode) S.gainNode.gain.value = v;
+      },
+      // the audio clock (seconds), the one onSchedule's `at` is on
+      now() {
+        return S.ctx ? S.ctx.currentTime : 0;
       },
       // seconds of the current utterance that have actually played
       elapsed() {

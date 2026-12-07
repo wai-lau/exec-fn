@@ -207,6 +207,91 @@
     return ctl;
   }
 
+  // A reply spoken while it is still being written: the caller push()es each
+  // finished stretch of text (a sentence or more) and finish()es when the reply
+  // is done. Segments are synthesized one at a time, each sent on the previous
+  // one's {end} (the proxy takes one utterance at a time), and scheduled
+  // straight after it on the same audio clock, so the next sentence is ready
+  // while this one plays.
+  //
+  // The returned object is what a reveal paces off (tarot-speech.js):
+  //   segs[i] = {from, to, chunks:[[at, dur]...], sent, ended}  text offsets
+  //            are the caller's, so it can map audio back onto its text
+  //   now()   the audio clock;  ok / error;  done = every segment {end}ed
+  // null when the voice is off or locked: the caller reveals at its own pace.
+  function series(S) {
+    if (!S.on || !ready(S)) return null;
+    const ser = {
+      segs: [], ok: true, error: null, done: false, closed: false,
+      now: () => S.player.now(),
+    };
+    let next = 0;
+    let inflight = false;
+    // The speaking flag drops when the LAST chunk has played. finishUtterance
+    // reads the player's single-utterance clock, which a gap between segments
+    // throws off, so the series times it from its own chunk schedule.
+    function idleAfterPlayout() {
+      let end = 0;
+      for (const seg of ser.segs) for (const [at, d] of seg.chunks) end = Math.max(end, at + d);
+      setTimeout(() => {
+        S.speaking = false;
+        if (S.idleEvent) document.dispatchEvent(new Event(S.idleEvent));
+      }, Math.max(0, (end - S.player.now()) * 1000));
+    }
+    function failSeries(reason) {
+      if (!ser.ok) return;
+      ser.ok = false;
+      ser.error = reason;
+      ser.done = true;
+      S.player.flush();
+      idleAfterPlayout();
+    }
+    // Everything queued since the last send goes out as ONE request: each
+    // request pays the upstream's fixed start-up, and the text is already here.
+    function mergeQueued() {
+      const rest = ser.segs.splice(next);
+      if (rest.length < 2) { ser.segs.push(...rest); return; }
+      ser.segs.push({ text: rest.map(r => r.text).join(" "), from: rest[0].from,
+                      to: rest[rest.length - 1].to, chunks: [], sent: 0, lastChunk: 0, ended: false });
+    }
+    function pump() {
+      if (!ser.ok || inflight) return;
+      mergeQueued();
+      const seg = ser.segs[next];
+      if (!seg) {
+        if (ser.closed && !ser.done) { ser.done = true; idleAfterPlayout(); }
+        return;
+      }
+      inflight = true;
+      seg.sent = performance.now();
+      S.speaking = true;
+      S.player.setVolume(S.on ? S.gain : 0);
+      S.player.speak({
+        input: seg.text, backend: S.backend, voice: S.voice,
+        params: { speed: S.speed }, append: next > 0,
+        onSchedule: (at, dur) => { seg.chunks.push([at, dur]); seg.lastChunk = performance.now(); },
+        onStatus: (msg) => {
+          if (msg.type === "error") { failSeries(msg.detail || "tts error"); return; }
+          if (msg.type !== "end") return;
+          seg.ended = true;
+          inflight = false;
+          next += 1;
+          pump();
+        },
+      }).catch(() => failSeries("connection failed"));
+    }
+    ser.push = (md, from, to) => {
+      // A sentence cut can split a **bold** run: a lone marker is not a word.
+      const text = spoken(S, md).replace(/[*_]+/g, " ").replace(/\s+/g, " ").trim();
+      if (!ser.ok || ser.closed || !text) return;
+      ser.segs.push({ text, from, to, chunks: [], sent: 0, lastChunk: 0, ended: false });
+      pump();
+    };
+    ser.finish = () => { ser.closed = true; pump(); };
+    ser.abort = (reason) => failSeries(reason || "aborted");
+    return ser;
+  }
+
   function create(cfg) {
     const S = {
       voice: cfg.voice,
@@ -241,6 +326,7 @@
     return {
       speak: (md) => speak(S, md),
       speakClip: (buf) => speakClip(S, buf),
+      series: () => series(S),
       ready: () => ready(S),
       unlock: () => unlock(S),
       armUnlock: (after) => armUnlock(S, after),
