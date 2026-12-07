@@ -1,6 +1,9 @@
 const LS_SPREAD = 'tarot.spread';
 const LS_MESSAGES = 'tarot.messages';
 const LS_SIG = 'tarot.significator';
+// One id per reading, kept until Reset: the owner's copy on the server is
+// updated in place under it after every turn (api/tarot/routes.py save).
+const LS_ID = 'tarot.reading_id';
 
 const COURT_RANKS = ['page', 'knight', 'queen', 'king'];
 const COURT_RANK_LABEL = {page: 'Page', knight: 'Knight', queen: 'Queen', king: 'King'};
@@ -24,6 +27,39 @@ let messages = JSON.parse(localStorage.getItem(LS_MESSAGES) || '[]');
 let significator = JSON.parse(localStorage.getItem(LS_SIG) || 'null');
 let spreadsMeta = null;
 let streaming = false;
+let readingId = localStorage.getItem(LS_ID) || newReadingId();
+
+function newReadingId() {
+  const id = 'r-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  localStorage.setItem(LS_ID, id);
+  return id;
+}
+
+// Save the reading after every turn: to localStorage (a reload, or Safari
+// dropping the tab, resumes exactly here) and -- for the owner only, the server
+// decides -- to tarot_readings.json, so a reading is kept even if it never
+// reaches Reset. Server writes are debounced: a turn can persist twice.
+let _saveTimer = null;
+function persistReading() {
+  localStorage.setItem(LS_MESSAGES, JSON.stringify(messages));
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(() => saveReading(false), 1000);
+}
+
+async function saveReading(closed) {
+  clearTimeout(_saveTimer);
+  if (!messages.length && !spread && !significator) return;
+  try {
+    await fetch('/api/tarot/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: readingId, closed: !!closed, significator, spread, messages }),
+      keepalive: true,
+    });
+  } catch (e) {
+    console.warn('reading save failed', e);
+  }
+}
 
 const terminal = document.getElementById('terminal');
 const spreadEmpty = document.getElementById('spread-empty');
@@ -111,6 +147,29 @@ function addMsg(role, text) {
 function setStatus(text) {
   const el = document.getElementById('tarot-statusline');
   if (el) el.textContent = text || '';
+}
+
+// A turn that failed, said in the scrollback where the querent is looking (the
+// status bar is hidden), with the one thing to do about it. Tapping it clears
+// the line and runs `retry`; the next turn of any kind clears it too.
+function showTurnFailed(reason, retry) {
+  clearTurnFailed();
+  const div = document.createElement('div');
+  div.className = 'msg event turn-failed';
+  div.textContent = `the reader lost the thread (${reason}) `;
+  if (retry) {
+    const b = document.createElement('button');
+    b.className = 'turn-retry';
+    b.textContent = '[ try again ]';
+    b.addEventListener('click', () => { clearTurnFailed(); retry(); });
+    div.appendChild(b);
+  }
+  terminal.appendChild(div);
+  terminal.scrollTop = terminal.scrollHeight;
+}
+
+function clearTurnFailed() {
+  for (const el of terminal.querySelectorAll('.turn-failed')) el.remove();
 }
 
 function addStreamDiv() {
@@ -236,7 +295,8 @@ async function flipCard(positionKey) {
   // the position permanently revealed-but-uncommented (nextPosition() moves on,
   // no retry). On failure the card stays face-down-and-unlocked so tapping it
   // again retries the same turn.
-  const ok = await autoTrigger(`[turned **${posLabel}**: ${card.name}, ${orient}]`);
+  const ok = await autoTrigger(`[turned **${posLabel}**: ${card.name}, ${orient}]`,
+                               null, () => flipCard(positionKey));
   if (ok) {
     card.flipped = true;
     localStorage.setItem(LS_SPREAD, JSON.stringify(spread));
@@ -301,6 +361,7 @@ function addEventMsg(text) {
   div.textContent = text;
   terminal.appendChild(div);
   terminal.scrollTop = terminal.scrollHeight;
+  return div;
 }
 
 // Returns whether the turn actually produced reader content — streamResponse
@@ -308,13 +369,22 @@ function addEventMsg(text) {
 // only externally-visible success signal is whether it pushed an assistant
 // reply onto the shared `messages` array; on failure it pushes nothing beyond
 // our own event marker. Callers that condition on outcome (flipCard) use this.
-async function autoTrigger(text, holdForGesture = null) {
+//
+// A failed turn takes its event marker back off `messages` (and its line off
+// the scrollback), so a retry -- `retry`, or by default the same marker again --
+// sends it once, not twice.
+async function autoTrigger(text, holdForGesture = null, retry = null) {
   if (streaming) return false;
-  addEventMsg(text);
+  const line = addEventMsg(text);
   messages.push({role: 'user', content: text});
   const before = messages.length;
-  await streamResponse(holdForGesture);
-  return messages.length > before;
+  await streamResponse(holdForGesture, retry || (() => autoTrigger(text)));
+  const ok = messages.length > before;
+  if (!ok && messages[messages.length - 1]?.content === text) {
+    messages.pop();
+    if (line) line.remove();
+  }
+  return ok;
 }
 
 async function drawSpread(type, frame = 'past_present_future') {
@@ -358,7 +428,7 @@ async function drawSpread(type, frame = 'past_present_future') {
   const label = framePosLabel(firstPos) || firstPos;
   const invite = `When you're ready, turn the **${label}**.`;
   messages.push({role: 'assistant', content: invite});
-  localStorage.setItem(LS_MESSAGES, JSON.stringify(messages));
+  persistReading();
   focusInput();
 }
 
@@ -386,6 +456,16 @@ async function sendMsg() {
   if (typeof tarotMicActive !== 'function' || !tarotMicActive()) input.focus();
   addMsg('user', text);
   messages.push({role: 'user', content: text});
-  await streamResponse();
+  // Saved BEFORE the reply: a reload mid-turn resumes by asking again.
+  persistReading();
+  await answerPending();
+}
+
+// Run the reader's turn for a querent message already on `messages` (typed
+// just now, or left unanswered by a reload or a failed turn). Retrying is the
+// same call, so it never re-sends the message, only asks again.
+async function answerPending(holdForGesture = null) {
+  if (streaming || messages[messages.length - 1]?.role !== 'user') return false;
+  return streamResponse(holdForGesture, () => answerPending());
 }
 

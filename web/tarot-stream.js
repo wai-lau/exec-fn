@@ -65,14 +65,74 @@ function handleToolCall(data, pendingSys) {
   return null;
 }
 
-async function streamResponse(holdForGesture = null) {
+// No byte from the server for this long = the turn is dead. Opus can think for
+// a while before its first word, and a Major's lookup adds a second round, so
+// this is generous; without it a stalled stream held the cursor blinking,
+// typing and Reset locked, for as long as the SDK's own 10-minute timeout.
+const TAROT_IDLE_MS = 45000;
+
+// Read the turn's SSE into `st.buffered`, feeding tool calls to
+// handleToolCall. Throws on a server `error` event, a stream that ends without
+// its `done`, or TAROT_IDLE_MS of silence. Returns the dealt frame, if any.
+async function readTurn(st, pendingSys) {
+  const ac = new AbortController();
+  let idle = null;
+  const bump = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), TAROT_IDLE_MS); };
+  let pendingDeal = null;
+  let sawDone = false;
+  bump();
+  try {
+    const r = await fetch('/api/tarot/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({messages, spread: filteredSpread(), session_id: spread?.session_id || null}),
+      signal: ac.signal,
+    });
+    if (!r.ok) throw new Error(r.status === 429 ? 'too many turns, wait a minute' : `server ${r.status}`);
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      bump();
+      buf += dec.decode(value, {stream: true});
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        let data;
+        try { data = JSON.parse(line.slice(6)); } catch { continue; }
+        if (data.type === 'text') st.buffered += data.delta;
+        else if (data.type === 'error') throw new Error(data.detail || 'reader error');
+        else if (data.type === 'done') sawDone = true;
+        else if (data.type === 'tool_call') {
+          const frame = handleToolCall(data, pendingSys);
+          if (frame) pendingDeal = frame;
+        }
+      }
+    }
+  } catch (e) {
+    if (ac.signal.aborted) throw new Error('no reply for 45s', {cause: e});
+    throw e;
+  } finally {
+    clearTimeout(idle);
+  }
+  if (!sawDone) throw new Error('the connection dropped');
+  return pendingDeal;
+}
+
+// One reader turn. Returns true when it finished; on failure the bubble is
+// removed, nothing is saved, and the scrollback offers `retry`.
+async function streamResponse(holdForGesture = null, retry = null) {
+  clearTurnFailed();
   streaming = true;
   updateInputBarVisibility();
   const {div, body, cur} = addStreamDiv();
   const st = {buffered: '', displayed: '', serverDone: false, cancelled: false};
   const tw = createTypewriter(st, body, cur);
   const pendingSys = [];   // sys notes held until the reader finishes speaking
-  let pendingDeal = null;  // frame to deal once the reader is done speaking
+  let pendingDeal;         // frame to deal once the reader is done speaking
 
   // Voice mode holds the text until audio starts (reader "draws breath"); silent
   // mode types as text arrives. A held opening (holdForGesture, pre-generated on
@@ -86,33 +146,9 @@ async function streamResponse(holdForGesture = null) {
   let voiceCtl = null;
   if (!willNarrate && !holdForGesture) tw.guessed();
 
+  let ok = true;
   try {
-    const r = await fetch('/api/tarot/chat', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({messages, spread: filteredSpread(), session_id: spread?.session_id || null}),
-    });
-    if (!r.ok) throw new Error(await r.text());
-    const reader = r.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, {stream: true});
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        let data;
-        try { data = JSON.parse(line.slice(6)); } catch { continue; }
-        if (data.type === 'text') st.buffered += data.delta;
-        else if (data.type === 'tool_call') {
-          const frame = handleToolCall(data, pendingSys);
-          if (frame) pendingDeal = frame;
-        }
-      }
-    }
+    pendingDeal = await readTurn(st, pendingSys);
     st.serverDone = true;
     // Held opening: generation is done; wait for the first gesture (unlocks
     // audio) before revealing/narrating — no LLM round-trip on the click.
@@ -164,16 +200,17 @@ async function streamResponse(holdForGesture = null) {
     }
     if (st.buffered) {
       messages.push({role: 'assistant', content: st.buffered});
-      localStorage.setItem(LS_MESSAGES, JSON.stringify(messages));
+      persistReading();
     }
   } catch(e) {
+    ok = false;
     st.serverDone = true;
     st.cancelled = true;
-    cur.remove();
-    // Log the error as an action note (not reader prose). Keep any reader text
-    // already rendered; drop the bubble only if it's empty.
-    if (!st.displayed) div.remove();
-    setStatus('[ error: ' + e.message + ' ]');
+    // The whole turn is void: a half-typed reply would only be typed again by
+    // the retry, under itself. Nothing was saved, so `messages` still ends on
+    // the querent's side and the retry asks the same question.
+    div.remove();
+    showTurnFailed(e.message, retry);
     pendingDeal = null;
   }
   streaming = false;
@@ -185,4 +222,5 @@ async function streamResponse(holdForGesture = null) {
   // draw the spread only now — after the reader stopped and the note printed
   if (pendingDeal) drawSpread('three', pendingDeal);
   else focusInput();
+  return ok;
 }

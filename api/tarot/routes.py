@@ -1,3 +1,4 @@
+import asyncio
 import json
 import random
 from collections import defaultdict, deque
@@ -8,7 +9,7 @@ from typing import Any, AsyncGenerator, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from auth import SESSION_TOKEN, rate_exempt
 from helpers import DATA_DIR
@@ -219,7 +220,7 @@ def _rl_check(ip: str) -> None:
             del _rl_buckets[k]
 
 
-_MAX_HISTORY_MESSAGES = 40
+_MAX_HISTORY_MESSAGES = 60
 _MAX_MESSAGE_CHARS = 4000
 
 
@@ -292,6 +293,13 @@ async def api_tarot_warm(request: Request):
 
 
 class SaveBody(BaseModel):
+    # `id` names the reading (tarot-view.js keeps one per reading, until Reset):
+    # the page saves after EVERY turn and each save replaces that reading's copy,
+    # so an unfinished reading is kept too. `closed` marks the Reset save, which
+    # also takes it out of the running for /api/tarot/resume. Old readings have
+    # no id and are never matched or resumed.
+    id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    closed: bool = False
     significator: dict | None = None
     spread: dict | None = None
     messages: list[dict] = []
@@ -303,12 +311,29 @@ def _atomic_write_json(path: Path, data: Any) -> None:
     tmp.replace(path)
 
 
+def _is_owner(request: Request) -> bool:
+    return request.cookies.get("session") == SESSION_TOKEN
+
+
+def _load_readings() -> list:
+    try:
+        existing = json.loads(_READINGS_PATH.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+    return existing if isinstance(existing, list) else []
+
+
+# One writer at a time: two quick saves of the same reading (a turn, then Reset)
+# must not both read the old list and the second drop the first's write.
+_SAVE_LOCK = asyncio.Lock()
+
+
 @router.post("/api/tarot/save")
 async def api_tarot_save(body: SaveBody, request: Request):
-    """Append the current reading to tarot_readings.json (called on reset).
-    Owner-only: saves only when the full session cookie is present (Wai).
-    Guests no-op — their readings stay frontend/localStorage only."""
-    if request.cookies.get("session") != SESSION_TOKEN:
+    """Save the current reading to tarot_readings.json, replacing the earlier
+    copy with the same id. Owner-only: saves only when the full session cookie
+    is present (Wai). Guests no-op -- their readings stay in their browser."""
+    if not _is_owner(request):
         return {"saved": False, "reason": "guest"}
     if not body.messages and not body.spread and not body.significator:
         return {"saved": False, "reason": "empty"}
@@ -319,14 +344,30 @@ async def api_tarot_save(body: SaveBody, request: Request):
         "spread": body.spread,
         "messages": body.messages,
     }
+    if body.id:
+        reading["id"] = body.id
+        reading["closed"] = body.closed
 
-    try:
-        existing = json.loads(_READINGS_PATH.read_text())
-        if not isinstance(existing, list):
-            existing = []
-    except (FileNotFoundError, json.JSONDecodeError):
-        existing = []
-
-    existing.append(reading)
-    _atomic_write_json(_READINGS_PATH, existing)
+    async with _SAVE_LOCK:
+        existing = _load_readings()
+        at = next((i for i, r in enumerate(existing)
+                   if body.id and isinstance(r, dict) and r.get("id") == body.id), None)
+        if at is None:
+            existing.append(reading)
+        else:
+            existing[at] = reading
+        _atomic_write_json(_READINGS_PATH, existing)
     return {"saved": True, "count": len(existing)}
+
+
+@router.get("/api/tarot/resume")
+async def api_tarot_resume(request: Request):
+    """The owner's newest reading that has not ended with Reset, for a browser
+    that holds none (another device, or storage cleared). `{"reading": null}`
+    for guests and when there is nothing open."""
+    if not _is_owner(request):
+        return {"reading": None}
+    for r in reversed(_load_readings()):
+        if isinstance(r, dict) and r.get("id") and not r.get("closed"):
+            return {"reading": r}
+    return {"reading": None}

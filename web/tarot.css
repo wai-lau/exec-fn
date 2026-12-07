@@ -220,6 +220,12 @@ body.reader-speaking .tarot-card[data-next="true"] {
 .msg.event { color:hsl(var(--green-hsl) / 0.45); font-style:italic; font-size: var(--fs-sm); margin: var(--space-2) auto; }
 .msg.event::before { content:"~ "; opacity:0.5; }
 
+/* a failed turn's line and its one action (tarot-view.js showTurnFailed) */
+.turn-retry {
+  all:unset; cursor:pointer; color:inherit; font-style:normal;
+  text-decoration:underline; text-underline-offset:0.2em;
+}
+
 /* opening held for the first gesture: blank the reader bubble (its cursor and
    the ">" prefix) + the input bar, so only the "tap to begin" hint shows until
    the click starts the reading */
