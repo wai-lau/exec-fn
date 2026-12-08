@@ -8,6 +8,7 @@ import anthropic
 from helpers import _load_json, _load_rd, _now_et, _ACTIVITY_LOG
 from monitor_sse import push_to_monitor
 from chat import EXEC_VOICE
+from owner_note import identity_line
 from chat_store import append_monitor_comment
 
 _SRC_LABELS = {"rd": "R&D", "dirs": "directives", "hq": "HQ", "Exec": "Exec chat"}
@@ -152,7 +153,7 @@ async def generate_encouragement(batch_start_ts: float) -> str:
     today_str = f"{now.strftime('%A, %B')} {now.day}, {now.year} {now.strftime('%H:%M')} ET"
 
     system = (
-        "Your name is Exec. You are Wai's personal AI planning assistant.\n"
+        f"{identity_line('about_short')}"
         f"{EXEC_VOICE}\n"
         f"TODAY: {today_str}\n"
         "FORMATTING: Markdown is allowed. Do not use Unicode emoji.\n\n"
