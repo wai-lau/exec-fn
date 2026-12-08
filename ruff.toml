@@ -1,9 +1,11 @@
 target-version = "py312"
-line-length = 120
+line-length = 100
 
 [lint]
 select = ["E", "F", "W", "C901"]
-ignore = ["E501"]  # line length handled by line-length above
+# E501 would fail a whole file for its old long lines. The limit above is gated
+# on the lines a commit ADDS instead: ~/bin/line-length-check in scripts/pre-commit.
+ignore = ["E501"]
 
 [lint.mccabe]
 max-complexity = 10

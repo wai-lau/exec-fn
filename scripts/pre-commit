@@ -45,6 +45,32 @@ fi
 # below filters this list instead of asking git again.
 STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
 
+# ── Line length — the lines this commit ADDS, in any file (a ratchet: old long
+# lines pass until they are touched). The checker is the owner's
+# ~/bin/line-length-check: 100 characters, 160 for a markdown table row, a lone
+# URL or path exempt, repo skips in a root .line-length file. A hook's shell has
+# no ~/bin on PATH, so it is looked up there too; a host without it warns loudly
+# and the commit goes on.
+#
+# spire is held out ON PURPOSE for now: most of its commits add long lines, and
+# switching the gate on under its running ship flow would block that work
+# mid-flight. Delete the spire branch below (and the max-len block for
+# apps/spire in eslint.config.mjs) to turn it on.
+LLC="$(command -v line-length-check || true)"
+if [ -z "$LLC" ] && [ -x "$HOME/bin/line-length-check" ]; then
+  LLC="$HOME/bin/line-length-check"
+fi
+if [ "$REPO_NAME" = "spire" ]; then
+  :
+elif [ -z "$LLC" ]; then
+  echo "WARNING: line-length-check not found (PATH or ~/bin): line lengths are NOT" >&2
+  echo "         checked in this commit. The owner's dotfiles carry it." >&2
+elif ! "$LLC"; then
+  echo ""
+  echo "Line-length check failed — commit blocked. Wrap the lines listed above."
+  exit 1
+fi
+
 TEMPLATES="api/templates"
 TMPDIR_="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_"' EXIT

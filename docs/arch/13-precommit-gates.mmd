@@ -1,5 +1,6 @@
 flowchart TD
-  start["git commit<br/>STAGED read once"] --> inl["inline template scripts:<br/>node --check (always)"]
+  start["git commit<br/>STAGED read once"] --> ll["line length<br/>added lines (always)"]
+  ll --> inl["inline template scripts:<br/>node --check (always)"]
   inl --> ruff["ruff<br/>staged .py"]
   ruff --> sl["stylelint<br/>staged web/*.css"]
   sl --> pal["lint-colors.py<br/>css / web js / template staged"]
