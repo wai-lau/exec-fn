@@ -6,6 +6,7 @@ Source of truth is `scripts/pre-commit`; `.git/hooks/pre-commit` symlinks to it 
 
 | Check | Fires when | What it rejects |
 |---|---|---|
+| line length | always: the lines the commit ADDS (spire held out for now) | a line over 100 chars (md table row 160); notes below |
 | inline-script syntax | always (every `api/templates/*.html`, not just staged) | `node --check` failure in an inline `<script>` |
 | ruff | staged `.py` | lint |
 | stylelint | staged `web/*.css` (not `web/vendor/`), if stylelint installed | lint |
@@ -13,7 +14,7 @@ Source of truth is `scripts/pre-commit`; `.git/hooks/pre-commit` symlinks to it 
 | `scripts/lint-scale.py` | any `web/*.css` staged | a raw literal on a governed property (§13b) |
 | shellcheck (`--severity=warning`) | staged `.sh` | lint |
 | **mermaid render** | staged `.mmd` | `scripts/render-mermaid.py` failure; re-renders each to the `.svg` beside it and `git add`s the SVG (below) |
-| ESLint | template inline scripts (every template, whenever the host has `node_modules`; skipped with a note in a tooling-only copy); staged `web/*.js` | errors; `max-lines-per-function: 100` (ratchet: only touched files) |
+| ESLint | template inline scripts (every template, if the host has `node_modules`); staged `web/*.js` | errors; a function over 100 lines; `max-len` warns |
 | `scripts/lint-swallowed.py` | staged top-level `web/*.js` | code after a mid-line `//` (swallowed code broke /spire 3x) |
 | 500-line cap | in a repo listed in `LINE_CAP_ALL_REPOS` (exec-fn): EVERY staged text file, docs included (binaries + submodule gitlinks skipped); elsewhere staged `.py`/`.js`. Never node_modules/graphify-out/web/vendor | any file over 500 lines, bar `LINE_CAP_ALLOW` (spire's `web/aspira-changelog.js`, vendored `mtg/data/mtg_rules.txt`) |
 | no-multiline-inline-JS/CSS | staged templates | a multi-line inline `<script>`/`<style>` (one-liners ok) |
@@ -34,7 +35,16 @@ without the checker warns loudly and lets the push through. Each sub repo carrie
 copy (§13h).
 
 - **Mermaid.** `.mmd` → `.svg` through the host's `.venv` (playwright + WebKit; mermaid 11.4.1 fetched from jsdelivr, dark theme, `htmlLabels:false` so the SVG works in an `<img>`). Docs embed the SVG, not a fence (the Claude Code viewer prints a fence as code). A tooling-only copy skips with a note.
-- **Browser suites run capped**: `run_capped` wraps pytest in `systemd-run --user --scope -p MemoryMax=700M` (bare fallback where unavailable) so a WebKit spike kills the scope, not the site.
+- **Browser suites run capped**: `run_capped` wraps pytest in `systemd-run --user --scope -p
+  MemoryMax=...` (bare fallback where unavailable) so a WebKit spike kills the scope, not the
+  site. 700M on a box under 8 GB (the droplet), 2G above it; `BROWSER_MEM_MAX` overrides.
+- **ESLint** lints the template inline scripts on every commit whenever the host has
+  `node_modules` (a tooling-only copy skips with a note). On staged `web/*.js`,
+  `max-lines-per-function: 100` is a ratchet: only the files a commit touches must comply.
+- **Line length** is the owner's `~/bin/line-length-check` (looked up on PATH, then `~/bin`):
+  100 chars, a lone URL or path exempt, repo skips in the root `.line-length`. It gates added
+  lines only, so the linters do not fail old code: `ruff.toml` sets 100 with `E501` ignored,
+  ESLint `max-len` is a warning. A host without the checker warns loudly and the commit goes on.
 - **Pytest scope**: `$HOST/tests/` plus every `apps/*/tests`; `PYTEST` = host `.venv`, else PATH, else empty (each pytest gate then skips cleanly). Smoke needs the live app on :8080 (`SMOKE_BASE_URL`); it skips if down.
 - **Shared lint plumbing.** `scripts/lintkit.py`: file discovery via `api/app_paths.py` (`web_dirs()`/`template_dirs()` — the SAME lists the static mount, `pages._tmpl` and `/api/ui/usage` use, so lints scan what is served, apps included; `LINT_APP_ROOT` adds a committing sub repo's own tree), comment stripping, baseline I/O, `--update`.
 

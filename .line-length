@@ -1,0 +1,4 @@
+# Repo overrides for ~/bin/line-length-check (scripts/pre-commit runs it on the
+# lines a commit adds). Data and vendored files are not ours to wrap.
+skip=mtg/data/*
+skip=web/vendor/*
