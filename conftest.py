@@ -171,6 +171,33 @@ def _asyncio_run_beside_playwright(monkeypatch):
     monkeypatch.setattr(asyncio, "run", run_in_thread)
 
 
+# TESTS ARE MUTED (owner rule, 2026-11-18: tests are muted by default). WebKit
+# has no --mute-audio, so every page gets this before its own scripts: each
+# AudioContext plays through a zero gain and media elements start muted.
+MUTE_JS = r"""(() => {
+  const A = window.AudioContext || window.webkitAudioContext;
+  if (A) {
+    class M extends A {
+      constructor(...a) {
+        super(...a);
+        const g = A.prototype.createGain.call(this);
+        g.gain.value = 0;
+        const real = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "destination");
+        g.connect(real.get.call(this));
+        Object.defineProperty(this, "destination", { get: () => g });
+      }
+    }
+    window.AudioContext = M;
+    if (window.webkitAudioContext) window.webkitAudioContext = M;
+  }
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...a) {
+    this.muted = true;
+    return play.apply(this, a);
+  };
+})();"""
+
+
 @pytest.fixture(scope="session")
 def browser(_playwright):
     from playwright.sync_api import Error as PWError
@@ -211,6 +238,7 @@ class _ExemptBrowser:
         keep_csp = kw.get("bypass_csp") is False
         kw.setdefault("bypass_csp", True)
         ctx = self._b.new_context(*a, **kw)
+        ctx.add_init_script(MUTE_JS)  # tests are silent (see MUTE_JS)
 
         def _route(route):
             headers = {**route.request.headers, **RL_EXEMPT}
