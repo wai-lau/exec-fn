@@ -33,7 +33,7 @@ challenge; `GUEST_KEY` is retired). Cron cannot see the container env: `entrypoi
 
 **Cron:** `api/exec-fn.cron` is baked to `/etc/cron.d/exec-fn` — one job,
 `30 4 * * *` `/app/morning_cron.sh` (`curl POST localhost:8080/api/morning`).
-The other jobs are HOST crons or in-process loops (CLAUDE.md, Cron).
+The other jobs are HOST crons or in-process loops (`.claude/rules/ops.md`, Cron).
 
 **uvicorn flags** (`entrypoint.sh`): `--reload`, `--timeout-graceful-shutdown 5`
 (caps the SSE drain so a reload cannot hang the site), and `--reload-exclude`

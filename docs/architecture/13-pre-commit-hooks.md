@@ -23,9 +23,10 @@ Source of truth is `scripts/pre-commit`; `.git/hooks/pre-commit` symlinks to it 
 | repo gates, by `REPO_NAME` | `spire`: staged `web/aspira-*.js`, `aspira.html` or `scripts/spire-smoke/` → `scripts/spire-smoke/smoke.mjs`. `cc-sidecar`: staged `.mjs` → `node --check` + every `*.test.mjs` | blank/throwing game; failing sidecar suite |
 | tarot progression (WebKit, `run_capped`) | staged `api/tarot/`, `tarot.html`, `web/tarot*.js`, `hosaka-audio.js`, or its test | a reading that can hang |
 | exec-voice (WebKit, `run_capped`) | staged `exec-voice.js`, `exec-voice-listener.js`, `voice-util.js`, `exec-bubble.js`, `hosaka-audio.js`, `api/pages.py`, or its test | Exec not speaking in its voice |
-| CLAUDE.md size cap | staged `CLAUDE.md` | staged blob over 140000 chars |
+| instruction-file size cap | staged `CLAUDE.md` or `.claude/rules/*.md` | a staged blob over 25000 chars |
 
-Non-blocking: a reminder when `api/*.py`/templates are staged without `CLAUDE.md`/`ARCHITECTURE.md`/`ARCHAEOLOGY.md`.
+Non-blocking: a reminder when `api/*.py`/templates are staged without a docs file (`CLAUDE.md`,
+`.claude/rules/`, `ARCHITECTURE.md`, `ARCHAEOLOGY.md`, `docs/`).
 
 **The pre-push hook** is `scripts/pre-push` (`.git/hooks/pre-push` symlinks to it; the same
 `install-hooks.sh`). It runs the owner's `~/bin/public-leak-check pre-push <remote> <url>`,
@@ -119,7 +120,7 @@ Separate from the git hook: these fire only when committing/editing THROUGH Clau
 
 | Hook | Event / matcher | Does |
 |---|---|---|
-| `docs-commit-guard.sh` | PreToolUse Bash (`git commit` / `git -C <dir> commit`) | Denies a commit that stages `api/*.py` or `api/templates/*.html` without `CLAUDE.md`/`ARCHITECTURE.md`/`ARCHAEOLOGY.md`; opt-out token `[skip-docs]` in the message. Judges the index of the repo the commit RUNS in (`commit_repo.py`). |
+| `docs-commit-guard.sh` | PreToolUse Bash, `git [-C dir] commit` | Denies staged `api/*.py`/templates with no docs file (below); `[skip-docs]` opts out. |
 | `git-stash-guard.sh` | PreToolUse Bash, `if: Bash(git stash*)` | Blocks `git stash` (stales bind mounts → 502); `git stash list` / `show` pass. |
 | `nightfall-build-guard.py` | PreToolUse Bash | Denies a webpack build missing `NODE_ENV=production` (asset URLs 404 → silent black screen) or not run in the background. |
 | `dead-file-guard.sh` | PreToolUse Edit/Write/NotebookEdit (reads `tool_input.file_path`, so in practice Edit/Write) | Denies edits to `nightfall-src/components/Netmap.tsx` (dead; only Netmap3D renders). |
@@ -127,6 +128,10 @@ Separate from the git hook: these fire only when committing/editing THROUGH Clau
 | `deploy-healthcheck.sh` | PostToolUse Bash (commit, push, `docker compose up/restart`, SSH deploy, `scripts/deploy.sh`) | `curl https://wai-lau.net/` up to 5 tries; 200/301/302 = healthy. |
 | `session-context.sh` | SessionStart | States droplet-vs-local from the hostname (`main` + `/exec-fn`), reinstalls the graphify post-commit hook if missing, re-attaches a detached submodule HEAD to master (only when exactly `origin/master`), sets `core.hooksPath=scripts` for shim'd submodules. |
 | `session-start.sh` | SessionStart | Web sandbox only (`CLAUDE_CODE_REMOTE=true`): installs Python deps + ruff + npm devDeps. |
+
+`docs-commit-guard.sh` counts as docs: `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`,
+`ARCHITECTURE.md`, `ARCHAEOLOGY.md`, `docs/`. It judges the index of the repo the commit RUNS in
+(`commit_repo.py`): an app submodule carries its own docs and its own index.
 
 **`push-after-commit.sh`** pushes in the repo the commit ran in; on rejection it discards `graphify-out` drift, `pull --rebase`s and pushes again (never stash). Skips `--dry-run`; a mid-rebase tree is left alone silently; a detached HEAD or a branch with no upstream is skipped with a note (publishing a new branch stays deliberate). The parent bump is refused with a note when the recorded SHA is not an ancestor of the checkout's. For a submodule commit it then bumps the parent's gitlink in its own `chore(apps): bump <path> to <sha>` commit (commits ONLY that path; forward-only — never rolls a submodule back) and pushes the parent, submodule FIRST (`push.recurseSubmodules=check`).
 

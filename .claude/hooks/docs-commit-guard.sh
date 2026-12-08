@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PreToolUse(Bash) guard: when a `git commit` stages API source (api/*.py or
-# api/templates/*.html) without staging CLAUDE.md / ARCHITECTURE.md / ARCHAEOLOGY.md, deny the
-# tool call and tell Claude to update the docs first (or ack [skip-docs]).
+# api/templates/*.html) without staging a docs file (CLAUDE.md, .claude/rules/, ARCHITECTURE.md,
+# ARCHAEOLOGY.md, docs/), deny the tool call and tell Claude to update the docs first
+# (or ack [skip-docs]).
 #
 # Only the agent-driven path: this is a Claude Code hook, so it fires when
 # committing THROUGH Claude, not on a bare terminal `git commit`. Deterministic
@@ -49,10 +50,20 @@ staged="$(git diff --cached --name-only 2>/dev/null)"
 has_src="$(printf '%s\n' "$staged" | grep -E '^api/.*\.py$|^api/templates/.*\.html$' || true)"
 [ -n "$has_src" ] || exit 0
 
-has_docs="$(printf '%s\n' "$staged" | grep -E '^CLAUDE\.md$|^ARCHITECTURE\.md$|^ARCHAEOLOGY\.md$|^docs/(architecture|archaeology)/' || true)"
+docs_re='^CLAUDE\.md$|^ARCHITECTURE\.md$|^ARCHAEOLOGY\.md$|^docs/|^\.claude/(rules|skills)/'
+has_docs="$(printf '%s\n' "$staged" | grep -E "$docs_re" || true)"
 [ -n "$has_docs" ] && exit 0
 
-reason="This commit stages API source (api/*.py or api/templates/*.html) but does not stage CLAUDE.md, ARCHITECTURE.md or ARCHAEOLOGY.md. Before committing: review the staged diff (git diff --cached) and, if routes / pipelines / schemas / data files / naming changed, write the detail into ARCHITECTURE.md (present design: mechanisms, measurements, traps) or ARCHAEOLOGY.md (a fixed bug / history) and \`git add\` it. CLAUDE.md is an INDEX, not the place for detail: touch it only for a new route, file, rule or term, and then with ONE short line pointing at the ARCHITECTURE.md section. Never append paragraphs to an existing CLAUDE.md row (pre-commit rejects CLAUDE.md over 140000 chars). If no docs change is warranted, add the literal token [skip-docs] to the commit message. Then re-run the commit."
+reason="This commit stages API source (api/*.py or api/templates/*.html) but no docs file"
+reason+=" (CLAUDE.md, .claude/rules/*.md, ARCHITECTURE.md, ARCHAEOLOGY.md, docs/). Before"
+reason+=" committing: review the staged diff (git diff --cached) and, if routes / pipelines /"
+reason+=" schemas / data files / naming changed, write the detail into ARCHITECTURE.md (present"
+reason+=" design: mechanisms, measurements, traps) or ARCHAEOLOGY.md (a fixed bug / history) and"
+reason+=" \`git add\` it. CLAUDE.md and .claude/rules/*.md are an INDEX, not the place for"
+reason+=" detail: touch one only for a new route, file, rule or term, and then with ONE short"
+reason+=" line pointing at the ARCHITECTURE.md section (pre-commit rejects any of them over"
+reason+=" 25000 chars). If no docs change is warranted, add the literal token [skip-docs] to"
+reason+=" the commit message. Then re-run the commit."
 
 if command -v jq >/dev/null 2>&1; then
   jq -n --arg r "$reason" \
