@@ -160,9 +160,9 @@ def fmt_dur(sec):
 
 
 def dur_class(down_sec):
-    """Downtime coloured by its length, for both the day bars and the outage table. owner rule, 2026-11-29 (wording removed) (replacing "<10m chatsubo, <=30 marigold, >30
-    coral"): under 15 min Marigold, else Coral; green is kept for "none". Bold stays its own rule
-    (over 30 min, "no bold for <=30m outages")."""
+    """Downtime coloured by its length, for both the day bars and the outage table (owner rule,
+    2026-11-29, replacing an older three-band scale): under 15 min Marigold, else Coral; green is
+    kept for no downtime at all. Bold stays its own rule (only outages over 30 min)."""
     return "d-mid" if down_sec < 15 * 60 else "d-long"
 
 
@@ -205,8 +205,9 @@ def bar_html(d, up, checked):
 
 
 def component_html(comp, totals, days, state_now, note=None):
-    """A service row on the card. The state leads the name in brackets, "[OK] tv.wai-lau.net" (owner rule, 2026-11-29 (wording removed)); the owner's note, if any, sits
-    under the description. Returns (html, json)."""
+    """A service row on the card. The state leads the name in brackets, "[OK] tv.wai-lau.net"
+    (owner rule, 2026-11-29: the state goes left of the name, in brackets); the owner's note, if
+    any, sits under the description. Returns (html, json)."""
     key, name, what, _ = comp
     up = sum(a[0] for a in totals.values())
     n = sum(a[1] for a in totals.values())
@@ -223,7 +224,8 @@ def component_html(comp, totals, days, state_now, note=None):
 
 
 def outage_line(a, b, now):
-    """One outage: coloured by its length (dur_class); bold only when over 30 min (owner rule, 2026-11-29 (wording removed))."""
+    """One outage: coloured by its length (dur_class); bold only when over 30 min (owner rule,
+    2026-11-29: long outages are bold too, outages of 30 min or less are not)."""
     dur = (now if b is None else b) - a
     at = hm(datetime.fromtimestamp(a, TZ))
     # An ongoing one reads "down since 12:01 PM", with no running duration (owner rule, 2026-11-30).
