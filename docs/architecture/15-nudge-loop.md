@@ -1,6 +1,10 @@
 ## 15. The nudge loop (`nudge.py` + `nudge_deadlines.py` + `nudge_loop.py`)
 
-Executive-function scaffolding. Every card = decomposed **prep** steps + (when `work > 0`) one atomic **event block**. The prep back-schedules to finish at the event anchor; a nudge fires **once at the start of each step** (prep step or the event block). No reply leaves the step `awaiting_reply` in silence. The frontier moves only when Wai acts; due dates are protected behind the consequences conversation.
+Executive-function scaffolding. Every card = decomposed **prep** steps + (when `work > 0`) one
+atomic **event block**. The prep back-schedules to finish at the event anchor; a nudge fires **once
+at the start of each step** (prep step or the event block). No reply leaves the step
+`awaiting_reply` in silence. The frontier moves only when Wai acts; due dates are protected behind
+the consequences conversation.
 
 ### 15a. Trigger and eligibility
 

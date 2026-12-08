@@ -332,7 +332,10 @@ Tarot tools (separate handler set in `tarot/tools.py`):
 
 ## Nudge loop (`nudge.py` + `nudge_deadlines.py` + `nudge_loop.py`)
 
-Executive-function scaffolding: every card = decomposed **prep** steps + (when `work > 0`) one atomic **event block**. The prep back-schedules to finish at the event anchor; a nudge fires **once at the start of each step**; no reply leaves that step `awaiting_reply` in silence; the frontier moves only when Wai acts; due dates are protected behind the consequences conversation.
+Executive-function scaffolding: every card = decomposed **prep** steps + (when `work > 0`) one
+atomic **event block**. The prep back-schedules to finish at the event anchor; a nudge fires **once
+at the start of each step**; no reply leaves that step `awaiting_reply` in silence; the frontier
+moves only when Wai acts; due dates are protected behind the consequences conversation.
 
 - **Trigger**: an in-process asyncio loop (`_run_nudge_loop` in `nudge_loop.py`, lifespan-started from `main.py`, 30s tick). **No cron, no rebuild** — state lives on the cards in `rd.json`, so `--reload` restarts just re-arm. `POST /api/nudge/tick` = manual tick.
 - **Eligibility** (`_eligible`): `decomposable()` (hq, not reminder/book) AND `scheduled_day == today`. No-Rollover cards are NOT excluded.

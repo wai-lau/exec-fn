@@ -1,6 +1,6 @@
 # exec-fn
 
-A self-hosted personal assistant that fights task-paralysis. FastAPI
+A self-hosted personal assistant for executive-function scaffolding. FastAPI
 app, an LLM runs the planning pipeline, and it talks back in a GLaDOS
 voice. Live at [wai-lau.net](https://wai-lau.net).
 
