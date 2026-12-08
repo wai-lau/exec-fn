@@ -437,7 +437,7 @@ Logs: `docker compose logs api` or `docker compose exec api tail -f /var/log/exe
 | `./nightfall-incident` | `/app/nightfall` | The game submodule (built output only) |
 | `./graphify-out` | `/app/graphify-out` (ro) | `/graph` artifact |
 | `./mtg/data` | `/app/mtg/data` | MTG rules/cards data |
-| `gcal-auth` | `/root/.config/gcal` | Google Calendar token; `calendars.json` (which calendars and feeds to read) |
+| `gcal-auth` | `/root/.config/gcal` | Google Calendar token; `calendars.json` (calendars and feeds to read); `owner.json` (private prompt wording) |
 | `rmapi-auth` | `/root/.config/rmapi` | reMarkable device token (named volume; the rmapi binary is gone, the volume is KEPT on purpose) |
 | *(tmpfs)* | `/app/nightfall/nightfall-src` | **A MASK, not a mount** — an empty tmpfs shadowing the game's source tree |
 

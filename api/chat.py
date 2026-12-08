@@ -1,6 +1,7 @@
 from chat_actions import _actions_taken_block
 from exec_board import board_sections
 from helpers import _load_json, _load_rd, _now_et, get_rd_log, _parse_json
+from owner_note import identity_line
 
 
 # Delivery skin for everything Exec says to Wai (chat + monitor comments).
@@ -167,7 +168,7 @@ def _active_nudge_block(cards: list) -> str:
 # the cached prefix byte-stable across turns. TODAY used to sit near the top and
 # silently invalidated the whole prefix every request; it now lives in the tail.
 _CHAT_STATIC_PREFIX = (
-    "Your name is Exec. You are Wai's personal AI planning assistant. Wai uses this tool daily for executive function.\n"
+    f"{identity_line('about')}"
     f"{EXEC_VOICE}\n"
     "FORMATTING: Markdown is allowed. Do not use Unicode emoji.\n"
     "LENGTH — size every reply to the message in front of you, decided BEFORE you write: what did "

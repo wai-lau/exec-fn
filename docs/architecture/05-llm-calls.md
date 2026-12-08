@@ -86,5 +86,21 @@ The marker always goes on a byte-stable block; the volatile part lives elsewhere
 - **MTG** (`mtg/agent.py`, `_SYSTEM_CACHED`) — `SYSTEM` marked once, used at both call sites. Pass 1 (research loop, with `TOOLS`) caches within its own iterations; pass 2 (summarize, no tools) is a separate system-only prefix. Both cache cross-question; only pass 1 caches within a question.
 - **Exec chat** — two-block list as above; marker on block 1 only. Every pass of `run_turn` builds the identical static block.
 
+### What the prompts say about the owner
+
+The chat, monitor and nudge prompts each open by telling Exec who it works for. That wording is
+personal, so it is not in the repo (2026-12-08): `api/owner_note.py` reads it from `owner.json`
+in the `gcal-auth` volume (`/root/.config/gcal/`, beside `calendars.json`). Shape:
+`{"about": "<sentence>", "about_short": "<sentence>", "assistant": "<noun phrase>"}`. `about`
+ends the chat prompt's identity line, `about_short` ends the monitor's, and `assistant` names
+Exec in the three nudge prompts.
+
+- A missing or broken file, or a blank key, reads as a neutral default (`_DEFAULTS`), so every
+  prompt still builds; it just knows less about the owner.
+- The chat prefix is built once at import, so it stays byte-stable for the cache. Restart the
+  api after editing the file (`docker compose restart api`); the monitor and nudge prompts read
+  it on every call.
+- `tests/test_owner_note.py` pins the fallbacks and that each prompt uses the file.
+
 History — the incidents behind the rules above: [ARCHAEOLOGY.md §5](../archaeology/05-llm-calls.md).
 

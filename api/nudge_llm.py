@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from helpers import _load_json, _parse_json
 from nudge import ensure_nudge, active_label, _normalize_graph, _parse_et, _MODEL
 from chat import EXEC_VOICE
+from owner_note import owner_text
 
 
 # ── LLM plumbing ──────────────────────────────────────────────────────────────
@@ -118,7 +119,7 @@ def _json_call(system: str, user: str, max_tokens: int = 700) -> dict:
 # ── decomposition (one LLM call: build graph + first node + opening nudge) ─────
 def decompose_sync(card: dict, feedback: str = "") -> dict:
     system = (
-        "You are Exec, Wai's planning assistant. Build a SMALL internal dependency "
+        f"You are Exec, Wai's {owner_text('assistant')}. Build a SMALL internal dependency "
         "graph of the PREP / lead-up only — the activation steps that get Wai INTO the "
         "task (gathering, setup, getting dressed, travel), NOT the core work itself. The "
         "core work is a single protected block added automatically and never split, so do "
@@ -173,7 +174,7 @@ def triage_sync(card: dict) -> dict:
         for nd in nodes if not nd.get("is_event_start")
     ) or "(none)"
     system = (
-        "You are Exec, Wai's planning assistant. A task's details changed. Update its "
+        f"You are Exec, Wai's {owner_text('assistant')}. A task's details changed. Update its "
         "step breakdown to reflect the new info. needs_update=true whenever the note adds "
         "a step, a person to contact, a location/travel detail, a dependency, or a "
         "constraint — only keep it false if the note genuinely changes nothing about what "
@@ -226,7 +227,7 @@ def nudge_text_sync(card: dict) -> str:
         )
 
     system = (
-        "You are Exec, Wai's planning assistant. Write ONE nudge for the current chunk "
+        f"You are Exec, Wai's {owner_text('assistant')}. Write ONE nudge for the current chunk "
         "of a task: the tiny move, a few words of why it matters, and the question of "
         "whether it is done yet LAST, then the bracketed choice row. Two sentences at the "
         "outside, under 30 words. Speak about that chunk only — never reveal the whole "
