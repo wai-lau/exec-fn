@@ -1,0 +1,89 @@
+---
+paths:
+  - "scripts/**"
+  - "Dockerfile"
+  - "docker-compose.yml"
+  - "entrypoint.sh"
+  - "exec-fn.cron"
+  - "bootstrap.sh"
+  - "status-box/**"
+  - "api/scripts/**"
+---
+
+# Ops: cron, Docker volumes, the droplet
+
+Loads when a script, the image or the compose file is touched. Deploying: the `deploy`
+skill.
+
+## Cron
+
+Config baked into image at `/etc/cron.d/exec-fn`.
+
+- 4:30 AM ET: `morning_cron.sh` → `POST /api/morning` (in-container)
+- 5:00 AM ET: **HOST** cron `/etc/cron.d/exec-fn-graphify` → `scripts/graphify-daily.sh` (as the
+  deploy user): graphify rebuild, then the /graph layout bake. `graphify-out` is gitignored —
+  nothing committed. **`GRAPHIFY_VIZ_NODE_LIMIT` (12000) must stay above the repo's node count** or
+  `/graph` 404s behind an exit-0 nightly. **ARCHITECTURE.md §17d**.
+- 5:20 AM ET: **HOST** cron `/etc/cron.d/exec-fn-ccprobe` → `scripts/cc-probe-daily.sh` (root):
+  re-probes the sidecar agent's tool allowlist whenever the INSTALLED Agent SDK version changes;
+  drift shouts nightly until fixed. **ARCHITECTURE.md §7**.
+- 5:45 AM ET: **NOT CRON** — `tarot/openings_loop.py` probes the `/tarot` voice and tops up
+  openings; its log `data/cron/…__tarotvoice.log` is the stamp. Only `FAIL (mode=homo)` is a real
+  fault. **ARCHITECTURE.md §14e**.
+- 5:10 AM ET: **HOST** cron `/etc/cron.d/exec-fn-security` → `api/scripts/security/refresh.py`
+  (root; reads `/var/log`, writes `data/security.json` for `/security`). NOT baked into the image —
+  installed on the droplet host so it can read host logs; `SECURITY_OWNER_IP` set in the cron file.
+  flock-guarded; logs to `data/cron/YYYY-MM-DD__security.log`.
+
+**MEMORY IS THE SCARCE RESOURCE ON THIS BOX** (1967MB RAM + 5GB swap). The OOM killer shoots by
+badness score, not culprit — so cap spikes: browser suites via `systemd-run --user --scope -p
+MemoryMax=…` (`run_capped`: 700M under 8 GB, 2G above, `BROWSER_MEM_MAX` overrides), graphify at
+600MB. Check `free -m` and `sudo dmesg -T | grep -i
+oom`; if a rebuild looks expensive, check `graphify-out` ownership first. **ARCHITECTURE.md §17**.
+
+**EVERY cron job logs to `data/cron/YYYY-MM-DD__<job>.log`** — one file per JOB (writers are
+different uids), shown on `/debug` via `/api/debug/cron`. Escape `%` as `\%` in crontab;
+`morning_cron.sh` reports `${PIPESTATUS[0]}`. **ARCHITECTURE.md §17c**.
+
+Logs: `docker compose logs api` or `docker compose exec api tail -f /var/log/exec-fn.log`
+
+---
+
+## Docker volumes
+
+| Volume | Mount | Purpose |
+|--------|-------|---------|
+| `./api` | `/app` | Python source (uvicorn `--reload`) |
+| `./api/data` | `/app/data` | Persistent data |
+| `./api/templates` | `/app/templates` | Templates (hot-reload) |
+| `./web` | `/app/static` | Static files (hot-reload) |
+| `./apps` | `/app/apps` | App submodules (spire, noodle): `apps/*/api` on `sys.path`, `web/` in the `/` mount, templates in `_tmpl` — **ARCHITECTURE.md §1e** |
+| `./nightfall-incident` | `/app/nightfall` | The game submodule (built output only) |
+| `./graphify-out` | `/app/graphify-out` (ro) | `/graph` artifact |
+| `./mtg/data` | `/app/mtg/data` | MTG rules/cards data |
+| `gcal-auth` | `/root/.config/gcal` | Google Calendar token; `calendars.json` (calendars and feeds to read); `owner.json` (private prompt wording) |
+| `rmapi-auth` | `/root/.config/rmapi` | reMarkable device token (named volume; the rmapi binary is gone, the volume is KEPT on purpose) |
+| *(tmpfs)* | `/app/nightfall/nightfall-src` | **A MASK, not a mount** — an empty tmpfs shadowing the game's source tree |
+
+**Don't remove the tmpfs mask** — it keeps uvicorn's `--reload` poller from walking `nightfall-src/`
+(was 44% of a core). **ARCHITECTURE.md §17e**.
+
+---
+
+## Droplet
+
+OS: Ubuntu 24.04 · Domain: `wai-lau.net`
+
+- nginx: 80 → HTTPS; 443 → upstream `execfn_app` (127.0.0.1:8080), **listed twice** so a `--reload`
+  swap retries instead of 502ing (no `non_idempotent`, no `http_503` retry). `client_max_body_size
+  25m`. A 502/504 (the app restarting) gets `web/errors/loading.html`, served by nginx itself from
+  `/exec-fn` (`error_page` + an `internal` alias); it reloads once the app answers. Live config
+  `/etc/nginx/sites-enabled/default`; backups in `/etc/nginx/backups/`, **never `sites-enabled/`**.
+  **ARCHITECTURE.md §1d**. Access log format `masked` (`conf.d/noodle-log-mask.conf`) hides noodle
+  slugs + `t=` tokens. **§1d**.
+- Certs: `/etc/letsencrypt/live/wai-lau.net/` (auto-renews)
+- SSH: key-only (password auth disabled), **direct root login disabled** (`PermitRootLogin no`); log
+  in as the deploy user (sudo NOPASSWD; the login is `$DROPLET` in `~/.secrets`). fail2ban active.
+- Container: `restart: unless-stopped`
+
+Fresh setup: `bash bootstrap.sh`.

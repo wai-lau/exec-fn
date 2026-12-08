@@ -1,6 +1,7 @@
 ## 11. `/graph` — serve-time transforms over a generated artifact
 
-Guest-gated (Turnstile). A graphify codebase visualisation served from the `./graphify-out` volume, which graphify rebuilds nightly at 05:00 (host cron, §11e / CLAUDE.md § *Cron*).
+Guest-gated (Turnstile). A graphify codebase visualisation served from the `./graphify-out` volume,
+which graphify rebuilds nightly at 05:00 (host cron, §11e / `.claude/rules/ops.md` § *Cron*).
 
 **Everything below is a string transform applied at SERVE time to graphify's emitted HTML/JS — never an edit to the generated file** (a rebuild overwrites it wholesale).
 

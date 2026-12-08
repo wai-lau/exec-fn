@@ -138,7 +138,7 @@ if [ ! -d ${REPO_DIR} ]; then
     git -c url."https://github.com/".insteadOf=git@github.com: \
         clone --recurse-submodules https://github.com/wai-lau/exec-fn ${REPO_DIR}
 else
-    # Deterministic update (matches the deploy pattern in CLAUDE.md): a plain
+    # Deterministic update (matches the deploy skill's pattern): a plain
     # `git pull` can hit a merge conflict on a droplet with local drift and
     # abort the whole script under set -e. fetch + reset --hard never
     # conflicts, keeping a partial-failure re-run idempotent.

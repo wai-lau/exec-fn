@@ -16,6 +16,6 @@ flowchart TD
   repo --> tarot["tarot progression (WebKit)<br/>tarot files staged"]
   tarot --> voice["exec-voice (WebKit)<br/>voice layer staged"]
   voice --> note["docs reminder (non-blocking)"]
-  note --> claude["CLAUDE.md over 140000 chars?"]
+  note --> claude["CLAUDE.md or rules file<br/>over 25000 chars?"]
   claude -->|no| ok["commit"]
   claude -->|yes| no["BLOCKED"]

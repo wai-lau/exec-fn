@@ -21,7 +21,12 @@ A fixed **status bar under the cards** (`#tarot-status`, tarot.css; height `--st
 
 ### 14b. Narration paces the typewriter
 
-`tarot-voice.js`: AUDIBLE by default (localStorage `tarot.voice`), works for `session` AND `guest_session`. The reader's turn is spoken via hosaka (voice `nicole`, kokoro, from the home GPU box). `tarot-chat.js` holds text until audio starts (blinking cursor), then reveals on a `charWeight` schedule normalised to the measured duration, self-correcting off `player.elapsed()`. Both paces live in shared `web/typewriter.js` (`twAudio` with `leadMs`, `twGuess` at the reader's 1.25; see CLAUDE.md *Typewriter*, §18).
+`tarot-voice.js`: AUDIBLE by default (localStorage `tarot.voice`), works for `session` AND
+`guest_session`. The reader's turn is spoken via hosaka (voice `nicole`, kokoro, from the home GPU
+box). `tarot-chat.js` holds text until audio starts (blinking cursor), then reveals on a
+`charWeight` schedule normalised to the measured duration, self-correcting off `player.elapsed()`.
+Both paces live in shared `web/typewriter.js` (`twAudio` with `leadMs`, `twGuess` at the reader's
+1.25; see `.claude/rules/web.md` *Typewriter*, §18).
 
 The ♪ button in `#spread-controls` is a real **ON/OFF**: off = nothing synthesized, no socket, reveal at 1.25, and `wantsDeferredOpening()` stops holding the opening for a gesture. Audio failure or not-yet-unlocked lands in the same place.
 

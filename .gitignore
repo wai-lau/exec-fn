@@ -4,6 +4,8 @@ package-lock.json
 !.claude/settings.json
 !.claude/hooks/
 !.claude/plans/
+!.claude/rules/
+!.claude/skills/
 api/data/
 api/debug/
 # emet-graph.json was Wai's private personal knowledge graph (data). The file +

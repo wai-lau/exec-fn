@@ -457,26 +457,28 @@ fi
 # naming changes don't ship with stale CLAUDE.md / ARCHITECTURE.md / ARCHAEOLOGY.md.
 CHANGED="$STAGED"
 CODE_CHANGED=$(echo "$CHANGED" | grep -E '^api/.*\.py$|^api/templates/.*\.html$' || true)
-DOCS_CHANGED=$(echo "$CHANGED" | grep -E '^CLAUDE\.md$|^ARCHITECTURE\.md$|^ARCHAEOLOGY\.md$|^docs/(architecture|archaeology)/' || true)
+DOCS_RE='^CLAUDE\.md$|^ARCHITECTURE\.md$|^ARCHAEOLOGY\.md$|^docs/|^\.claude/(rules|skills)/'
+DOCS_CHANGED=$(echo "$CHANGED" | grep -E "$DOCS_RE" || true)
 if [ -n "$CODE_CHANGED" ] && [ -z "$DOCS_CHANGED" ]; then
   echo ""
-  echo "NOTE: source changed but CLAUDE.md / ARCHITECTURE.md / ARCHAEOLOGY.md not staged."
+  echo "NOTE: source changed but no docs file (CLAUDE.md, .claude/rules/, ARCHITECTURE.md, ...)."
   echo "      If routes, pipelines, schemas, data files, or naming changed, update them."
 fi
 
-# CLAUDE.md size cap (blocking). Claude Code stops loading memory files past
-# 150k chars; CLAUDE.md hit 211k on 2026-09-27 by accretion — every commit
-# appended its measurements to an existing row. It is an index: detail lives in
-# ARCHITECTURE.md. Checks the STAGED blob, so an unstaged trim can't mask it.
-CLAUDE_MD_MAX=140000
-if echo "$CHANGED" | grep -qx 'CLAUDE.md'; then
-  CLAUDE_MD_LEN=$(git show :CLAUDE.md | wc -m)
-  if [ "$CLAUDE_MD_LEN" -gt "$CLAUDE_MD_MAX" ]; then
+# Instruction-file size cap (blocking). CLAUDE.md and every .claude/rules/*.md stay under
+# 25,000 chars (the global doc rules' budget: instruction files are an index; detail lives in
+# ARCHITECTURE.md). CLAUDE.md once grew to 211k by accretion, every commit appending its
+# measurements to an existing row. Checks the STAGED blob, so an unstaged trim can't mask it.
+INSTR_MAX=25000
+for f in $(echo "$CHANGED" | grep -E '^CLAUDE\.md$|^\.claude/rules/[^/]+\.md$' || true); do
+  git cat-file -e ":$f" 2>/dev/null || continue   # a deletion has no staged blob
+  INSTR_LEN=$(git show ":$f" | wc -m)
+  if [ "$INSTR_LEN" -gt "$INSTR_MAX" ]; then
     echo ""
-    echo "CLAUDE.md is $CLAUDE_MD_LEN chars (cap $CLAUDE_MD_MAX) — commit blocked."
-    echo "Move detail into ARCHITECTURE.md and leave a one-line pointer in CLAUDE.md."
+    echo "$f is $INSTR_LEN chars (cap $INSTR_MAX) — commit blocked."
+    echo "Move detail into ARCHITECTURE.md and leave a one-line pointer."
     exit 1
   fi
-fi
+done
 
 exit 0
