@@ -8,7 +8,14 @@ Bracketed `[event marker]` user messages drive the flow (`[opened /tarot; …; t
 
 ### 14a. The status bar carries what the chat no longer says
 
-A fixed **status bar under the cards** (`#tarot-status`, tarot.css; height `--status-h`, 3rem) sits between the spread and the nav; the spread, input bar and `#terminal` insets all reserve `--status-h` at the bottom. It holds two dim whole-line credit links (Pollack's *78 Degrees of Wisdom*; card back by u/vegetablebasket) under a single-line `#tarot-statusline` holding the LATEST bracketed sys note (`set_significator`/`deal_spread` results, `reader voice unavailable`). `setStatus()` (tarot-view.js) writes it, but the line is **`display:none`** (6cd87a01), so nothing the querent must act on may live there: a failed turn goes in the scrollback instead (§14f). **The chat carries only reader/querent prose** plus that one failed-turn line.
+A fixed **status bar under the cards** (`#tarot-status`, tarot.css; height `--status-h`, 3rem) sits
+between the spread and the nav; the spread, input bar and `#terminal` insets all reserve
+`--status-h` at the bottom. It holds two dim whole-line credit links (Pollack's *78 Degrees of
+Wisdom*; card back by u/vegetablebasket) under a single-line `#tarot-statusline` holding the LATEST
+bracketed sys note (`set_significator`/`deal_spread` results, `reader voice unavailable`).
+`setStatus()` (tarot-view.js) writes it, but the line is **`display:none`** (db0018dc), so nothing
+the querent must act on may live there: a failed turn goes in the scrollback instead (§14f). **The
+chat carries only reader/querent prose** plus that one failed-turn line.
 
 - **Hidden lines.** The deal turn's `[drew a … spread; N cards face-down]` record and the frontend flip invite stay in `messages` (model continuity) but are never rendered. `isHiddenLine()` (tarot-view.js) is the shared predicate; `tarot-chat.js`'s reload replay skips the same lines.
 - **`[State: …]` never reaches the querent.** `routes._build_spread_preamble` hands the model a private per-turn Phase 1 note; `tarot/state_echo.py` guarantees it: `StateEchoFilter` swallows a leading `[State: …]` per round in `agent.stream_chat`, and `scrub_state_echo` (called in routes) strips it from stored reader turns in incoming history (an echo in localStorage teaches the reader to repeat it). Pinned by `tests/test_tarot_state_echo.py`.
