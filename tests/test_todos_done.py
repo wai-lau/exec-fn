@@ -1,6 +1,7 @@
 """Exec scratch notes: the checkbox marks a note done, the morning run removes it.
 
-owner rule, 2026-11-18 (wording removed). The checkbox used to DELETE the note on the spot.
+Owner rule, 2026-11-18: ticking a note's checkbox does not remove it at once; the
+morning rollover removes it. The checkbox used to DELETE the note on the spot.
 """
 import json
 import os

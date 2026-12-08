@@ -15,7 +15,8 @@ def classify_card(title: str) -> dict:
         model="claude-opus-4-8",
         max_tokens=256,
         messages=[{"role": "user", "content": (
-            f'Categorize this personal task for Wai: "{title}"\n\n'
+            "Categorize this personal task for Wai: "
+            f'"{title}"\n\n'
             "Categories (pick one):\n"
             "- Interfacing: personal admin, organization, home improvement, taking care of parents or partner, work, productivity systems, tech tools\n"
             "- Hobby: crafts, creative projects, making things, cosplay, gaming, art\n"

@@ -401,7 +401,7 @@ def api_debug_cron():
     """Every cron job's output, one file per day per job.
 
     Three jobs write here and they are three different uids -- the morning
-    pipeline as root inside the container, graphify as droplet-user on the host,
+    pipeline as root inside the container, graphify as the deploy user on the host,
     the security refresh as host root -- so each writes its OWN file
     (`YYYY-MM-DD__job.log`) rather than sharing a daily one, which the first
     writer would otherwise own and lock the others out of.

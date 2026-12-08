@@ -2,7 +2,7 @@
 # Deploy origin/master into the live tree (/exec-fn on the droplet) with the
 # least downtime. Local claude runs it over ssh after a push:
 #
-#   ssh $DROPLET 'bash /exec-fn/scripts/deploy.sh'
+#   source ~/.secrets; ssh "$DROPLET" 'bash /exec-fn/scripts/deploy.sh'
 #
 # Why a script and not the old one-liner: that ended in
 # `docker compose up -d --force-recreate api` EVERY time, i.e. a container

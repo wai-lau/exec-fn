@@ -1,6 +1,7 @@
 """Owner notes under each service on wai-lau.net/status (ARCHITECTURE.md section 20j).
 
-owner rule, 2026-11-30 (wording removed). The status page is static and written by the HOST
+Owner rule, 2026-11-30: the owner can post one update under each service, and an update goes away
+once that service has been green for 30 minutes. The status page is static and written by the HOST
 `status-box/wai-status.py` every minute; this module only stores the notes in
 `data/status_notes.json`, which that script reads (as www-data, so the file stays 0644) and renders,
 dropping a note once its service has been up for the 30 minutes after it was posted.

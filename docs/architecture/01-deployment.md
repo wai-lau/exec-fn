@@ -180,7 +180,8 @@ sign-in suite goes missing). **nightfall is the exception**: its own TypeScript
 
 ### Deploy — `scripts/deploy.sh`
 
-Run over ssh after a push: `ssh $DROPLET 'bash /exec-fn/scripts/deploy.sh'`.
+Run over ssh after a push: `source ~/.secrets; ssh "$DROPLET" 'bash /exec-fn/scripts/deploy.sh'`
+(the login is kept in `~/.secrets` as `DROPLET`, never in the repo).
 It picks the smallest action; most deploys restart nothing.
 
 ![deploy.sh decision flow](../arch/01-deploy-flow.svg)

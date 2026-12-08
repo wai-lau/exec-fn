@@ -57,7 +57,7 @@ Phase 0 built the parent side first (`app_paths`, static mount, `_tmpl_path`). T
 ### Traps hit during the swap (2026-10-14)
 - The `claude-box` swap commit was rejected on push (a spire commit from another clone landed), and `push-after-commit.sh`'s `pull --rebase` aborted with `untracked working tree files would be overwritten by checkout: claude-box/...` / `could not detach HEAD`: the rebase first checks out origin/master, where those paths are plain files. No rebase was left in progress. The `.git` FILE inside the checkout points at `.git/modules/<name>`, so the moved dir stays valid.
 - The commit-hook `if` filter `Bash(git commit*)` is a prefix match, so the docs guard never saw `git -C <dir> commit`. The filter is gone; the script's own regex narrows.
-- `api/apps` appears on the host as an empty dir (mount point for the nested `./apps` bind); pre-created as `droplet-user` so docker would not make it root-owned.
+- `api/apps` appears on the host as an empty dir (mount point for the nested `./apps` bind); pre-created as the deploy user so docker would not make it root-owned.
 
 ### deploy.sh (2026-10-14)
 The old one-liner ended in `docker compose up -d --force-recreate api` on EVERY deploy — a container restart and the nginx loading page each time — though `api/` hot-reloads and `web/` + templates are read per request. It was unconditional because an untracked `nightfall-incident` could be REPLACED by a pull and stale its bind; a submodule is updated in place, so that is now the exception the bind probe catches.
@@ -66,7 +66,7 @@ The old one-liner ended in `docker compose up -d --force-recreate api` on EVERY 
 `/exec-fn` carried local drift (regenerated `graphify-out`) and a rebase-pull config; with bind-mounted dirs, `pull`/`stash` were fragile — a mangled stash-pop or a staled mount could wedge a request that reads the mount. Both `stash -u` and plain `stash` caused outages, hence the PreToolUse hook (read-only `stash list`/`show` allowed). `routes_nightfall` USED to read `nightfall-incident/wai-head.js` at import, so a staled `/app/nightfall` killed startup -> 502 across every route; it now reads lazily in `build_nightfall_html()`.
 
 ### sudo on the git half
-`sudo git reset --hard` rewrote every file the push changed AS ROOT, which then needed `sudo` to edit — how the tree accumulated root-owned sources over weeks (`tests/*.py`, `docker-compose.yml`, `bootstrap.sh`, `printer-box/*`, `scripts/pre-commit`, `api/*.py`, `web/mtg.js`). The auth log showed twelve `git reset --hard origin/master` under sudo plus a couple of `sudo tee web/printer.js` forced by it. The whole tree and `.git` were chowned back to `droplet-user` on 2026-09-12. `reset --hard` discards the droplet's `graphify-out` drift (re-run `/graphify` after).
+`sudo git reset --hard` rewrote every file the push changed AS ROOT, which then needed `sudo` to edit — how the tree accumulated root-owned sources over weeks (`tests/*.py`, `docker-compose.yml`, `bootstrap.sh`, `printer-box/*`, `scripts/pre-commit`, `api/*.py`, `web/mtg.js`). The auth log showed twelve `git reset --hard origin/master` under sudo plus a couple of `sudo tee web/printer.js` forced by it. The whole tree and `.git` were chowned back to the deploy user on 2026-09-12. `reset --hard` discards the droplet's `graphify-out` drift (re-run `/graphify` after).
 
 
 

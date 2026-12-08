@@ -32,8 +32,9 @@ HIST = os.environ.get("WAI_STATUS_HIST", "/var/lib/wai-status/history.txt")
 NOTES = os.environ.get("WAI_STATUS_NOTES", "/exec-fn/api/data/status_notes.json")
 NOTE_CLEAR = 30 * 60   # owner rule, 2026-11-30: notes clear once status has been green for 30 minutes
 TZ = ZoneInfo("America/Toronto")
-# owner rule, 2026-12-07 (wording removed). A run of fewer down minutes (one history
-# row a minute) is treated as up in the day bars, the uptime figure and the outage history.
+# Owner rule, 2026-12-07: downtime shorter than 5 minutes does not count. A run of fewer down
+# minutes (one history row a minute) is treated as up in the day bars, the uptime figure and the
+# outage history.
 MIN_DOWN = 5
 DAYS = 90
 # (key, name, what it is, [(url, healthy(status, body)), ...]): a component is up when all its checks pass.
@@ -115,7 +116,8 @@ def incidents(rows, i, since):
 
 
 def hm(d, prefix=""):
-    """Clock time with a lowercase am/pm attached, "12:01pm" (owner rule, 2026-11-30 (wording removed)); `prefix` is a strftime date part to lead it."""
+    """Clock time with a lowercase am/pm attached, "12:01pm" (owner rule, 2026-11-30: am and pm are
+    lowercase and joined to the time); `prefix` is a strftime date part to lead it."""
     return d.strftime(prefix + "%-I:%M") + d.strftime("%p").lower()
 
 
@@ -224,7 +226,7 @@ def outage_line(a, b, now):
     """One outage: coloured by its length (dur_class); bold only when over 30 min (owner rule, 2026-11-29 (wording removed))."""
     dur = (now if b is None else b) - a
     at = hm(datetime.fromtimestamp(a, TZ))
-    # An ongoing one reads "down since 12:01 PM", no running duration (owner rule, 2026-11-30 (wording removed)).
+    # An ongoing one reads "down since 12:01 PM", with no running duration (owner rule, 2026-11-30).
     txt = ("down since %s" % at) if b is None else ("%s for %s" % (at, fmt_dur(dur)))
     return '<div class="%s%s">%s</div>' % (dur_class(dur), " st-long" if dur > 30 * 60 else "", txt)
 
@@ -258,8 +260,9 @@ def checked_html(rows):
 
 
 # The card holds only the banner + services + bars; the title above and the outage history below are
-# transparent, card-width containers (owner rule, 2026-11-29 (wording removed)). Styling is the Exec site's own chrome.css (DRY,
-# Wai 2026-11-27) plus status.css for layout, both served from the /exec-fn checkout by nginx.
+# transparent, card-width containers (owner rule, 2026-11-29). Styling is the Exec site's own
+# chrome.css (DRY, owner rule 2026-11-27) plus status.css for layout, both served from the /exec-fn
+# checkout by nginx.
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <noscript><meta http-equiv="refresh" content="60"></noscript>

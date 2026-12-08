@@ -20,9 +20,9 @@ Executive-function scaffolding for Wai. Claude runs planning pipeline.
 
 **Local-claude deploy — push, then deterministic reset over SSH, never `git pull`/`git stash`** (the bind-mounted dirs — the nightfall submodule, the untracked graphify-out — make pull/stash fragile; both have caused outages). `git stash` is blocked by a hook. `graphify-out/` is gitignored (never commit it). Why, and the `/nightfall` lazy-mount history: **ARCHITECTURE.md §1**. After `git push` from `~/src/exec-fn`:
 ```bash
-ssh $DROPLET 'bash /exec-fn/scripts/deploy.sh'
+source ~/.secrets; ssh "$DROPLET" 'bash /exec-fn/scripts/deploy.sh'
 ```
-`scripts/deploy.sh` = fetch + `reset --hard` + `submodule update --init`, then restarts the container ONLY when image inputs / compose changed or a bind went stale — most deploys restart nothing. It REFUSES over uncommitted tracked changes on the droplet (another session's work); `--discard` overrides. **NO `sudo` on the git half** — only docker needs it; the tree was chowned back to `droplet-user` on 2026-09-12. **ARCHITECTURE.md §1, §1e**.
+`scripts/deploy.sh` = fetch + `reset --hard` + `submodule update --init`, then restarts the container ONLY when image inputs / compose changed or a bind went stale — most deploys restart nothing. It REFUSES over uncommitted tracked changes on the droplet (another session's work); `--discard` overrides. **NO `sudo` on the git half** — only docker needs it; the tree was chowned back to the deploy user on 2026-09-12. **ARCHITECTURE.md §1, §1e**.
 
 **Auto-deploy is the expected workflow** (local claude) — the owner wants code changes pushed to the live droplet via the SSH deploy above (confirmed after weighing the outage risk); deploy yourself, don't hand the command back to run manually.
 
@@ -57,7 +57,7 @@ docker compose up -d --build
 
 | Layer | What |
 |-------|------|
-| Droplet | DigitalOcean NYC1, `<droplet-ip>`, `wai-lau.net` |
+| Droplet | DigitalOcean NYC1, `wai-lau.net` |
 | nginx | Bare-metal, SSL termination, proxies → port 8080 |
 | FastAPI | All routes + API endpoints (`api/main.py`) |
 | Docker | Single container, `TZ=America/New_York` set in compose |
@@ -262,7 +262,7 @@ Bound in `chat_tools._TOOL_HANDLERS`; schemas in `chat._chat_tools()`. Exec sees
 
 **The Exec panel runs on the /cc sidecar** since 2026-09-28 (phase 3): it posts Wai's words to `/api/cc/query` and replays `/api/cc/exec-history` (the /cc thread + chat.json's nudges/comments by time) — one conversation behind both doors; the SDK keeps real tool calls in the thread, so no two-pass guard there. **ARCHITECTURE.md §7f**.
 
-**Every Discord Exec turn is TWO PASSES** (`api/chat_passes.py`; the web panel used it until phase 3): **ACT** (tools on, its text DISCARDED, tool rounds until it stops) then **REPLY** (`tool_choice: none`, streamed, reports only what the tool results show). A reply that finds a requested action missing answers `[redo: …]` instead — never shown, sent back to the act pass as an `[auto-check, not from Wai]` note (stripped before save), at most 2 times. Why: history is flattened without tool calls, so a single pass learned to SAY "Added X" without calling anything (2026-09-24, Alex/Sam cards that never existed, with an invented card id). Cost: ~9s to first text on an action turn vs ~2s on a question. **ARCHITECTURE.md §5**.
+**Every Discord Exec turn is TWO PASSES** (`api/chat_passes.py`; the web panel used it until phase 3): **ACT** (tools on, its text DISCARDED, tool rounds until it stops) then **REPLY** (`tool_choice: none`, streamed, reports only what the tool results show). A reply that finds a requested action missing answers `[redo: …]` instead — never shown, sent back to the act pass as an `[auto-check, not from Wai]` note (stripped before save), at most 2 times. Why: history is flattened without tool calls, so a single pass learned to SAY "Added X" without calling anything (2026-09-24, two hang-out cards that never existed, with an invented card id). Cost: ~9s to first text on an action turn vs ~2s on a question. **ARCHITECTURE.md §5**.
 
 | Tool | What |
 |------|------|
@@ -412,7 +412,7 @@ Config baked into image at `/etc/cron.d/exec-fn`.
 | Schedule | Task |
 |----------|------|
 | 4:30 AM ET | `morning_cron.sh` → `POST /api/morning` (in-container) |
-| 5:00 AM ET | **HOST** cron `/etc/cron.d/exec-fn-graphify` → `scripts/graphify-daily.sh` (as `droplet-user`): graphify rebuild, then the /graph layout bake. `graphify-out` is gitignored — nothing committed. **`GRAPHIFY_VIZ_NODE_LIMIT` (12000) must stay above the repo's node count** or `/graph` 404s behind an exit-0 nightly. **ARCHITECTURE.md §17d**. |
+| 5:00 AM ET | **HOST** cron `/etc/cron.d/exec-fn-graphify` → `scripts/graphify-daily.sh` (as the deploy user): graphify rebuild, then the /graph layout bake. `graphify-out` is gitignored — nothing committed. **`GRAPHIFY_VIZ_NODE_LIMIT` (12000) must stay above the repo's node count** or `/graph` 404s behind an exit-0 nightly. **ARCHITECTURE.md §17d**. |
 | 5:20 AM ET | **HOST** cron `/etc/cron.d/exec-fn-ccprobe` → `scripts/cc-probe-daily.sh` (root): re-probes the sidecar agent's tool allowlist whenever the INSTALLED Agent SDK version changes; drift shouts nightly until fixed. **ARCHITECTURE.md §7**. |
 | 5:45 AM ET | **NOT CRON** — `tarot/openings_loop.py` probes the `/tarot` voice and tops up openings; its log `data/cron/…__tarotvoice.log` is the stamp. Only `FAIL (mode=homo)` is a real fault. **ARCHITECTURE.md §14e**. |
 | 5:10 AM ET | **HOST** cron `/etc/cron.d/exec-fn-security` → `api/scripts/security/refresh.py` (root; reads `/var/log`, writes `data/security.json` for `/security`). NOT baked into the image — installed on the droplet host so it can read host logs; `SECURITY_OWNER_IP` set in the cron file. flock-guarded; logs to `data/cron/YYYY-MM-DD__security.log`. |
@@ -437,7 +437,7 @@ Logs: `docker compose logs api` or `docker compose exec api tail -f /var/log/exe
 | `./nightfall-incident` | `/app/nightfall` | The game submodule (built output only) |
 | `./graphify-out` | `/app/graphify-out` (ro) | `/graph` artifact |
 | `./mtg/data` | `/app/mtg/data` | MTG rules/cards data |
-| `gcal-auth` | `/root/.config/gcal` | Google Calendar token |
+| `gcal-auth` | `/root/.config/gcal` | Google Calendar token; `calendars.json` (which calendars and feeds to read) |
 | `rmapi-auth` | `/root/.config/rmapi` | reMarkable device token (named volume; the rmapi binary is gone, the volume is KEPT on purpose) |
 | *(tmpfs)* | `/app/nightfall/nightfall-src` | **A MASK, not a mount** — an empty tmpfs shadowing the game's source tree |
 
@@ -447,11 +447,11 @@ Logs: `docker compose logs api` or `docker compose exec api tail -f /var/log/exe
 
 ## Droplet
 
-OS: Ubuntu 24.04 · IP: `<droplet-ip>` · Domain: `wai-lau.net`
+OS: Ubuntu 24.04 · Domain: `wai-lau.net`
 
 - nginx: 80 → HTTPS; 443 → upstream `execfn_app` (127.0.0.1:8080), **listed twice** so a `--reload` swap retries instead of 502ing (no `non_idempotent`, no `http_503` retry). `client_max_body_size 25m`. A 502/504 (the app restarting) gets `web/errors/loading.html`, served by nginx itself from `/exec-fn` (`error_page` + an `internal` alias); it reloads once the app answers. Live config `/etc/nginx/sites-enabled/default`; backups in `/etc/nginx/backups/`, **never `sites-enabled/`**. **ARCHITECTURE.md §1d**. Access log format `masked` (`conf.d/noodle-log-mask.conf`) hides noodle slugs + `t=` tokens. **§1d**.
 - Certs: `/etc/letsencrypt/live/wai-lau.net/` (auto-renews)
-- SSH: key-only (password auth disabled), **direct root login disabled** (`PermitRootLogin no`); log in as `droplet-user` (sudo NOPASSWD) — `ssh $DROPLET`. fail2ban active.
+- SSH: key-only (password auth disabled), **direct root login disabled** (`PermitRootLogin no`); log in as the deploy user (sudo NOPASSWD; the login is `$DROPLET` in `~/.secrets`). fail2ban active.
 - Container: `restart: unless-stopped`
 
 Fresh setup: `bash bootstrap.sh`.

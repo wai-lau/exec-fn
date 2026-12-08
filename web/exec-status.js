@@ -1,6 +1,8 @@
 /* The Exec panel's status bar -- the second row of Wai's terminal Claude Code
  * status line (~/.claude/statusline-command.sh) less its folder and user, in
- * the same order and colours, UNDER the input bar (owner rule, 2026-11-18 (wording removed)). It was the /cc page's until
+ * the same order and colours, UNDER the input bar (owner rule, 2026-11-18: the
+ * status bar sits under the input bar and shows that second row, without the
+ * folder and user). It was the /cc page's until
  * that page folded into the panel, 2026-09-29.
  *
  * Everything here is REPORTED, never estimated: the terminal's own figures, or

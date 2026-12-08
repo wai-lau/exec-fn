@@ -1,0 +1,10 @@
+# public-leak-check allowlist: one regex per line, matched against the hit's value or against
+# `<path>: <kind>: <value>`. Every line needs a reason above it.
+
+# The owner's public contact address: printed on the public /recruiter, /exec and /privacy
+# pages and in the noodle feedback link, so it is public by intent.
+^wl\.wailau@gmail\.com$
+
+# MTG card data is public game text: a card character shares a first name with a private
+# person on the names list.
+^mtg/data/.*: named person:

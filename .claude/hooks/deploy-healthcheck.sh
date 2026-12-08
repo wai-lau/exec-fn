@@ -2,7 +2,7 @@
 # PostToolUse(Bash) — after anything that deploys, prove the live site answers.
 #
 # Standing rule (memory: feedback_check_after_deploy): Wai asked "is the server
-# down?" right after a deploy. He wants the change confirmed live, not "pushed".
+# down?" right after a deploy. She wants the change confirmed live, not "pushed".
 # Doing the curl here means the evidence is always in hand before the report.
 #
 # Triggers: commit / push (on the droplet the working tree IS production),
@@ -25,8 +25,14 @@ deploying=0
 case "$cmd" in
   *"git commit"*|*"git push"*) deploying=1 ;;
   *"docker compose up"*|*"docker compose restart"*|*"docker-compose up"*) deploying=1 ;;
-  *"$DROPLET"*|*"scripts/deploy.sh"*) deploying=1 ;;
+  *'$DROPLET'*|*"scripts/deploy.sh"*) deploying=1 ;;
 esac
+# The droplet login is kept out of the repo (~/.secrets, DROPLET). A command that
+# spells it out still counts as a deploy; only that one line of the file is read.
+droplet="$(sed -n 's/^export DROPLET=//p' "$HOME/.secrets" 2>/dev/null | tr -d "\"'" | head -1)"
+if [ -n "$droplet" ]; then
+  case "$cmd" in *"$droplet"*) deploying=1 ;; esac
+fi
 [ "$deploying" -eq 1 ] || exit 0
 case "$cmd" in *--dry-run*) exit 0 ;; esac
 

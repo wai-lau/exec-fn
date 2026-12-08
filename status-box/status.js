@@ -1,4 +1,5 @@
-// wai-lau.net/status. Times in the viewer's own zone (owner rule, 2026-11-27 (wording removed)); the page carries UTC moments and, without script, stays in UTC.
+// wai-lau.net/status. Times in the viewer's own zone (owner rule, 2026-11-27: the viewer's time
+// zone, not UTC); the page carries UTC moments and, without script, stays in UTC.
 (function () {
   var opts = {month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short"};
   document.querySelectorAll("time[datetime]").forEach(function (e) {
