@@ -10,7 +10,10 @@ Not the test suite (`conftest.py` launches ONE WebKit per pytest session) and no
 
 An uncapped spike shoots `dbus-daemon` or uvicorn's python rather than the cause; a capped one just fails. So:
 
-- **Browser suites** run under `systemd-run --user --scope -p MemoryMax=700M` — `run_capped` in `scripts/pre-commit` (falls back to a bare run if `systemd-run` is unavailable), so an over-budget browser fails the commit instead of taking out the site.
+- **Browser suites** run under `systemd-run --user --scope -p MemoryMax=...`: `run_capped` in
+  `scripts/pre-commit` (a bare run where `systemd-run` is unavailable), so an over-budget
+  browser fails the commit instead of taking out the site. The cap is 700M on a box under
+  8 GB (the droplet) and 2G above that; `BROWSER_MEM_MAX` overrides it.
 - **graphify rebuild** capped at 600MB (`GRAPHIFY_REBUILD_MEMORY_LIMIT_MB=600`, exported in `scripts/graphify-daily.sh` and the deploy user's `~/.zshenv`); the layout bake under `MemoryMax=700M` too.
 - **Ad-hoc WebKit/playwright runs**: wrap in `systemd-run --user --scope -p MemoryMax=...`; check strays with `pgrep -f '[M]iniBrowser'`.
 - **A graphify rebuild that looks expensive: check `graphify-out` ownership first** (root-owned output made every run redo full work and die at the write).
