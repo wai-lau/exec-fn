@@ -354,9 +354,29 @@ fi
 #
 # Falls back to a bare run wherever systemd-run is unavailable (a fresh clone,
 # CI, a container): the cap is a safety net, never a requirement.
+#
+# The cap follows the box. 700M is sized for the small droplet above. On a box
+# with 8 GB or more it is 2G: there a 700M scope whose swap is full has nowhere
+# to reclaim to, so the kernel kills the suite inside the scope although the box
+# has memory to spare (noodle smoke, 2026-12-08: exit 143, passes at 2G).
+# BROWSER_MEM_MAX overrides either (a systemd size: 900M, 2G).
+browser_mem_max() {
+  if [ -n "${BROWSER_MEM_MAX:-}" ]; then
+    echo "$BROWSER_MEM_MAX"
+    return
+  fi
+  local kb
+  kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || true)
+  if [ "${kb:-0}" -ge 8000000 ] 2>/dev/null; then
+    echo 2G
+  else
+    echo 700M
+  fi
+}
+
 run_capped() {
   if command -v systemd-run &>/dev/null && systemd-run --user --scope -q true &>/dev/null; then
-    systemd-run --user --scope -q -p MemoryMax=700M "$@"
+    systemd-run --user --scope -q -p MemoryMax="$(browser_mem_max)" "$@"
   else
     "$@"
   fi
