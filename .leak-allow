@@ -8,3 +8,14 @@
 # MTG card data is public game text: a card character shares a first name with a private
 # person on the names list.
 ^mtg/data/.*: named person:
+
+# Old prompt templates (api/card_llm.py, chat.py, pipeline.py): the model is handed a card
+# title after the owner's name and a colon. Code, not a quotation. (`\s` and `[{]` keep this
+# line itself from reading as a quote.)
+^api/(card_llm|chat|pipeline)\.py: owner quote: Wai:\s"[{]title[}]"
+
+# The game lived in this tree before it became the nightfall-incident submodule: its credits
+# screen and the bundles built from it carry the credits name (allowed by path, owner decision
+# 2026-12-08, as in nightfall-incident's own .leak-allow).
+^nightfall-incident/nightfall-src/components/GameCredits\.tsx: named person:
+^nightfall-incident/static/js/[^:]*: named person:
