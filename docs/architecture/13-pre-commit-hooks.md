@@ -26,6 +26,13 @@ Source of truth is `scripts/pre-commit`; `.git/hooks/pre-commit` symlinks to it 
 
 Non-blocking: a reminder when `api/*.py`/templates are staged without `CLAUDE.md`/`ARCHITECTURE.md`/`ARCHAEOLOGY.md`.
 
+**The pre-push hook** is `scripts/pre-push` (`.git/hooks/pre-push` symlinks to it; the same
+`install-hooks.sh`). It runs the owner's `~/bin/public-leak-check pre-push <remote> <url>`,
+which blocks owner quotes, logins and addresses, and named people on their way to a public
+remote; a deliberate exception is a commented regex in the tracked `.leak-allow`. A host
+without the checker warns loudly and lets the push through. Each sub repo carries a verbatim
+copy (§13h).
+
 - **Mermaid.** `.mmd` → `.svg` through the host's `.venv` (playwright + WebKit; mermaid 11.4.1 fetched from jsdelivr, dark theme, `htmlLabels:false` so the SVG works in an `<img>`). Docs embed the SVG, not a fence (the Claude Code viewer prints a fence as code). A tooling-only copy skips with a note.
 - **Browser suites run capped**: `run_capped` wraps pytest in `systemd-run --user --scope -p MemoryMax=700M` (bare fallback where unavailable) so a WebKit spike kills the scope, not the site.
 - **Pytest scope**: `$HOST/tests/` plus every `apps/*/tests`; `PYTEST` = host `.venv`, else PATH, else empty (each pytest gate then skips cleanly). Smoke needs the live app on :8080 (`SMOKE_BASE_URL`); it skips if down.
@@ -35,7 +42,17 @@ Non-blocking: a reminder when `api/*.py`/templates are staged without `CLAUDE.md
 
 ![Hook and shim across submodules](../arch/13-hook-shim.svg)
 
-exec-fn owns every lint, hook and check (§1e). `HOST` = the exec-fn tree the running `scripts/pre-commit` came from (`readlink -f`); `REPO_NAME` (from `remote.origin.url`) selects the repo-specific gates. A sub repo (`apps/spire`, `apps/noodle`, `claude-box`) carries only `scripts/pre-commit` = a verbatim copy of `scripts/subrepo-pre-commit` (pinned by `tests/test_subrepo_shims.py`), wired by `core.hooksPath=scripts` (`session-context.sh` sets it for any submodule whose shim matches). As a submodule it `exec`s the superproject's hook; cloned alone it sparse-checkouts ONLY the files in `scripts/tooling-paths.txt` into a gitignored `.exec-fn/` (refresh at most hourly), runs that copy (`FULL_HOST=0`: lints only, no tests/venv). **A new lint, config or file a lint reads must be added to `tooling-paths.txt`**, or a standalone sub repo's commit fails on a missing file. nightfall keeps its own long-standing eslint hook (no shim).
+exec-fn owns every lint, hook and check (§1e). `HOST` = the exec-fn tree the running
+`scripts/pre-commit` came from (`readlink -f`); `REPO_NAME` (from `remote.origin.url`) selects the
+repo-specific gates. A sub repo (`apps/spire`, `apps/noodle`, `claude-box`) carries only
+`scripts/pre-commit` = a verbatim copy of `scripts/subrepo-pre-commit`, and `scripts/pre-push` = a
+verbatim copy of exec-fn's (both pinned by `tests/test_subrepo_shims.py`), wired by
+`core.hooksPath=scripts` (`session-context.sh` sets it for any submodule whose shim matches). As a
+submodule it `exec`s the superproject's hook; cloned alone it sparse-checkouts ONLY the files in
+`scripts/tooling-paths.txt` into a gitignored `.exec-fn/` (refresh at most hourly), runs that copy
+(`FULL_HOST=0`: lints only, no tests/venv). **A new lint, config or file a lint reads must be added
+to `tooling-paths.txt`**, or a standalone sub repo's commit fails on a missing file. nightfall keeps
+its own long-standing eslint hook (no shim).
 
 ### 13a. The palette lint (`scripts/lint-colors.py`)
 

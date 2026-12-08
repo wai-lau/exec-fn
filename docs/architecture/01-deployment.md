@@ -129,9 +129,12 @@ non-directory exclude per changed file with `Path.match`, right-anchored, no
 in the container before rebuilding. `entrypoint.sh` is an image input.
 
 **exec-fn owns every lint, hook and check.** A sub repo (spire, noodle,
-cc-sidecar) holds its code, its tests and ONE tracked tooling file: the shim
-`scripts/pre-commit`, a verbatim copy of `scripts/subrepo-pre-commit` (pinned by
-`tests/test_subrepo_shims.py`), run via `core.hooksPath=scripts`. The shim:
+cc-sidecar) holds its code, its tests and TWO tracked tooling files, both run via
+`core.hooksPath=scripts` and both pinned by `tests/test_subrepo_shims.py`: the
+shim `scripts/pre-commit` (a verbatim copy of `scripts/subrepo-pre-commit`) and
+`scripts/pre-push` (a verbatim copy of this repo's, which runs the owner's
+`public-leak-check` before a push; spire, private, gets its copy with its next
+ship). The shim:
 - **as a submodule here** -> `exec`s this repo's `scripts/pre-commit`;
 - **cloned alone** -> sparse-pulls ONLY `scripts/tooling-paths.txt` into the
   gitignored `.exec-fn/` (at most hourly, `--depth 1 --filter=blob:none`,

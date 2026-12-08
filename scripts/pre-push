@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Pre-push gate: block private details (owner quotes, logins and addresses, named
+# people) on their way to a public remote. exec-fn's own hook (.git/hooks/pre-push
+# is a symlink to this file: bash scripts/install-hooks.sh) and, copied VERBATIM,
+# each sub repo's scripts/pre-push (git runs it through core.hooksPath=scripts;
+# tests/test_subrepo_shims.py pins the copies). ARCHITECTURE.md §1e.
+#
+# The checker lives in the owner's dotfiles (~/bin/public-leak-check); a
+# non-interactive shell has no ~/bin on PATH, so it is looked up there too. A
+# host without it warns loudly and lets the push through. git passes the remote
+# name and URL as arguments and the refs on stdin.
+PLC="$(command -v public-leak-check || true)"
+if [ -z "$PLC" ] && [ -x "$HOME/bin/public-leak-check" ]; then
+  PLC="$HOME/bin/public-leak-check"
+fi
+if [ -z "$PLC" ]; then
+  echo "WARNING: public-leak-check not found (PATH or ~/bin): this push is NOT" >&2
+  echo "         checked for private details. The owner's dotfiles carry it." >&2
+  exit 0
+fi
+exec "$PLC" pre-push "$1" "$2"
