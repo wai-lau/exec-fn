@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import globals from "globals";
+import { existsSync } from "node:fs";
 
 export default [
   js.configs.recommended,
@@ -43,12 +44,13 @@ export default [
       "no-unused-vars": "off",
     },
   },
-  {
-    // spire is held out of the line-length gate for now (scripts/pre-commit says
-    // why), so its warnings would only be noise. Remove this block with that case.
+  // spire is held out of the line-length gate until its checkout carries a root
+  // .line-length (scripts/pre-commit says why), so its warnings would only be
+  // noise. Remove this block with that case once the file has shipped.
+  ...(existsSync(new URL("apps/spire/.line-length", import.meta.url)) ? [] : [{
     files: ["apps/spire/**"],
     rules: {
       "max-len": "off",
     },
-  },
+  }]),
 ];

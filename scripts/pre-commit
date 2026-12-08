@@ -52,15 +52,16 @@ STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
 # no ~/bin on PATH, so it is looked up there too; a host without it warns loudly
 # and the commit goes on.
 #
-# spire is held out ON PURPOSE for now: most of its commits add long lines, and
-# switching the gate on under its running ship flow would block that work
-# mid-flight. Delete the spire branch below (and the max-len block for
-# apps/spire in eslint.config.mjs) to turn it on.
+# spire is held out until its own checkout carries a root .line-length: most of
+# its commits add long lines, and switching the gate on under its running ship
+# flow would block that work mid-flight. The spire branch that adds the file
+# turns the gate on as it ships; then delete this case and the max-len block for
+# apps/spire in eslint.config.mjs.
 LLC="$(command -v line-length-check || true)"
 if [ -z "$LLC" ] && [ -x "$HOME/bin/line-length-check" ]; then
   LLC="$HOME/bin/line-length-check"
 fi
-if [ "$REPO_NAME" = "spire" ]; then
+if [ "$REPO_NAME" = "spire" ] && [ ! -f "$REPO_ROOT/.line-length" ]; then
   :
 elif [ -z "$LLC" ]; then
   echo "WARNING: line-length-check not found (PATH or ~/bin): line lengths are NOT" >&2

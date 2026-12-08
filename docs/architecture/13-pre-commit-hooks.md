@@ -6,7 +6,7 @@ Source of truth is `scripts/pre-commit`; `.git/hooks/pre-commit` symlinks to it 
 
 | Check | Fires when | What it rejects |
 |---|---|---|
-| line length | always: the lines the commit ADDS (spire held out for now) | a line over 100 chars (md table row 160); notes below |
+| line length | always: the lines the commit ADDS (spire: once it has a root `.line-length`) | a line over 100 chars (md table row 160); notes below |
 | inline-script syntax | always (every `api/templates/*.html`, not just staged) | `node --check` failure in an inline `<script>` |
 | ruff | staged `.py` | lint |
 | stylelint | staged `web/*.css` (not `web/vendor/`), if stylelint installed | lint |
