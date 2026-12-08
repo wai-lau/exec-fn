@@ -9,6 +9,13 @@
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
+# A linked worktree shares the main checkout's hooks dir: a link from there into
+# the worktree's scripts/ would die with the worktree and take every hook along.
+if [ "$(cd "$(git rev-parse --git-dir)" && pwd)" != \
+     "$(cd "$(git rev-parse --git-common-dir)" && pwd)" ]; then
+  echo "install-hooks: run this from the main checkout, not from a linked worktree." >&2
+  exit 1
+fi
 hooks="$(git rev-parse --git-path hooks)"
 mkdir -p "$hooks"
 for h in pre-commit pre-push; do
