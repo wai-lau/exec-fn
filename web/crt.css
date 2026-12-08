@@ -12,8 +12,11 @@
    markup. */
 
 /* 1. scanline gaps — a hard 1px dark line every 2px, alternating with the 1px
-   phosphor line below, no gap between them (owner rule, 2026-12-02 (wording removed), after trying 2px + 2px the same day; before that 1px
-   dark every 4px with 2px of plain ground). Earlier (owner rule, 2026-11-28 (wording removed)). Was a soft TRIANGLE ramp (~1.5px wide) chosen because a hard 1px stop
+   phosphor line below, no gap between them (owner rule, 2026-12-02: back to
+   1px lines with the blur kept, after trying 2px + 2px the same day; before that
+   1px dark every 4px with 2px of plain ground). Earlier (owner rule, 2026-11-28:
+   every CRT line exactly 1px).
+   Was a soft TRIANGLE ramp (~1.5px wide) chosen because a hard 1px stop
    aliased into moiré bands on zoom; crt-zoom.js now snaps --crt-u to a WHOLE
    number of device pixels (1 on a 1x screen, 3 on an iPhone, 1 device px at a
    fractional 125%/150% scale), so the hard edges land on the pixel grid and do
@@ -96,7 +99,8 @@
   backdrop-filter: blur(0.3px) brightness(0.875) contrast(1.4);
 }
 
-/* Whole stack a notch softer (owner rule, 2026-12-02 (wording removed)): the colour layers at opacity .85 and the punch above eased from
+/* Whole stack a notch softer (owner rule, 2026-12-02: slightly less intense CRT
+   fx): the colour layers at opacity .85 and the punch above eased from
    brightness .85 / contrast 1.5. opacity, not the gradient alphas, for the
    reason crt-dim.css gives (a scaled alpha falls off the snap scale). */
 .cyber-bg, .cyber-lines, .cyber-scan { opacity: 0.85; }

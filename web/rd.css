@@ -4,7 +4,8 @@ body { overflow: hidden !important; background: transparent !important; }
 /* The reduced-strength CRT stack this page rides under is crt-dim.css. */
 
 /* ── left-half stack: books, date, calendar, reminders (top to bottom) ──────
-   Books and reminders share chrome; only anchoring differs. owner rule, 2026-11-20 (wording removed). The right half, from the top of the
+   Books and reminders share chrome; only anchoring differs (owner rule,
+   2026-11-20: books above the calendar, reminders below). The right half, from the top of the
    page down to the bottom of the reminders, is the notes (#rd-notes).
    --cal-top = where the calendar starts; --bars-h = every bar in the stack
    (the calendar's own --cal-h is added where needed). Each bar's height is
@@ -297,7 +298,8 @@ body { overflow: hidden !important; background: transparent !important; }
    whole window, drawn as per-cell overlays rather than as cell borders (Wai,
    2026-12-02: the outline goes around the whole week, not just today). A
    `border` override would REPLACE the 5px grid rules on those cells, punching
-   thin spots in the grid. The line rides the MIDDLE of the 5px gutter (Owner rule (wording removed).): an absolutely positioned
+   thin spots in the grid. The line rides the MIDDLE of the 5px gutter (owner
+   rule, 2026-12-02: centred in the gutter, not inside it): an absolutely positioned
    overlay is laid out against the padding box, so -3px puts its 1px edge on
    the gutter's centre pixel (index 2 of 0-4) on every side. A cell that does
    not close the box reaches right across its whole rule (-5px) so the top and

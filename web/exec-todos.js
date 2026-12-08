@@ -140,7 +140,8 @@
   }
 
   // The list lives only beside the calendar on /rd (#rd-notes); the Exec
-  // panel carries none (owner rule, 2026-11-20 (wording removed)). Add row leads the list, so newest first.
+  // panel carries none (owner rule, 2026-11-20: no todos in the Exec chat on
+  // any page). Add row leads the list, so newest first.
   function build(slot) {
     if (document.getElementById('exec-todos')) return;
     var sec = document.createElement('div');

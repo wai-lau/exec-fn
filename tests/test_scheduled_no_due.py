@@ -1,4 +1,6 @@
-"""A scheduled card has no due date (owner rule, 2026-11-28 (wording removed)).
+"""A scheduled card has no due date (owner rule, 2026-11-28: a due date is only
+for unscheduled cards; once a card is scheduled it loses its due date and gains
+a scheduled date).
 
 scheduler.adopt_due drops the due date the moment a card gets a scheduled_day
 and moves its clock time to scheduled_time. Pinned here: the clock still pins

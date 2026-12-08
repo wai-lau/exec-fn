@@ -68,7 +68,9 @@ def event_clock(c: dict) -> datetime | None:
 
 
 def adopt_due(card: dict) -> None:
-    """A scheduled card has NO due date (owner rule, 2026-11-28 (wording removed)). Call after setting
+    """A scheduled card has NO due date (owner rule, 2026-11-28: a due date is
+    only for unscheduled cards; once a card is scheduled it loses its due date
+    and gains a scheduled date). Call after setting
     scheduled_day: the due date is dropped and its clock time, if any, moves to
     scheduled_time. Inert on an unscheduled card."""
     if not card.get("scheduled_day"):
