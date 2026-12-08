@@ -9,17 +9,35 @@ GCAL_CONFIG_DIR = Path("/root/.config/gcal")
 GCAL_TOKEN_PATH = GCAL_CONFIG_DIR / "token.json"
 GCAL_CREDS_PATH = GCAL_CONFIG_DIR / "credentials.json"
 GCAL_REDIRECT_URI = "https://wai-lau.net/api/gcal/callback"
-PRIMARY_CALENDAR_ID = "wl.wailau@gmail.com"
+GCAL_CALENDARS_PATH = GCAL_CONFIG_DIR / "calendars.json"
 
-CALENDAR_IDS = [
-    "wl.wailau@gmail.com",
-    "calendar-id-removed",
-    "calendar-id-removed",
-]
 
-ICS_FEEDS = [
-    "https://example.invalid/ics-feed-removed",
-]
+def _calendar_config() -> dict:
+    """Which calendars and ICS feeds to read. The ids are private, so they live
+    beside the OAuth token in the gcal-auth volume, never in the repo
+    (ARCHITECTURE.md section 3a). Shape:
+    {"primary": "<calendar id>", "calendars": ["<id>", ...], "ics_feeds": ["<url>", ...]}.
+    A missing or broken file reads as the signed-in account's own calendar and no
+    feeds, so the import still runs."""
+    try:
+        cfg = json.loads(GCAL_CALENDARS_PATH.read_text())
+    except (OSError, ValueError):
+        return {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def primary_calendar_id() -> str:
+    """The calendar new events go to ("primary" is Google's name for the
+    signed-in account's own calendar)."""
+    return _calendar_config().get("primary") or "primary"
+
+
+def calendar_ids() -> list:
+    return list(_calendar_config().get("calendars") or ["primary"])
+
+
+def ics_feeds() -> list:
+    return list(_calendar_config().get("ics_feeds") or [])
 
 _gcal_pending_state: dict = {}
 
@@ -139,7 +157,7 @@ def fetch_calendar_events(days_ahead: int = 30, days_behind: int = 5) -> list:
     end = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).isoformat()
 
     events, seen = [], set()
-    for cal_id in CALENDAR_IDS:
+    for cal_id in calendar_ids():
         try:
             result = service.events().list(
                 calendarId=cal_id, timeMin=start, timeMax=end,
@@ -161,7 +179,7 @@ def fetch_calendar_events(days_ahead: int = 30, days_behind: int = 5) -> list:
         except Exception:
             pass
 
-    for ics_url in ICS_FEEDS:
+    for ics_url in ics_feeds():
         try:
             for ev in _fetch_ics_events(ics_url, days_ahead):
                 key = _dedup_key(ev["summary"], ev["start"])
@@ -203,7 +221,7 @@ def create_gcal_event(title: str, start: str, end: str | None = None, descriptio
     if description:
         body["description"] = description
 
-    event = service.events().insert(calendarId=PRIMARY_CALENDAR_ID, body=body).execute()
+    event = service.events().insert(calendarId=primary_calendar_id(), body=body).execute()
     return {"ok": True, "event_id": event.get("id"), "link": event.get("htmlLink")}
 
 
@@ -218,7 +236,7 @@ def _fetch_gcal_raw_full(days_ahead: int = 365) -> list:
 
     raw, seen_keys, seen_recurring = [], set(), set()
 
-    for cal_id in CALENDAR_IDS:
+    for cal_id in calendar_ids():
         try:
             page_token = None
             while True:

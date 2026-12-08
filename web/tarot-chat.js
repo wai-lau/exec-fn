@@ -216,7 +216,8 @@ terminal.addEventListener('click', e => {
   _focusNow();
 });
 
-// ALWAYS RESUME (owner rule, 2026-12-07 (wording removed)). This used to wipe the history of a reading with
+// ALWAYS RESUME (owner rule, 2026-12-07: a reading resumes whenever it can; Reset
+// is the visitor's way out). This used to wipe the history of a reading with
 // no Significator yet -- so a reload mid-interview, which Safari does to a tab
 // left in the background, threw away every answer and started over.
 //

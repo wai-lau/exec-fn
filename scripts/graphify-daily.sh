@@ -26,7 +26,7 @@ CRON_DIR="$REPO/api/data/cron"
 mkdir -p "$CRON_DIR" 2>/dev/null || true
 LOG="$CRON_DIR/$(date +%F)__graphify.log"
 LOCK=/tmp/graphify-daily.lock
-PY=/home/droplet-user/.local/share/uv/tools/graphifyy/bin/python
+PY="$HOME/.local/share/uv/tools/graphifyy/bin/python"
 
 export PYTHONHASHSEED=0                      # deterministic community numbering
 export GRAPHIFY_REBUILD_MEMORY_LIMIT_MB=600  # RLIMIT_AS; see the note above

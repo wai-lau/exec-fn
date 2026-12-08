@@ -93,7 +93,8 @@ function dotColor(c) {
 }
 
 /* Calendar dot LENGTH, in circle-widths: the card's DURATION (estimated_time,
-   total minutes), in four named steps (owner rule, 2026-11-21 (wording removed)):
+   total minutes), in four named steps (owner rule, 2026-11-21: four sizes, named
+   task, process, project and titan):
      task    under 15 min   1
      process 15 min - 1h    2
      project over 1h        3

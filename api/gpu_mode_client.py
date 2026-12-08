@@ -14,7 +14,8 @@ import httpx
 GPU_MODE_UPSTREAM = os.environ.get("GPU_MODE_UPSTREAM", "172.17.0.1:8124")
 GPU_MODE_TOKEN = os.environ.get("GPU_MODE_TOKEN", "")
 
-# The two actions the strip offers (owner rule, 2026-11-26 (wording removed)). The home box keeps emo/idle for its own shell use.
+# The two actions the strip offers (owner rule, 2026-11-26: the toggle has only
+# two modes, lomo and homo). The home box keeps emo/idle for its own shell use.
 ACTIONS = ("homo", "lomo")
 
 

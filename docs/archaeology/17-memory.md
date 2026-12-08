@@ -6,7 +6,7 @@ Current design: [ARCHITECTURE.md §17](../architecture/17-memory.md).
 
 Two fixes, both applied 2026-09-10:
 
-1. **`graphify-out/GRAPH_REPORT.md` + `graph.html` had been root-owned since Aug 22**, so every rebuild did the full work and then died at the write — never recording state, so the next run redid it all. `chown droplet-user` turned a ~780MB full rebuild into a **125MB no-op**. *Check ownership first when a rebuild looks expensive.*
+1. **`graphify-out/GRAPH_REPORT.md` + `graph.html` had been root-owned since Aug 22**, so every rebuild did the full work and then died at the write — never recording state, so the next run redid it all. a `chown` to the deploy user turned a ~780MB full rebuild into a **125MB no-op**. *Check ownership first when a rebuild looks expensive.*
 2. `export GRAPHIFY_REBUILD_MEMORY_LIMIT_MB=600` in `~/.zshenv` (git hooks inherit it from the invoking shell) so the rebuild dies of `MemoryError` and logs it instead of taking the site down. A failed graph is cheap; a 502 is not.
 
 **Ad-hoc WebKit/playwright runs are the other hazard** — MiniBrowser triggered the 2026-09-10 21:09 OOM. Wrap heavy one-offs in `systemd-run --user --scope -p MemoryMax=...` and check for strays afterwards with `pgrep -f '[M]iniBrowser'` (the bracket keeps the pattern from matching its own command line).
@@ -41,7 +41,7 @@ Measured: **0.209s per pass on a 0.25s interval** — an ~84% duty cycle on one 
 
 ### 17b — graphify rebuild ownership
 
-Root-owned `graphify-out` output made every run redo the full work and die at the write (~780MB peak, global OOM killer); `chown droplet-user` turned it into a 125MB no-op. A full rebuild measured 4089 nodes in 25s at a 366MB peak (earlier measurement).
+Root-owned `graphify-out` output made every run redo the full work and die at the write (~780MB peak, global OOM killer); a `chown` to the deploy user turned it into a 125MB no-op. A full rebuild measured 4089 nodes in 25s at a 366MB peak (earlier measurement).
 
 ### 17c — the `$?` bug
 

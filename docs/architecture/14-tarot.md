@@ -95,7 +95,8 @@ History: [ARCHAEOLOGY.md §14](../archaeology/14-tarot.md).
 
 ### 14f. A failed turn is void; a reading always resumes
 
-owner rule, 2026-12-07 (wording removed). Pinned by `tests/test_tarot_recovery.py` (WebKit) and `tests/test_tarot_journal.py`, `tests/test_tarot_agent.py`.
+Owner rule, 2026-12-07: a reading resumes whenever it can (Reset is the visitor's way out), and the
+owner's own readings are saved on the server. Pinned by `tests/test_tarot_recovery.py` (WebKit) and `tests/test_tarot_journal.py`, `tests/test_tarot_agent.py`.
 
 - **Errors are events, never prose.** `agent.stream_chat` sends `{type:"error", detail}`; it used to send `[error: …]` as a TEXT delta, which the page typed, the reader SAID, `messages` kept as the reader's words, and `flipCard` counted as a read card. A round that fails before any text is retried twice (1.5s, 4s): Opus's mid-stream `overloaded_error` is not covered by the SDK's request retries. A round that already streamed text is not retried.
 - **The page voids a failed turn.** `readTurn` (tarot-stream.js) throws on an `error` event, a stream that ends without `done`, a non-200, or `TAROT_IDLE_MS` (45s) with no byte (the SDK's own timeout was 10 minutes of a blinking cursor with typing and Reset locked). The bubble is removed, nothing is saved, and `showTurnFailed()` (tarot-view.js) puts "the reader lost the thread (reason) [ try again ]" in the scrollback. `autoTrigger` takes its event marker back off `messages` on failure, so a retried card turn sends `[turned …]` once.
@@ -104,7 +105,8 @@ owner rule, 2026-12-07 (wording removed). Pinned by `tests/test_tarot_recovery.p
 
 ### 14g. The reader speaks while the reply is still being written
 
-owner rule, 2026-12-07 (wording removed). Measured the same day on a real High Priestess turn (real Opus, real kokoro, headless browser, a one-off probe script): first spoken word **2.3s** in Chromium and **3.4s** in WebKit, against **5.4s** for the whole-reply path, and **zero gaps** between segments across 3 runs (4 to 5 segments each). The whole-reply path waited for the full reply, then synthesized it all.
+Owner decision, 2026-12-07: speak in segments while the reply streams, provided a test shows no
+glitches. Measured the same day on a real High Priestess turn (real Opus, real kokoro, headless browser, a one-off probe script): first spoken word **2.3s** in Chromium and **3.4s** in WebKit, against **5.4s** for the whole-reply path, and **zero gaps** between segments across 3 runs (4 to 5 segments each). The whole-reply path waited for the full reply, then synthesized it all.
 
 - **Cutting** (`tarotSpeechCutter`, web/tarot-speech.js): a segment ends at sentence punctuation (plus closing quote/bracket/marker) or a blank line, and only once more text follows it, so the LAST sentence always waits for the stream's end. That is what keeps a deal turn's flip invite unspoken: `stripDealInvite` runs on the final text before the held tail is pushed. The first segment waits for 40 chars.
 - **Speaking** (`series()`, voice-narrator.js): one segment in flight at a time, the next sent on the previous `{end}` (the proxy cuts an upstream that is still generating, `routes_tts._ws_dispatch`); everything queued meanwhile is merged into one request (each request pays the upstream's start-up). `player.speak({append:true})` (hosaka-audio.js) keeps the playhead, so segments play back to back; `onSchedule(at, dur)` reports each chunk on the audio clock. The speaking flag (the mic's mute) drops when the last scheduled chunk has played.

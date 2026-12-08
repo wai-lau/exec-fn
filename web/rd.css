@@ -303,7 +303,8 @@ body { overflow: hidden !important; background: transparent !important; }
    not close the box reaches right across its whole rule (-5px) so the top and
    bottom lines run unbroken into the next cell. Only today and today + 6
    (.cw-l / .cw-r, set by _calCellHtml) draw a side, so a window that wraps
-   past Saturday stays OPEN at the grid edges (Owner rule (wording removed).). At the grid's outer edge there is no gutter to centre
+   past Saturday stays OPEN at the grid edges (owner rule: no vertical line
+   where the window wraps around). At the grid's outer edge there is no gutter to centre
    in, so a side there sits flush (Sunday's left, Saturday's right). */
 .cal-d.cw::after {
   content: '';

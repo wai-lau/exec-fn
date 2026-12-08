@@ -5,7 +5,7 @@
 # volume -- which is the only filesystem both the container and the host can
 # see, and the only one /debug can read. Per-JOB rather than one shared daily
 # file because the three writers are three different uids (container root,
-# host root, host droplet-user) and the first one to create a shared file would
+# host root, the host's deploy user) and the first one to create a shared file would
 # lock the others out of appending to it.
 CRON_DIR=/app/data/cron
 mkdir -p "$CRON_DIR"

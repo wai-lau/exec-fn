@@ -7,7 +7,7 @@ body{margin:0;background:#000;color:hsl(var(--green-hsl,135 100% 50%));font-fami
 .doc-h2{text-transform:none}
 .doc-card{box-sizing:border-box;padding-left:var(--space-5,14px);padding-right:var(--space-5,14px)}
 /* Only the banner + services + bars sit on the card; the title above and the outage history below
-   are transparent, card-width containers (owner rule, 2026-11-29 (wording removed)). */
+   are transparent, card-width containers (owner rule, 2026-11-29). */
 .st-clear{background:none;border-color:transparent;box-shadow:none}
 .st-top{margin-bottom:0;padding-top:0;padding-bottom:0}
 .st-main{margin-top:0;margin-bottom:0;padding-top:var(--space-7,28px);padding-bottom:var(--space-7,28px)}
@@ -21,7 +21,8 @@ body{margin:0;background:#000;color:hsl(var(--green-hsl,135 100% 50%));font-fami
 .ok{color:hsl(var(--green-hsl,135 100% 50%))}.partial{color:hsl(var(--orange-hsl,33 100% 68%))}
 .down{color:hsl(var(--orange-glow-hsl,24 100% 50%))}.unknown{color:hsl(var(--gray-hsl,0 0% 78%))}
 /* Each bar is clipped to the middle 60% of its slot: same count and row width, bars 0.6 as wide,
-   the rest goes to the gaps (owner rule, 2026-11-29 (wording removed)). The hover tooltip still covers the slot. */
+   the rest goes to the gaps (owner rule, 2026-11-29: same bar count, bars 0.6 as wide, wider
+   gaps). The hover tooltip still covers the slot. */
 .st-bars{display:flex;gap:2px;height:28px;margin-top:10px}
 .st-bars i{flex:1;clip-path:inset(0 20% round var(--radius-1,2px));background:hsl(var(--green-hsl,135 100% 50%) / .12)}
 .st-bars i.ok{background:hsl(var(--cat-social-h,125) var(--cat-social-s,55%) var(--cat-social-l,68%))}.st-bars i.partial{background:hsl(var(--orange-hsl,33 100% 68%))}

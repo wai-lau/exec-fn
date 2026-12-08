@@ -18,7 +18,8 @@ PIPER_UPSTREAM = os.environ.get("TTS_PIPER_UPSTREAM", "hosaka-piper:8123")
 
 # Voices the droplet's piper serves. Matched by NAME as well as by backend, so
 # a request that names glados but carries no (or a wrong) backend still never
-# reaches the home box -- owner rule, 2026-11-25 (wording removed). The home box advertises glados too.
+# reaches the home box (owner rule, 2026-11-25: glados is always served by the
+# droplet, never by the home box). The home box advertises glados too.
 PIPER_VOICES = frozenset({"glados"})
 
 
