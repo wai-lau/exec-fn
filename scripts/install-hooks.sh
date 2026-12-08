@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
-# Install version-controlled git hooks (from scripts/) into .git/hooks.
-# Symlinks so edits to scripts/pre-commit take effect immediately.
+# (Re)install the version-controlled git hooks as symlinks into the hooks dir, so
+# an edit to scripts/pre-commit or scripts/pre-push takes effect at once. Run it
+# once per clone, on both hosts.
+#   pre-commit  every lint and test gate (scripts/pre-commit)
+#   pre-push    public-leak-check: no private details to a public remote
+# graphify owns post-commit/post-checkout. An existing hook that is not a symlink
+# is left alone, with a note: chain ours from it by hand.
 set -e
 
-repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$repo_root"
-
-ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
-chmod +x scripts/pre-commit
-
-echo "installed: .git/hooks/pre-commit -> scripts/pre-commit"
+cd "$(git rev-parse --show-toplevel)"
+hooks="$(git rev-parse --git-path hooks)"
+mkdir -p "$hooks"
+for h in pre-commit pre-push; do
+  chmod +x "scripts/$h"
+  if [ -e "$hooks/$h" ] && [ ! -L "$hooks/$h" ]; then
+    echo "NOTE: $hooks/$h exists and is not a symlink: left alone. Chain scripts/$h from it."
+    continue
+  fi
+  ln -sf "$PWD/scripts/$h" "$hooks/$h"
+  echo "installed: $hooks/$h -> scripts/$h"
+done
