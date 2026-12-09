@@ -35,7 +35,7 @@
     editing = true; btn.hidden = true;
     var form = document.createElement("form"); form.className = "st-form";
     var ta = document.createElement("textarea"); ta.maxLength = 500; ta.rows = 3;
-    ta.value = cur ? cur.firstChild.textContent.trim() : "";
+    ta.value = cur ? cur.querySelector("span").textContent.trim() : "";
     var save = document.createElement("button"); save.type = "submit"; save.textContent = "[save]";
     var clear = document.createElement("button"); clear.type = "button"; clear.textContent = "[clear]";
     var cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "[cancel]";
