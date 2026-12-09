@@ -9,16 +9,17 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
 DATA_DIR = Path("/app/data")
-# Logs of the host-root jobs (security refresh, cc probe): root writes them on the host in
-# /var/log/exec-fn, which the container sees here read-only (docker-compose.yml). They used to
-# go to data/cron, a directory the container can write, which let it aim root's log writes.
+# Logs of the host jobs: root writes the security refresh and cc probe logs in /var/log/exec-fn,
+# the deploy user writes graphify's in /var/log/exec-fn/graphify, and the container sees both
+# here read-only (docker-compose.yml). They used to go to data/cron, a directory the container
+# can write, which let it aim the host jobs' log writes.
 HOST_LOG_DIR = Path("/app/host-logs")
 
 
 def cron_log_dirs() -> list:
-    """Where the nightly job logs live: data/cron (container and deploy-user jobs), then the
-    read-only host-root log dir."""
-    return [DATA_DIR / "cron", HOST_LOG_DIR]
+    """Where the nightly job logs live: data/cron (in-container jobs), then the read-only host
+    log dirs (root's, then graphify's)."""
+    return [DATA_DIR / "cron", HOST_LOG_DIR, HOST_LOG_DIR / "graphify"]
 
 # Duration comes only from estimated_time; when absent, fall back to this flat
 # default. Importance (size) is never mapped to a duration.

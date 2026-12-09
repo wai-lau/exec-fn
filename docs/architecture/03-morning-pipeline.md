@@ -15,7 +15,12 @@
   A missing or broken file falls back to the signed-in account's own calendar (`primary`) and
   no feeds, so the import still runs but reads less: recreate the file from the calendar
   settings pages. Pinned by `tests/test_gcal_config.py`.
-- **`host_cron` step** (`cron_health.overnight_failures`, 2026-12-01): scans YESTERDAY's host-job logs (`data/cron/<day>__{graphify,security,ccprobe,tarotvoice}.log`) for each job's own fault lines (`MARKERS`) and reports one line per job as `errors.host_cron`, so it reaches the Exec chat. Why: graphify logged FAILED for four nights (and "within 10%" for a week before) with /graph stale and nobody saw it. Backtest on the real logs flags 11-20, 11-22, 11-26, 11-27, 11-30. A new host job or a new failure string adds a `MARKERS` entry.
+- **`host_cron` step** (`cron_health.overnight_failures`, 2026-12-01): scans YESTERDAY's host-job
+  logs (`<day>__{graphify,security,ccprobe,tarotvoice}.log` in `helpers.cron_log_dirs()`) for each
+  job's own fault lines (`MARKERS`) and reports one line per job as `errors.host_cron`, so it
+  reaches the Exec chat. Why: graphify logged FAILED for four nights (and "within 10%" for a week
+  before) with /graph stale and nobody saw it. Backtest on the real logs flags 11-20, 11-22, 11-26,
+  11-27, 11-30. A new host job or a new failure string adds a `MARKERS` entry.
 - **Sidecar thread**: the panel's thread lives in the cc sidecar (§7f), not `chat.json`, so deleting `chat.json` alone left the panel on yesterday's conversation. The route calls `cc_client.new_conversation()` after `build_morning()`; the sidecar archives before dropping its pointer and refuses (500) if the archive fails, surfacing as `errors.cc_new`.
 - **Errors are posted, not buried**: any entry in `errors`, or a crash of `build_morning()`, goes through `routes_morning._post_morning_errors` — a `monitor` message in the fresh `chat.json` plus a `{comment}` push (panel replays it, Discord DMs it). A clean morning posts nothing. The route also pushes `{cards_changed}`.
 - **Open pages reload** (2026-11-01): the server side reset fine, but a tab left open overnight kept yesterday's Exec transcript in its DOM. The route ends by writing `data/nightly.json` `{at}`; public `GET /api/nightly` returns it. `web/nightly-reload.js`, appended to every `_build_nav` page (owner + guest), records the stamp at load, re-asks on `visibilitychange` and every 5 min, and reloads when it moves — deferred while a field has focus. A crashed morning writes no stamp, so nothing reloads. Pages without the nav (`/spire`, `/nightfall`, landing, `/recruiter`, `/graph`) don't carry it.

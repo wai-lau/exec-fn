@@ -20,11 +20,13 @@
 set -uo pipefail
 
 REPO="${GRAPHIFY_DAILY_REPO:-/exec-fn}"   # overridable for tests/test_graphify_daily.py
-# Into the data volume, one file per day: it is what /debug can read, and a log
-# nobody can see is how a nightly job fails quietly for weeks.
-CRON_DIR="$REPO/api/data/cron"
-mkdir -p "$CRON_DIR" 2>/dev/null || true
-LOG="$CRON_DIR/$(date +%F)__graphify.log"
+# One file per day in /var/log/exec-fn/graphify: owned by the deploy user (install.sh makes it)
+# and mounted only read-only, at /app/host-logs/graphify, so /debug and the morning check can
+# still read it. It used to go to api/data/cron, which the api container can write: code in
+# the app could plant a link at tomorrow's log name and aim this job's writes, and this user
+# has passwordless sudo. A log nobody can see is how a nightly job fails quietly for weeks.
+LOG_DIR="${GRAPHIFY_DAILY_LOG_DIR:-/var/log/exec-fn/graphify}"
+LOG="$LOG_DIR/$(date +%F)__graphify.log"
 LOCK="${GRAPHIFY_DAILY_LOCK:-/tmp/graphify-daily.lock}"
 PY="${GRAPHIFY_DAILY_PY:-$HOME/.local/share/uv/tools/graphifyy/bin/python}"
 
@@ -44,6 +46,8 @@ export GRAPHIFY_REBUILD_TIMEOUT=1800
 export GRAPHIFY_VIZ_NODE_LIMIT=12000
 
 mkdir -p "$(dirname "$LOG")"
+# Nothing in the container can prune this read-only dir (its prune_cron covers data/cron only).
+find "$LOG_DIR" -maxdepth 1 -name '*__graphify.log' -mtime +30 -delete 2>/dev/null
 
 if [ ! -x "$PY" ]; then
     echo "[graphify daily] $(date '+%F %T') graphify python missing at $PY" >> "$LOG"

@@ -61,9 +61,9 @@ Every API route, one line each. Indexed from CLAUDE.md and
 - POST `/api/parse_date`: Parse natural language date → ISO via LLM
 - GET `/api/debug/logs`: All activity log files (today + archived), newest first
 - GET `/api/debug/cron`: Every cron job's output, newest day first: `{days:[{day, jobs:[{job, bytes,
-  text}]}]}`. Reads `data/cron/YYYY-MM-DD__job.log`. A file over 20K is cut from the FRONT (the tail
-  is what matters after an overnight failure); an unreadable one is skipped rather than 500ing the
-  viewer.
+  text}]}]}`. Reads `YYYY-MM-DD__job.log` in `helpers.cron_log_dirs()`. A file over 20K is cut from
+  the FRONT (the tail is what matters after an overnight failure); an unreadable one is skipped
+  rather than 500ing the viewer.
 - GET `/data/{filename}`: Serve file from /app/data/ (path-traversal guarded)
 - GET `/api/ui/usage`: Public. Token reference counts, used alphas and usage sites across templates,
   web assets and all `api/*.py`; feeds `/UI`.
