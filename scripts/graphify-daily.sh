@@ -19,14 +19,14 @@
 # taking the site down with it.
 set -uo pipefail
 
-REPO=/exec-fn
+REPO="${GRAPHIFY_DAILY_REPO:-/exec-fn}"   # overridable for tests/test_graphify_daily.py
 # Into the data volume, one file per day: it is what /debug can read, and a log
 # nobody can see is how a nightly job fails quietly for weeks.
 CRON_DIR="$REPO/api/data/cron"
 mkdir -p "$CRON_DIR" 2>/dev/null || true
 LOG="$CRON_DIR/$(date +%F)__graphify.log"
-LOCK=/tmp/graphify-daily.lock
-PY="$HOME/.local/share/uv/tools/graphifyy/bin/python"
+LOCK="${GRAPHIFY_DAILY_LOCK:-/tmp/graphify-daily.lock}"
+PY="${GRAPHIFY_DAILY_PY:-$HOME/.local/share/uv/tools/graphifyy/bin/python}"
 
 export PYTHONHASHSEED=0                      # deterministic community numbering
 export GRAPHIFY_REBUILD_MEMORY_LIMIT_MB=600  # RLIMIT_AS; see the note above
@@ -72,6 +72,8 @@ fi
 # order is graphify's business and a version bump could reverse it, which would
 # turn the assert into a nightly false positive.
 start_epoch=$(date +%s)
+# Where this run's rebuild output starts in the (per-day, appended) log.
+log_off=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
 # graphify-out is untracked (gitignored since 2026-10-12), so git holds no
 # copy of graph.html to fall back on: keep last night's beside it instead.
 VIZ_PREV=graphify-out/.graph.html.prev
@@ -101,6 +103,15 @@ except Exception as exc:
 " >> "$LOG" 2>&1
 rebuilt=$?
 [ "$rebuilt" -eq 0 ] || exit "$rebuilt"
+
+# A night with no code change: graphify says so and leaves every output as it was, so
+# graph.html is not rewritten. That is not the 2026-09-22 failure below (it reported 10
+# false FAILED nights from 2026-11-22), and the bake would only redo yesterday's layout.
+if tail -c +"$((log_off + 1))" "$LOG" | grep -q 'No code-graph topology changes detected' \
+        && [ -s graphify-out/graph.html ]; then
+    log "no code-graph changes since the last rebuild; graph.html and its layout stay as they are"
+    exit 0
+fi
 
 # --- assert the artifact this whole job exists to produce -----------------
 #
