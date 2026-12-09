@@ -138,12 +138,13 @@ def live_notes():
 
 
 def note_html(note):
-    """The note under a service: its text and when it was posted (status.js shows that in local time)."""
+    """The note under a service: when it was posted (status.js shows that in local time), then its
+    text (owner rule, 2026-12-09: the time goes above the note)."""
     if not note:
         return ""
     t = datetime.fromtimestamp(note["ts"], ZoneInfo("UTC"))
-    return ('<p class="st-note">%s <time datetime="%s">%s UTC</time></p>'
-            % (html.escape(note["text"]), t.strftime("%Y-%m-%dT%H:%M:%SZ"), hm(t, "%b %-d, ")))
+    return ('<p class="st-note"><time datetime="%s">%s UTC</time><span>%s</span></p>'
+            % (t.strftime("%Y-%m-%dT%H:%M:%SZ"), hm(t, "%b %-d, "), html.escape(note["text"])))
 
 
 def fmt_dur(sec):
