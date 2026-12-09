@@ -21,18 +21,21 @@
 # Escalating on 2 would cry wolf every time the box had a bad night.
 set -uo pipefail
 
-REPO=/exec-fn
+# Root runs the copy in /usr/local/lib/exec-fn (scripts/host-jobs/install.sh), and every file it
+# writes is root's own: the log and the stamp used to sit in api/data/cron (mounted read-write
+# into the api container) and /srv/cc-agent (the sandbox user's), where a planted link would
+# have aimed root's write. The container sees the log through a read-only mount.
 APPDIR=/srv/cc-agent
-CRON_DIR="$REPO/api/data/cron"
-STAMP="$APPDIR/.sdk-probed"
+LOG_DIR=/var/log/exec-fn
+STAMP=/var/lib/exec-fn/ccprobe-sdk-stamp
 # Overridable so the drift path can be exercised with a stub. The branch that
 # shouts is the one that must never be first tried in anger.
 PROBE="${CC_PROBE_BIN:-$APPDIR/probe-tools.mjs}"
 PKG="$APPDIR/node_modules/@anthropic-ai/claude-agent-sdk/package.json"
-LOCK=/tmp/exec-fn-ccprobe.lock
+LOCK=/run/lock/exec-fn-ccprobe.lock
 
-mkdir -p "$CRON_DIR"
-LOG="$CRON_DIR/$(date +%F)__ccprobe.log"
+mkdir -p "$LOG_DIR" "$(dirname "$STAMP")"
+LOG="$LOG_DIR/$(date +%F)__ccprobe.log"
 say() { printf '%s %s\n' "$(date -Is)" "$*" >>"$LOG"; }
 
 exec 9>"$LOCK"

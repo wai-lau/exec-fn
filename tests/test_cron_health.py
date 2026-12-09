@@ -31,3 +31,14 @@ def test_each_jobs_own_fault_line_is_reported(tmp_path):
 
 def test_missing_logs_are_not_failures(tmp_path):
     assert cron_health.overnight_failures(DAY, tmp_path) == []
+
+
+def test_host_root_logs_are_read_from_their_own_dir(tmp_path):
+    """The security refresh and cc probe log on the host (read-only in the container)."""
+    data, host = tmp_path / "cron", tmp_path / "host"
+    data.mkdir()
+    host.mkdir()
+    _log(data, "graphify", "[graphify daily] FAILED: no graph\n")
+    _log(host, "ccprobe", "!!! TOOL DRIFT after sdk bump to 0.4.0\n")
+    got = cron_health.overnight_failures(DAY, [data, host])
+    assert [g.split(":")[0] for g in got] == ["graphify", "ccprobe"]

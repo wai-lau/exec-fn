@@ -400,9 +400,10 @@ def api_debug_logs():
 def api_debug_cron():
     """Every cron job's output, one file per day per job.
 
-    Three jobs write here and they are three different uids -- the morning
-    pipeline as root inside the container, graphify as the deploy user on the host,
-    the security refresh as host root -- so each writes its OWN file
+    The writers are different uids -- the morning pipeline as root inside the
+    container, graphify as the deploy user on the host (both in data/cron), the
+    security refresh and cc probe as host root (in the read-only host log dir,
+    helpers.cron_log_dirs) -- so each writes its OWN file
     (`YYYY-MM-DD__job.log`) rather than sharing a daily one, which the first
     writer would otherwise own and lock the others out of.
 
@@ -412,7 +413,9 @@ def api_debug_cron():
     """
     cap = 20000
     days: dict[str, list] = {}
-    for path in sorted(glob.glob(str(DATA_DIR / "cron" / "*.log")), reverse=True):
+    from helpers import cron_log_dirs
+    paths = [p for d in cron_log_dirs() for p in glob.glob(str(d / "*.log"))]
+    for path in sorted(paths, key=lambda s: Path(s).name, reverse=True):
         p = Path(path)
         day, _, job = p.stem.partition("__")
         try:

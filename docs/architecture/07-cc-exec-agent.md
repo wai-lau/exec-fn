@@ -53,7 +53,10 @@ The agent gets Exec's card tools as `mcp__exec__*`; the sidecar relays (claude-b
 
 - **`GET /api/exec/tools`** → `chat._chat_tools()`; **`GET /api/exec/prompt`** → Exec's static system prompt; **`POST /api/exec/tool/{name}`** → `exec_tools.run_tool`, the ONE place a tool call's side effects are decided (monitor debounce, board-changed verdict), shared with `chat_passes._dispatch`. The route pushes `{cards_changed}`; a failure returns `{error: …}`, never an exception.
 - **Auth is the sidecar token, and only it.** All three routes are on `public` with an in-handler `hmac.compare_digest` of `x-cc-token` against `CC_SIDECAR_TOKEN` (`routes_exec.py`). Deliberately NOT the admin `API_KEY` (the agent has Bash). Admin and guest credentials are refused (`tests/test_routes_exec.py`).
-- `scripts/cc-probe-daily.sh` (5:20 host cron `/etc/cron.d/exec-fn-ccprobe`, installed from `claude-box/exec-fn-ccprobe.cron` by the submodule's `setup.sh`) sources `/etc/cc-sidecar.env` and passes the token with `sudo --preserve-env`; mechanism: claude-box S-6.
+- `scripts/cc-probe-daily.sh` (5:20 host cron `/etc/cron.d/exec-fn-ccprobe`, installed from
+  `claude-box/exec-fn-ccprobe.cron` by `scripts/host-jobs/install.sh` on each deploy; root runs its
+  copy in `/usr/local/lib/exec-fn`, logs to `/var/log/exec-fn`) sources `/etc/cc-sidecar.env` and
+  passes the token with `sudo --preserve-env`; mechanism: claude-box S-6.
 
 ### 7e. Persona and the board (container side)
 
