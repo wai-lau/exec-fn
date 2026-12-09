@@ -96,7 +96,9 @@ done
 for jsfile in "$TMPDIR_"/*.js; do
   [ -f "$jsfile" ] || continue
   name="$(basename "${jsfile%.html.js}").html"
-  if ! node --check "$jsfile" 2>&1 | sed "s|$jsfile|$name|g"; then
+  # pipefail: without it the pipeline's status is sed's (always 0) and a syntax
+  # error never blocked (2026-12-09 audit). Set in a subshell so it stays local.
+  if ! (set -o pipefail; node --check "$jsfile" 2>&1 | sed "s|$jsfile|$name|g"); then
     fail=1
   fi
 done
