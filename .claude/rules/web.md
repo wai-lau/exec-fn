@@ -31,8 +31,11 @@ Two cookie auth tiers:
   /login` (already-authed visitors redirect to `?next=`/`/rd`).
 - `guest_session` cookie (`POST /guest`, solving a **Cloudflare Turnstile** challenge; the page
   auto-submits on solve) — guest set: `/mtg`, `/tarot`, `/nightfall`, `/spire`, `/noodle`, `/graph`,
-  `/UI`, `/security`, `/printer` (read-only), `/zombo` (unlinked, still gated), `/noodle-tc`. Token
-  derives from `TURNSTILE_SECRET`; no guest bearer. `GET /guest-login` → 302 `/guest`.
+  `/UI`, `/security`, `/printer` (read-only), `/zombo` (unlinked, still gated), `/noodle-tc`. Each
+  guest gets their own random token (`auth.issue_guest_token`; only its sha256 + expiry is
+  stored, in `data/guest_sessions.json`); check one with `auth.is_guest_session`. No guest
+  bearer. Tests mint one with owner-only `POST /api/guest/token` (conftest `guest_token()`).
+  `GET /guest-login` → 302 `/guest`.
 
 Both cookies: `HttpOnly`, `SameSite=Lax`, `Secure`, `Max-Age` 400 days (`auth.SESSION_MAX_AGE`) —
 logins survive restarts because the COOKIE lives long; rotating `API_KEY` revokes owner sessions,

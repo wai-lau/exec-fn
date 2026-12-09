@@ -5,8 +5,19 @@
 ![Auth tiers and 401 routing](../arch/20-auth-tiers.svg)
 
 - `session` (`POST /login`, `API_KEY`) = full. `guest_session` (`POST /guest`, Cloudflare Turnstile via `auth.verify_turnstile`, secret `TURNSTILE_SECRET`) = guest set: `/mtg`, `/tarot`, `/nightfall`, `/graph`, `/UI`, `/security`, `/printer` (read-only), `/zombo` (unlinked), `/noodle`, `/spire` (`/aspira` 301s to it). Pages only, never control routes. Open (no cookie): the landing, `/recruiter`, the login/guest pages and `/noodle/<slug>` polls.
-- Guest token = `sha256("guest:"+TURNSTILE_SECRET)` (`auth.GUEST_SESSION_TOKEN`); `require_guest_auth` takes only `session`/`guest_session` cookies + the admin bearer, no guest bearer. `GET /guest` renders the widget and auto-submits on solve (`web/guest_login.js` `onGuestVerified`); `GET /guest-login` 302s to `/guest`.
-- Both cookies `HttpOnly`, `SameSite=Lax`, `Secure`, **`Max-Age` 400 days** (`auth.SESSION_MAX_AGE`). Tokens are `sha256` of env values (`session:`+`API_KEY`, `guest:`+`TURNSTILE_SECRET`), so restart-stable; revocation is rotating the secret: `API_KEY` kills owner sessions only, `TURNSTILE_SECRET` kills guest sessions only.
+- Guest token = a random `secrets.token_urlsafe(32)` PER GUEST, issued at `POST /guest`
+  (`auth.issue_guest_token`, 2026-12-09; it was one token derived from `TURNSTILE_SECRET`, shared by
+  every guest). The server stores only `sha256(token) -> expiry` in `data/guest_sessions.json`
+  (expired lines dropped on the next issue); `auth.is_guest_session` checks it (the router gate, the
+  printer and hosaka sockets). The test suites mint one through owner-only `POST /api/guest/token`
+  (1 day). `require_guest_auth` takes only `session`/`guest_session` cookies + the admin bearer, no
+  guest bearer. `GET /guest` renders the widget and auto-submits on solve (`web/guest_login.js`
+  `onGuestVerified`); `GET /guest-login` 302s to `/guest`.
+- Both cookies `HttpOnly`, `SameSite=Lax`, `Secure`, **`Max-Age` 400 days**
+  (`auth.SESSION_MAX_AGE`). The owner token is `sha256("session:"+API_KEY)` (restart-stable;
+  rotating `API_KEY` ends owner
+  sessions). Guest tokens are stored, so restart-stable too; delete one line of
+  `data/guest_sessions.json` to end one guest's session, the file to end all.
 - **Three places that must stay in sync** or a gated page bounces guests to the admin login: `_GUEST_NEXT_ALLOWED` (routes_views.py; other `next` values clamp to `/mtg`), the 401 handler's prefix tuple in `main.py` (`/mtg /tarot /hosaka /graph /UI /security /nightfall /zombo /aspira /spire`, with `/printer` and `/noodle` matched EXACTLY so owner-only sub-paths still go to `/login`), and the router tiers (`public` / `protected` / `guest_protected`, `routers.py`).
 - The owner login form (`web/index.html`) carries a `username` input for password managers.
 - **Security headers, every response** (`api/security_headers.py`): `Strict-Transport-Security: max-age=31536000` (no includeSubDomains/preload), `X-Frame-Options: SAMEORIGIN` (printer iframe), `X-Content-Type-Options: nosniff`; a response that sets its own value keeps it. `CacheControlMiddleware` doesn't overwrite a page's `no-store`. Pinned by `tests/test_smoke.py::test_every_response_carries_the_security_headers`.

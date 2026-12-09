@@ -22,7 +22,8 @@ from pages import (
     _NAV_HREFS, _NAV_ICONS, _NAV_LABELS,
 )
 from helpers import DATA_DIR
-from auth import SESSION_TOKEN, GUEST_SESSION_TOKEN, SESSION_MAX_AGE, TURNSTILE_SITE_KEY, API_KEY, verify_turnstile
+from auth import (SESSION_TOKEN, SESSION_MAX_AGE, TURNSTILE_SITE_KEY, API_KEY, verify_turnstile,
+                  issue_guest_token)
 from routes_nightfall import build_nightfall_html, save_identity, set_guest_cookie
 from security import render_security, load_security_data
 
@@ -218,9 +219,16 @@ async def guest_login(request: Request):
     if not await verify_turnstile(token, request.headers.get("cf-connecting-ip")):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Turnstile verification failed")
     resp = RedirectResponse(url=next_path, status_code=303)
-    resp.set_cookie("guest_session", GUEST_SESSION_TOKEN, max_age=SESSION_MAX_AGE,
+    resp.set_cookie("guest_session", issue_guest_token(), max_age=SESSION_MAX_AGE,
                     httponly=True, samesite="lax", secure=True)
     return resp
+
+
+@protected.post("/api/guest/token")
+def api_guest_token(ttl: int = 86400):
+    """Owner only: a guest token, for the test suites (they cannot solve a Turnstile
+    challenge). Short-lived by default: one day, at most the cookie's 400."""
+    return {"token": issue_guest_token(ttl=max(60, min(ttl, SESSION_MAX_AGE)))}
 
 
 @public.get("/guest-login")
