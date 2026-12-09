@@ -20,9 +20,11 @@ def _run(tmp_path, stub_body, graph_html=True):
     py.write_text("#!/bin/sh\n" + stub_body)
     py.chmod(0o755)
     env = dict(os.environ, GRAPHIFY_DAILY_REPO=str(repo), GRAPHIFY_DAILY_PY=str(py),
-               GRAPHIFY_DAILY_LOCK=str(tmp_path / "lock"))
+               GRAPHIFY_DAILY_LOCK=str(tmp_path / "lock"),
+               GRAPHIFY_DAILY_LOG_DIR=str(tmp_path / "logs"))
     rc = subprocess.run(["bash", str(SCRIPT)], env=env, cwd=tmp_path).returncode
-    log = next((repo / "api/data/cron").glob("*__graphify.log")).read_text()
+    log = next((tmp_path / "logs").glob("*__graphify.log")).read_text()
+    assert not (repo / "api/data/cron").exists()   # nothing in the container-writable dir
     return rc, log
 
 

@@ -33,6 +33,9 @@ put() {
 
 sudo install -d -o root -g root -m 0755 "$LIB" "$LOG" "$STATE"
 sudo install -d -o root -g root -m 0700 "$ETC"
+# graphify runs as this (deploy) user, so it gets its own subdirectory it can write: apart from
+# root's logs, and still under the read-only mount.
+sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$LOG/graphify"
 
 # One-time moves, before the new cron file replaces the old one.
 if ! sudo test -e "$ETC/security.env"; then

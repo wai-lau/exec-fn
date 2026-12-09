@@ -59,6 +59,22 @@ def test_root_scripts_write_outside_every_mount():
         ROOT / "scripts/host-jobs/run-security.sh").read_text()
 
 
+def test_graphify_logs_outside_every_writable_mount():
+    """graphify-daily.sh runs as the deploy user, who has passwordless sudo, so its log must not
+    sit where the container could plant a link either: its own deploy-user dir under the
+    read-only host log mount, which /debug and the morning check still read."""
+    text = _code((ROOT / "scripts/graphify-daily.sh").read_text())
+    assert "data/cron" not in text
+    default = r"\$\{GRAPHIFY_DAILY_LOG_DIR:-/var/log/exec-fn/graphify\}"
+    assert re.search(r'^LOG_DIR="' + default + '"$', text, re.M)
+    assert re.search(r'^LOG="\$LOG_DIR/', text, re.M)
+    rw = [v.split(":")[0] for v in _volumes() if not v.endswith(":ro")]
+    assert not any(src.startswith("/var/log") or "HOST_CRON_LOG_DIR" in src for src in rw)
+    install = _code((ROOT / "scripts/host-jobs/install.sh").read_text())
+    assert 'install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$LOG/graphify"' in install
+    assert '"graphify"' in (ROOT / "api/helpers.py").read_text()   # /debug + morning still see it
+
+
 def test_installer_copies_from_git_objects_not_the_working_tree():
     text = _code((ROOT / "scripts/host-jobs/install.sh").read_text()).replace("\\\n", " ")
     installed = re.findall(r"^git .*show .*\| put (\d{4}) (\S+)", text, re.M)
@@ -80,5 +96,5 @@ def test_host_log_dir_is_mounted_read_only():
 
 def test_scripts_parse():
     for rel in ("scripts/host-jobs/install.sh", "scripts/host-jobs/run-security.sh",
-                "scripts/cc-probe-daily.sh"):
+                "scripts/cc-probe-daily.sh", "scripts/graphify-daily.sh"):
         subprocess.run(["bash", "-n", str(ROOT / rel)], check=True)

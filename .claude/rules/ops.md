@@ -21,9 +21,11 @@ Config baked into image at `/etc/cron.d/exec-fn`.
 
 - 4:30 AM ET: `morning_cron.sh` → `POST /api/morning` (in-container)
 - 5:00 AM ET: **HOST** cron `/etc/cron.d/exec-fn-graphify` → `scripts/graphify-daily.sh` (as the
-  deploy user): graphify rebuild, then the /graph layout bake. `graphify-out` is gitignored —
-  nothing committed. **`GRAPHIFY_VIZ_NODE_LIMIT` (12000) must stay above the repo's node count** or
-  `/graph` 404s behind an exit-0 nightly. **ARCHITECTURE.md §17d**.
+  deploy user): graphify rebuild, then the /graph layout bake. Logs to
+  `/var/log/exec-fn/graphify/` (deploy-user dir that install.sh makes; read-only in the
+  container). `graphify-out` is gitignored — nothing committed. **`GRAPHIFY_VIZ_NODE_LIMIT` (12000)
+  must stay above the repo's node count** or `/graph` 404s behind an exit-0 nightly.
+  **ARCHITECTURE.md §17d**.
 - 5:20 AM ET: **HOST** cron `/etc/cron.d/exec-fn-ccprobe` →
   `/usr/local/lib/exec-fn/cc-probe-daily.sh`
   (root; copy of `scripts/cc-probe-daily.sh`; logs to `/var/log/exec-fn/`):

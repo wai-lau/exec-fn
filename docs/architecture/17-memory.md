@@ -21,8 +21,9 @@ An uncapped spike shoots `dbus-daemon` or uvicorn's python rather than the cause
 
 ### 17c. Every cron job writes where both sides can see it
 
-`data/cron/YYYY-MM-DD__<job>.log` (`morning`, `graphify`, `tarotvoice`) or, for the two host-root
-jobs (`security`, `ccprobe`), `/var/log/exec-fn/` on the host, mounted read-only at `/app/host-logs`
+`data/cron/YYYY-MM-DD__<job>.log` for the in-container jobs (`morning`, `tarotvoice`); on the host,
+`/var/log/exec-fn/` for the two host-root jobs (`security`, `ccprobe`) and its deploy-user subdir
+`/var/log/exec-fn/graphify/` for `graphify`, mounted read-only at `/app/host-logs`
 (`helpers.cron_log_dirs`). Both are shown on `/debug` via `GET /api/debug/cron`. **Every log must
 be one the container can read: a log nobody can see is how a nightly fails quietly for weeks.**
 
@@ -42,7 +43,9 @@ be one the container can read: a log nobody can see is how a nightly fails quiet
   `deploy.sh`) writes root-owned copies of the two root jobs into `/usr/local/lib/exec-fn` from git
   objects (temp file, then rename) and installs both cron files. Their logs are root's, in
   `/var/log/exec-fn` (30 days); the cc probe's stamp is `/var/lib/exec-fn/ccprobe-sdk-stamp`. The
-  one root write into `api/data` is `security.json`, replaced by rename.
+  one root write into `api/data` is `security.json`, replaced by rename. graphify runs as the
+  deploy user, who has passwordless sudo, so its log is kept out of `data/cron` too: its own
+  deploy-user subdir `/var/log/exec-fn/graphify`, which install.sh makes.
 - A crontab line that builds a log path must escape the date `$(date +\%F)` — **a bare `%` is a
   newline to crontab**; the scripts here `mkdir` and stamp their own `LOG` instead.
 - `morning_cron.sh` tees to that file and `/var/log/exec-fn.log` and reports **`${PIPESTATUS[0]}`, not `$?`** (through a pipe `$?` is `tee`'s status).
@@ -50,7 +53,13 @@ be one the container can read: a log nobody can see is how a nightly fails quiet
 
 ### 17d. The nightly graphify rebuilds its own output
 
-`scripts/graphify-daily.sh` (as the deploy user, 05:00): rebuild (`_rebuild_code(force=True)`, 1800s alarm, RLIMIT_AS 600MB), then the **/graph layout bake** (`scripts/graph-layout.py` under `systemd-run --user --scope -p MemoryMax=700M`; cron has no session bus so the script exports `XDG_RUNTIME_DIR`; a bake failure is non-fatal). Sits between 04:30 morning and 05:10 security so they never contend. Guarded by `flock` on `/tmp/graphify-daily.lock` (graphify has its own too); logs to `data/cron/…__graphify.log`.
+`scripts/graphify-daily.sh` (as the deploy user, 05:00): rebuild (`_rebuild_code(force=True)`, 1800s
+alarm, RLIMIT_AS 600MB), then the **/graph layout bake** (`scripts/graph-layout.py` under
+`systemd-run --user --scope -p MemoryMax=700M`; cron has no session bus so the script exports
+`XDG_RUNTIME_DIR`; a bake failure is non-fatal). Sits between 04:30 morning and 05:10 security so
+they never contend. Guarded by `flock` on `/tmp/graphify-daily.lock` (graphify has its own too);
+logs to `/var/log/exec-fn/graphify/…__graphify.log` (keeps 30 days; no container can write there,
+because this user has passwordless sudo).
 
 - **graphify-out is gitignored** (`/graphify-out/`): generated, served from disk, never committed or pushed. Before each rebuild the script copies `graph.html` to `graphify-out/.graph.html.prev`; if the rebuild writes no fresh `graph.html` the script logs FAILED, restores that copy (stale graph beats a 404), skips the bake and **exits 1**; it also logs viz headroom and warns within 10% of the ceiling.
 - **graphify REFUSES to emit `graph.html` past a node ceiling (default 5000) and only logs a skip, exit 0** — so `/graph` 404s behind a "healthy" nightly. `GRAPHIFY_VIZ_NODE_LIMIT=12000` is exported in the script (raised from 8000 on 2026-12-01 after 8061 nodes left `/graph` stale four nights while the "within 10%" warning sat unread in the log since 11-20); **it must stay above the repo's node count**. The RLIMIT is the real guard: too big should die of `MemoryError` and log, not be skipped silently.
