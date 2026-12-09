@@ -50,6 +50,9 @@ main() {
   git submodule update -q --init
   new="$(git rev-parse HEAD)"
   echo "deploy: ${old:0:8} -> ${new:0:8}"
+  # Root's nightly jobs run root-owned copies outside every container mount (item 18 of the
+  # 2026-12-08 audit); refresh them from git on every deploy.
+  bash scripts/host-jobs/install.sh "$new"
 
   local build="api/Dockerfile api/requirements.txt api/entrypoint.sh api/exec-fn.cron"
   # shellcheck disable=SC2086

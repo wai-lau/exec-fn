@@ -21,7 +21,10 @@ An uncapped spike shoots `dbus-daemon` or uvicorn's python rather than the cause
 
 ### 17c. Every cron job writes where both sides can see it
 
-`data/cron/YYYY-MM-DD__<job>.log` (`morning`, `graphify`, `security`, `ccprobe`, `tarotvoice`), shown on `/debug` via `GET /api/debug/cron`. **The data volume is the only filesystem both container and host see; a log nobody can see is how a nightly fails quietly for weeks.**
+`data/cron/YYYY-MM-DD__<job>.log` (`morning`, `graphify`, `tarotvoice`) or, for the two host-root
+jobs (`security`, `ccprobe`), `/var/log/exec-fn/` on the host, mounted read-only at `/app/host-logs`
+(`helpers.cron_log_dirs`). Both are shown on `/debug` via `GET /api/debug/cron`. **Every log must
+be one the container can read: a log nobody can see is how a nightly fails quietly for weeks.**
 
 ![Nightly job timeline](../arch/17-cron-timeline.svg)
 
@@ -29,12 +32,19 @@ An uncapped spike shoots `dbus-daemon` or uvicorn's python rather than the cause
 |-----------|-----|---------------|
 | 04:30 | `morning_cron.sh` -> `POST /api/morning` | in-container, baked from `api/exec-fn.cron` into `/etc/cron.d/exec-fn` |
 | 05:00 | `scripts/graphify-daily.sh` (as the deploy user) | host `/etc/cron.d/exec-fn-graphify` |
-| 05:10 | `api/scripts/security/refresh.py` (root; `flock -n /tmp/exec-fn-security.lock`; `SECURITY_OWNER_IP` in the cron file) | host `/etc/cron.d/exec-fn-security` |
-| 05:20 | `scripts/cc-probe-daily.sh` (root) | host `/etc/cron.d/exec-fn-ccprobe` |
+| 05:10 | `run-security.sh` → copy of `api/scripts/security/refresh.py` (root; flock) | host `/etc/cron.d/exec-fn-security` |
+| 05:20 | copy of `scripts/cc-probe-daily.sh` (root) | host `/etc/cron.d/exec-fn-ccprobe` |
 | 05:45 | `tarot/openings_loop.py` (`RUN_AT = (5, 45)`) | **not cron** — in-process loop; its `__tarotvoice.log` is the stamp |
 
 - **One file per JOB, not per day** — the writers are different uids (container root, host root, the host's deploy user); whoever created a shared daily file would lock the others out.
-- The host cron line that builds its own log path (security) `mkdir -p`s the dir and escapes the date `$(date +\%F)` — **a bare `%` is a newline to crontab**; the graphify and ccprobe scripts `mkdir` and stamp their own `LOG`.
+- **Root runs nothing and writes nothing a container can change** (2026-12-09 audit fix): `api/` is
+  mounted read-write into the root-run api container, so `scripts/host-jobs/install.sh` (run by
+  `deploy.sh`) writes root-owned copies of the two root jobs into `/usr/local/lib/exec-fn` from git
+  objects (temp file, then rename) and installs both cron files. Their logs are root's, in
+  `/var/log/exec-fn` (30 days); the cc probe's stamp is `/var/lib/exec-fn/ccprobe-sdk-stamp`. The
+  one root write into `api/data` is `security.json`, replaced by rename.
+- A crontab line that builds a log path must escape the date `$(date +\%F)` — **a bare `%` is a
+  newline to crontab**; the scripts here `mkdir` and stamp their own `LOG` instead.
 - `morning_cron.sh` tees to that file and `/var/log/exec-fn.log` and reports **`${PIPESTATUS[0]}`, not `$?`** (through a pipe `$?` is `tee`'s status).
 - `morning._prune_cron_logs` keeps 30 days (string compare on the filename).
 

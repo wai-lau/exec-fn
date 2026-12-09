@@ -24,16 +24,24 @@ Config baked into image at `/etc/cron.d/exec-fn`.
   deploy user): graphify rebuild, then the /graph layout bake. `graphify-out` is gitignored —
   nothing committed. **`GRAPHIFY_VIZ_NODE_LIMIT` (12000) must stay above the repo's node count** or
   `/graph` 404s behind an exit-0 nightly. **ARCHITECTURE.md §17d**.
-- 5:20 AM ET: **HOST** cron `/etc/cron.d/exec-fn-ccprobe` → `scripts/cc-probe-daily.sh` (root):
+- 5:20 AM ET: **HOST** cron `/etc/cron.d/exec-fn-ccprobe` →
+  `/usr/local/lib/exec-fn/cc-probe-daily.sh`
+  (root; copy of `scripts/cc-probe-daily.sh`; logs to `/var/log/exec-fn/`):
   re-probes the sidecar agent's tool allowlist whenever the INSTALLED Agent SDK version changes;
   drift shouts nightly until fixed. **ARCHITECTURE.md §7**.
 - 5:45 AM ET: **NOT CRON** — `tarot/openings_loop.py` probes the `/tarot` voice and tops up
   openings; its log `data/cron/…__tarotvoice.log` is the stamp. Only `FAIL (mode=homo)` is a real
   fault. **ARCHITECTURE.md §14e**.
-- 5:10 AM ET: **HOST** cron `/etc/cron.d/exec-fn-security` → `api/scripts/security/refresh.py`
-  (root; reads `/var/log`, writes `data/security.json` for `/security`). NOT baked into the image —
-  installed on the droplet host so it can read host logs; `SECURITY_OWNER_IP` set in the cron file.
-  flock-guarded; logs to `data/cron/YYYY-MM-DD__security.log`.
+- 5:10 AM ET: **HOST** cron `/etc/cron.d/exec-fn-security` →
+  `/usr/local/lib/exec-fn/run-security.sh`
+  → a copy of `api/scripts/security/refresh.py` (root; reads `/var/log`, writes `data/security.json`
+  for `/security`). `SECURITY_OWNER_IP` in `/etc/exec-fn/security.env` (root, 600). flock-guarded;
+  logs to `/var/log/exec-fn/YYYY-MM-DD__security.log`.
+- **Root never runs or writes a file a container can change.** `api/` is mounted read-write into the
+  api container (which runs as root), so the two root jobs run root-owned copies that
+  `scripts/host-jobs/install.sh` writes from git objects on every deploy, and log to
+  `/var/log/exec-fn/` (read-only in the container at `/app/host-logs`). Cron files are tracked:
+  `scripts/host-jobs/exec-fn-security.cron`, `claude-box/exec-fn-ccprobe.cron`.
 
 **MEMORY IS THE SCARCE RESOURCE ON THIS BOX** (1967MB RAM + 5GB swap). The OOM killer shoots by
 badness score, not culprit — so cap spikes: browser suites via `systemd-run --user --scope -p

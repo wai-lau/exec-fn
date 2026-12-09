@@ -23,6 +23,9 @@ services:
       - ./graphify-out:/app/graphify-out:ro
       - ./mtg/data:/app/mtg/data
       - ./nightfall-incident:/app/nightfall
+      # Logs of the host-root jobs (security refresh, cc probe). Root writes them on the host
+      # outside every mount; the container only reads them (/debug, the morning's cron check).
+      - ${HOST_CRON_LOG_DIR:-/var/log/exec-fn}:/app/host-logs:ro
       # KEPT ON PURPOSE though the rmapi binary is gone (2026-09-17). This volume
       # holds a real authenticated reMarkable device token (`rmapi.conf`, last
       # written 2026-04-28) -- re-pairing a device is a manual, physical act, so

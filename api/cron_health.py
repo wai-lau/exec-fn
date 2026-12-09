@@ -1,7 +1,7 @@
 """Overnight host-cron failures, reported by the next morning run.
 
 The host jobs (graphify 5:00, security 5:10, cc probe 5:20, the /tarot voice
-check 5:45) write only to `data/cron/YYYY-MM-DD__<job>.log`, which nobody reads
+check 5:45) write only to `YYYY-MM-DD__<job>.log` (helpers.cron_log_dirs), which nobody reads
 unprompted. On 2026-11-27 graphify outgrew its node ceiling: the log said
 FAILED every night and /graph served a stale graph for four days, after a
 week of "within 10%" warnings in the same log. The 4:30 morning run now scans
@@ -14,7 +14,7 @@ reports nothing. Notably NOT a marker: the tarot check's plain `SLOW` and a
 """
 from datetime import date, timedelta
 
-from helpers import DATA_DIR
+import helpers
 
 MARKERS = {
     "graphify": ("FAILED:", "WARNING:", "hit the 600MB cap", "layout bake failed", "Traceback"),
@@ -26,15 +26,24 @@ MARKERS = {
 
 def overnight_failures(day: date | None = None, cron_dir=None) -> list[str]:
     """`["graphify: FAILED: ...", ...]` for `day` (default yesterday), one
-    entry per job: its first matching line, trimmed."""
+    entry per job: its first matching line, trimmed. `cron_dir` is one directory or a list
+    (default: helpers.cron_log_dirs())."""
     day = day or date.today() - timedelta(days=1)
-    cron_dir = cron_dir or DATA_DIR / "cron"
+    if cron_dir is None:
+        dirs = helpers.cron_log_dirs()
+    else:
+        dirs = cron_dir if isinstance(cron_dir, (list, tuple)) else [cron_dir]
     found = []
     for job, markers in MARKERS.items():
-        path = cron_dir / f"{day.isoformat()}__{job}.log"
-        try:
-            lines = path.read_text(errors="replace").splitlines()
-        except OSError:
+        lines = None
+        for d in dirs:
+            try:
+                path = d / f"{day.isoformat()}__{job}.log"
+                lines = path.read_text(errors="replace").splitlines()
+                break
+            except OSError:
+                continue
+        if lines is None:
             continue   # a job that did not run is not this check's call
         hit = next((ln.strip() for ln in lines if any(m in ln for m in markers)), None)
         if hit:

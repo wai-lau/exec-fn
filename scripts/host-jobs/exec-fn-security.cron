@@ -1,0 +1,8 @@
+# exec-fn /security telemetry (root): reads the host logs, writes api/data/security.json.
+# Installed to /etc/cron.d/exec-fn-security by scripts/host-jobs/install.sh (deploy.sh runs it).
+# Runs the root-owned copy in /usr/local/lib/exec-fn, never a file under /exec-fn/api: api/
+# is mounted read-write into the api container, which runs as root, so a file there is one the
+# web app can change. Logs go to /var/log/exec-fn. The owner IP is in /etc/exec-fn/security.env.
+SHELL=/bin/bash
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+10 5 * * * root /usr/local/lib/exec-fn/run-security.sh
