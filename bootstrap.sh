@@ -1,17 +1,31 @@
 #!/bin/bash
 # Droplet bootstrap — run once on a fresh Ubuntu 24.04 DigitalOcean droplet.
-# Idempotent: safe to re-run after partial failures or to update the install.
+# Safe to re-run after a partial failure: it never replaces the live nginx site
+# (certbot rewrote it for HTTPS; the HTTP template below is for a fresh box only),
+# refuses to reset a checkout with uncommitted tracked changes (--discard
+# overrides), and installs packages without upgrading the system.
+#
+# The certbot contact email is private config, not in this public file:
+# CERTBOT_EMAIL in the environment or in /etc/exec-fn/bootstrap.env (root, 600):
+#   sudo install -d -m 700 /etc/exec-fn
+#   echo 'CERTBOT_EMAIL=you@example.com' | sudo tee /etc/exec-fn/bootstrap.env
+#   sudo chmod 600 /etc/exec-fn/bootstrap.env
 set -euo pipefail
 
 REPO_DIR=/exec-fn
 DOMAIN=wai-lau.net
-EMAIL=wl.wailau@gmail.com
+DISCARD=0
+[ "${1:-}" = "--discard" ] && DISCARD=1
+if [ -z "${CERTBOT_EMAIL:-}" ] && [ -r /etc/exec-fn/bootstrap.env ]; then
+    # shellcheck disable=SC1091
+    . /etc/exec-fn/bootstrap.env
+fi
 
 echo "=== exec-fn bootstrap ==="
 
 # ── system ────────────────────────────────────────────────────────────────────
+# No `apt-get upgrade`: a re-run must not move every package on the live box.
 apt-get update -y
-apt-get upgrade -y
 apt-get install -y curl git ca-certificates gnupg
 
 # ── docker ────────────────────────────────────────────────────────────────────
@@ -47,8 +61,14 @@ log_format masked '$remote_addr - $remote_user [$time_local] "$noodle_req" '
                   '$status $body_bytes_sent "$http_referer" "$http_user_agent"';
 MASKEOF
 
-# Basic HTTP config (certbot will upgrade to HTTPS)
-cat > /etc/nginx/sites-available/exec-fn << 'NGINXEOF'
+# Basic HTTP config, written on a FRESH box only: certbot rewrites this file for
+# HTTPS, so writing it again on a re-run would take the live site back to plain
+# HTTP. Change the live config by hand (see ARCHITECTURE.md §1) and mirror it here.
+NGINX_SITE=/etc/nginx/sites-available/exec-fn
+if [ -e "$NGINX_SITE" ]; then
+    echo "nginx: $NGINX_SITE exists (the live site); left as it is"
+else
+cat > "$NGINX_SITE" << 'NGINXEOF'
 # The app runs under `uvicorn --reload` on purpose: editing api/*.py on the
 # droplet IS the deploy. The reloader holds the listen socket in the parent and
 # swaps the worker underneath, so a new connection is never refused -- but a
@@ -97,14 +117,19 @@ server {
     }
 }
 NGINXEOF
+fi
 
-ln -sf /etc/nginx/sites-available/exec-fn /etc/nginx/sites-enabled/exec-fn
+ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/exec-fn
 rm -f /etc/nginx/sites-enabled/default
-nginx -t && systemctl restart nginx
+nginx -t && systemctl reload-or-restart nginx
 
 # SSL (skip if cert already exists)
 if [ ! -f /etc/letsencrypt/live/${DOMAIN}/fullchain.pem ]; then
-    certbot --nginx -d ${DOMAIN} --non-interactive --agree-tos --email ${EMAIL}
+    if [ -z "${CERTBOT_EMAIL:-}" ]; then
+        echo "certbot: set CERTBOT_EMAIL (environment or /etc/exec-fn/bootstrap.env) and re-run"
+        exit 1
+    fi
+    certbot --nginx -d ${DOMAIN} --non-interactive --agree-tos --email "${CERTBOT_EMAIL}"
 fi
 
 # ── ssh hardening ─────────────────────────────────────────────────────────────
@@ -142,6 +167,15 @@ else
     # `git pull` can hit a merge conflict on a droplet with local drift and
     # abort the whole script under set -e. fetch + reset --hard never
     # conflicts, keeping a partial-failure re-run idempotent.
+    # The reset discards tracked changes, so it refuses over any (another
+    # session's live work), like scripts/deploy.sh. --discard overrides.
+    dirty="$(git -C ${REPO_DIR} status --porcelain --untracked-files=no --ignore-submodules=dirty)"
+    if [ -n "$dirty" ] && [ "$DISCARD" -eq 0 ]; then
+        echo "bootstrap: REFUSED -- uncommitted tracked changes in ${REPO_DIR}:"
+        echo "$dirty" | sed 's/^/  /'
+        echo "Commit them, or re-run with --discard to throw them away."
+        exit 1
+    fi
     git -C ${REPO_DIR} fetch origin
     git -C ${REPO_DIR} reset --hard origin/master
     git -C ${REPO_DIR} -c url."https://github.com/".insteadOf=git@github.com: \

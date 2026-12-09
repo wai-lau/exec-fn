@@ -94,4 +94,6 @@ OS: Ubuntu 24.04 · Domain: `wai-lau.net`
   in as the deploy user (sudo NOPASSWD; the login is `$DROPLET` in `~/.secrets`). fail2ban active.
 - Container: `restart: unless-stopped`
 
-Fresh setup: `bash bootstrap.sh`.
+Fresh setup: `sudo bash bootstrap.sh` (certbot email from `CERTBOT_EMAIL` or
+`/etc/exec-fn/bootstrap.env`, never the public file). A re-run leaves the live nginx site alone,
+refuses over uncommitted tracked changes (`--discard` overrides) and never runs `apt-get upgrade`.
