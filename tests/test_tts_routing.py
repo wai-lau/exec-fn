@@ -3,7 +3,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
-from tts_routing import died_mid_utterance, merge_voices, pick_upstream  # noqa: E402
+from tts_routing import (  # noqa: E402
+    died_mid_utterance, merge_voices, pick_upstream, upstream_headers)
 
 
 def test_pick_upstream_piper_goes_to_piper():
@@ -77,3 +78,11 @@ def test_pick_upstream_glados_goes_to_piper_whatever_the_backend_says():
     # Wai, 2026-11-25: glados never goes to the home box.
     assert pick_upstream({"voice": "glados"}, "home:1", "piper:1") == "piper:1"
     assert pick_upstream({"voice": "glados", "backend": "kokoro"}, "home:1", "piper:1") == "piper:1"
+
+
+def test_upstream_headers_carry_the_gpu_mode_token(monkeypatch):
+    # The home box's TTS refuses every route but /health without it.
+    monkeypatch.setenv("GPU_MODE_TOKEN", "t0k")
+    assert upstream_headers() == {"Authorization": "Bearer t0k"}
+    monkeypatch.delenv("GPU_MODE_TOKEN")
+    assert upstream_headers() == {}

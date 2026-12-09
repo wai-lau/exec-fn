@@ -21,7 +21,8 @@ from gpu_mode_client import (ACTIONS, GPU_MODE_TOKEN, GPU_MODE_UPSTREAM, Unsuppo
                              needs_user_confirm, switch_mode)
 from pages import _render_page, _tmpl
 from routers import guest_protected, protected, public
-from tts_routing import PIPER_UPSTREAM, TTS_UPSTREAM, died_mid_utterance, merge_voices, pick_upstream
+from tts_routing import (PIPER_UPSTREAM, TTS_UPSTREAM, died_mid_utterance, merge_voices,
+                         pick_upstream, upstream_headers)
 
 # SSE fan-out for GPU-mode changes: every open /hosaka page subscribes so
 # a switch on one page reflects live on the others. Only actual switches are
@@ -55,7 +56,7 @@ async def tts_page():
 
 
 async def _get_voices(upstream: str):
-    async with httpx.AsyncClient(timeout=5) as client:
+    async with httpx.AsyncClient(timeout=5, headers=upstream_headers()) as client:
         r = await client.get(f"http://{upstream}/v1/voices")
         return r.json()
 
@@ -79,7 +80,7 @@ async def _live(upstream: str) -> bool:
     (the listener stays bound on the droplet with the home box off), so only an
     actual /v1/voices response counts."""
     try:
-        async with httpx.AsyncClient(timeout=3) as client:
+        async with httpx.AsyncClient(timeout=3, headers=upstream_headers()) as client:
             r = await client.get(f"http://{upstream}/v1/voices")
             r.raise_for_status()
             return True
@@ -257,7 +258,9 @@ async def ws_presence(ws: WebSocket):
 async def _ws_connect(conns, pumps, ws, url, busy):
     """Lazily open and cache one upstream WS per backend URL."""
     if url not in conns:
-        up = await websockets.connect(f"ws://{url}/v1/audio/stream", max_size=None)
+        up = await websockets.connect(
+            f"ws://{url}/v1/audio/stream", max_size=None, additional_headers=upstream_headers()
+        )
         conns[url] = up
         busy[url] = False
         pumps.append(asyncio.create_task(_pump_to_client(ws, conns, up, url, busy)))

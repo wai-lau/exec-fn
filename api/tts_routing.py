@@ -16,6 +16,14 @@ TTS_UPSTREAM = os.environ.get("TTS_UPSTREAM", "172.17.0.1:8123")
 PIPER_UPSTREAM = os.environ.get("TTS_PIPER_UPSTREAM", "hosaka-piper:8123")
 
 
+def upstream_headers() -> dict:
+    """The home box's TTS needs the gpu-mode token on every route but /health (owner rule,
+    2026-12-09: the hosaka TTS API takes the gpu-mode token). Sent to both upstreams: the
+    droplet piper ignores it."""
+    token = os.environ.get("GPU_MODE_TOKEN", "")
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 # Voices the droplet's piper serves. Matched by NAME as well as by backend, so
 # a request that names glados but carries no (or a wrong) backend still never
 # reaches the home box (owner rule, 2026-11-25: glados is always served by the
