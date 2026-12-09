@@ -19,7 +19,9 @@ def _run(tmp_path, stub_body, graph_html=True):
     py = tmp_path / "py"
     py.write_text("#!/bin/sh\n" + stub_body)
     py.chmod(0o755)
-    env = dict(os.environ, GRAPHIFY_DAILY_REPO=str(repo), GRAPHIFY_DAILY_PY=str(py),
+    # No GIT_* from a calling hook: they would point any git the script runs at the real repo.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env = dict(env, GRAPHIFY_DAILY_REPO=str(repo), GRAPHIFY_DAILY_PY=str(py),
                GRAPHIFY_DAILY_LOCK=str(tmp_path / "lock"),
                GRAPHIFY_DAILY_LOG_DIR=str(tmp_path / "logs"))
     rc = subprocess.run(["bash", str(SCRIPT)], env=env, cwd=tmp_path).returncode
