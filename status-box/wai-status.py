@@ -305,7 +305,8 @@ def render(rows):
 def main(argv):
     rows = load()
     if "--render-only" not in argv:
-        rows.append((int(time.time()), [int(all(check(url, ok) for url, ok in checks)) for _, _, _, checks in COMPONENTS]))
+        now_up = [int(all(check(url, ok) for url, ok in checks)) for _, _, checks in COMPONENTS]
+        rows.append((int(time.time()), now_up))
         cut = time.time() - DAYS * 86400
         rows = [r for r in rows if r[0] >= cut]
         save(rows)
