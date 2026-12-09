@@ -103,7 +103,7 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
 - `/status`: **Public, static, outside the app**: written every minute by the HOST
   `wai-status.timer` running `status-box/wai-status.py` from this checkout (edits live next minute);
   nginx serves it + `status.css/js` + `chrome.css`. Owner notes under each service
-  (`/api/status/notes`, gone after 30 min green). **ARCHITECTURE.md §20j**.
+  (`/api/status/notes`, kept until the owner clears it). **ARCHITECTURE.md §20j**.
 - `/recruiter`: **Public.** Static résumé (`recruiter_page()`, `templates/recruiter.html`,
   `web/recruiter.css`), light theme on page-local `--cv-*` tokens, no nav. Dark toggle (`#cv-theme`)
   → terminal look with the full 4-layer CRT stack and the summary type-out (dark only).

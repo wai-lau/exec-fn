@@ -16,7 +16,7 @@
 
   // Owner notes under each service (Wai, 2026-11-30): the Exec app answers 200 only to the owner's
   // session cookie, so a guest or a logged-out viewer never sees the editor. The page itself shows the
-  // note to everyone; a note goes after 30 min of green (status-box/wai-status.py live_notes).
+  // note to everyone until the owner clears it ([edit update], then [clear]).
   fetch("/api/status/notes", {credentials: "same-origin", headers: {accept: "application/json"}})
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (j) { if (j) document.querySelectorAll(".st-comp[data-key]").forEach(addEditor); })

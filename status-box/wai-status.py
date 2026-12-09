@@ -30,18 +30,18 @@ OUT = os.environ.get("WAI_STATUS_OUT", "/var/www/status")
 HIST = os.environ.get("WAI_STATUS_HIST", "/var/lib/wai-status/history.txt")
 # Owner notes, one per service, written by the Exec app (api/routes_status_notes.py, owner-only).
 NOTES = os.environ.get("WAI_STATUS_NOTES", "/exec-fn/api/data/status_notes.json")
-NOTE_CLEAR = 30 * 60   # owner rule, 2026-11-30: notes clear once status has been green for 30 minutes
 TZ = ZoneInfo("America/Toronto")
 # Owner rule, 2026-12-07: downtime shorter than 5 minutes does not count. A run of fewer down
 # minutes (one history row a minute) is treated as up in the day bars, the uptime figure and the
 # outage history.
 MIN_DOWN = 5
 DAYS = 90
-# (key, name, what it is, [(url, healthy(status, body)), ...]): a component is up when all its checks pass.
+# (key, name, [(url, healthy(status, body)), ...]): a component is up when all its checks pass.
 COMPONENTS = [   # owner rule, 2026-11-27: only 2 sections, tv.wai-lau.net and wai-lau.net
-    ("tv", "tv.wai-lau.net", "Watching shows and movies, and asking for new ones",
+    # No description line under each name (owner rule, 2026-12-09).
+    ("tv", "tv.wai-lau.net",
      [("https://tv.wai-lau.net/System/Info/Public", lambda st, b: st == 200)]),
-    ("web", "wai-lau.net", "The main site",
+    ("web", "wai-lau.net",
      [("https://wai-lau.net/", lambda st, b: 200 <= st < 500)]),
 ]
 
@@ -121,24 +121,19 @@ def hm(d, prefix=""):
     return d.strftime(prefix + "%-I:%M") + d.strftime("%p").lower()
 
 
-def live_notes(rows, now):
-    """{key: {text, ts}} for the notes still showing. A note goes once its service has been up for
-    every check in the NOTE_CLEAR after it was posted (so one posted while green lasts 30 min)."""
+def live_notes():
+    """{key: {text, ts}} for every saved note. A note stays until the owner clears it (owner rule,
+    2026-12-09; it used to go after 30 min of green)."""
     try:
         with open(NOTES) as f:
             notes = json.load(f)
     except (OSError, ValueError):
         return {}
     out = {}
-    for i, (key, *_rest) in enumerate(COMPONENTS):
+    for key, *_rest in COMPONENTS:
         n = notes.get(key) if isinstance(notes, dict) else None
-        if not isinstance(n, dict) or not isinstance(n.get("text"), str) or not isinstance(n.get("ts"), int):
-            continue
-        since = max(n["ts"], now - NOTE_CLEAR)
-        window = [s[i] for t, s in rows if t >= since]
-        if n["ts"] <= now - NOTE_CLEAR and window and all(window):
-            continue
-        out[key] = n
+        if isinstance(n, dict) and isinstance(n.get("text"), str) and isinstance(n.get("ts"), int):
+            out[key] = n
     return out
 
 
@@ -207,17 +202,17 @@ def bar_html(d, up, checked):
 def component_html(comp, totals, days, state_now, note=None):
     """A service row on the card. The state leads the name in brackets, "[OK] tv.wai-lau.net"
     (owner rule, 2026-11-29: the state goes left of the name, in brackets); the owner's note, if
-    any, sits under the description. Returns (html, json)."""
-    key, name, what, _ = comp
+    any, sits under the name. Returns (html, json)."""
+    key, name, _ = comp
     up = sum(a[0] for a in totals.values())
     n = sum(a[1] for a in totals.values())
     pct = (100.0 * up / n) if n else None
     label, cls = {1: ("OK", "ok"), 0: ("Down", "down")}.get(state_now, ("Checking", "unknown"))
     out = (
         '<section class="st-comp" data-key="%s"><div class="st-row"><div><h3><b class="st-state %s">[%s]</b> '
-        '<a href="https://%s/">%s</a></h3><p>%s</p>%s</div></div><div class="st-bars">%s</div>'
+        '<a href="https://%s/">%s</a></h3>%s</div></div><div class="st-bars">%s</div>'
         '<div class="st-axis"><span>%d days ago</span><span>%s uptime</span><span>today</span></div></section>'
-        % (key, cls, label, html.escape(name), html.escape(name), html.escape(what), note_html(note),
+        % (key, cls, label, html.escape(name), html.escape(name), note_html(note),
            "".join(bar_html(d, *totals[d]) for d in days), DAYS, ("%.2f%%" % pct) if pct is not None else "no"))
     return out, {"key": key, "name": name, "up": state_now == 1, "uptime_90d": round(pct, 3) if pct is not None else None,
                  "note": note}
@@ -292,7 +287,7 @@ def render(rows):
     banner, cls = banner_for(rows, cur)
     days = [today - timedelta(days=d) for d in range(DAYS - 1, -1, -1)]
     agg = day_totals(smooth(rows), days)   # live state (cur, banner) stays raw
-    notes = live_notes(rows, now)
+    notes = live_notes()
     comps = [component_html(c, agg[i], days, cur[i], notes.get(c[0])) for i, c in enumerate(COMPONENTS)]
     json_comps = [j for _, j in comps]
     page = PAGE.format(cls=cls, banner=html.escape(banner), comps="".join(h for h, _ in comps),
