@@ -7,9 +7,10 @@ present, routes are wired. Override the target with SMOKE_BASE_URL.
 
 Admin auth uses the Bearer-token path (`Authorization: Bearer <API_KEY>`), which
 both require_auth and require_guest_auth accept. The guest tier is no longer a
-shared bearer key — it's a Cloudflare Turnstile challenge — so guest tests mint
-the guest_session cookie directly (sha256("guest:<TURNSTILE_SECRET>")) rather
-than solving a live challenge. The cookie login sets a Secure cookie, which
+shared bearer key — it's a Cloudflare Turnstile challenge, and each guest gets
+their own random token — so guest tests ask the app for one with the owner key
+(`guest_token()`, owner-only POST /api/guest/token) rather than solving a live
+challenge. The cookie login sets a Secure cookie, which
 httpx won't replay over plain-HTTP localhost, so these set it as a raw header.
 """
 import hashlib
@@ -98,17 +99,28 @@ def admin_headers() -> dict:
     return {"Authorization": f"Bearer {API_KEY}", "Accept": "text/html"}
 
 
-@pytest.fixture
-def guest_cookie() -> dict:
-    """Guest tier via the guest_session cookie a real Turnstile solve would set.
+_GUEST_TOKENS: dict = {}
 
-    The cookie value is sha256("guest:<TURNSTILE_SECRET>") — recomputed here so
-    tests don't have to solve a live challenge. Secure cookie → raw header.
-    """
-    if not TURNSTILE_SECRET:
-        pytest.skip("TURNSTILE_SECRET not set (env or .env) — cannot mint guest cookie")
-    token = hashlib.sha256(f"guest:{TURNSTILE_SECRET}".encode()).hexdigest()
-    return {"Cookie": f"guest_session={token}", "Accept": "text/html"}
+
+def guest_token(base_url: str = BASE_URL) -> str:
+    """A guest_session token from the app under test (one per run and target), as a
+    Turnstile solve would set it: owner-only POST /api/guest/token, valid one day.
+    Used by the guest fixtures here and by the apps' browser tests."""
+    if not API_KEY:
+        pytest.skip("API_KEY not set (env or .env) — cannot mint a guest token")
+    if base_url not in _GUEST_TOKENS:
+        r = httpx.post(f"{base_url}/api/guest/token", timeout=15.0,
+                       headers={"Authorization": f"Bearer {API_KEY}"})
+        r.raise_for_status()
+        _GUEST_TOKENS[base_url] = r.json()["token"]
+    return _GUEST_TOKENS[base_url]
+
+
+@pytest.fixture
+def guest_cookie(base_url: str) -> dict:
+    """Guest tier via the guest_session cookie a real Turnstile solve would set.
+    Secure cookie → raw header."""
+    return {"Cookie": f"guest_session={guest_token(base_url)}", "Accept": "text/html"}
 
 
 @pytest.fixture

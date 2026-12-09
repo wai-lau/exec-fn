@@ -36,7 +36,7 @@ import websockets
 from fastapi import Request, Response, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from auth import API_KEY, GUEST_SESSION_TOKEN, SESSION_TOKEN
+from auth import API_KEY, SESSION_TOKEN, is_guest_session
 from pages import _render_page, _tmpl
 from printer_camera import CONTENT_TYPE as CAMERA_CONTENT_TYPE, GUEST_FRAME_INTERVAL, camera
 from printer_status import public_status, status
@@ -77,8 +77,7 @@ def _is_owner(request: Request) -> bool:
 def _has_view_access(request: Request) -> bool:
     """The guest gate, checked by hand for the routes that can't take the
     router dependency (see printer_video)."""
-    return _is_owner(request) or hmac.compare_digest(
-        request.cookies.get("guest_session") or "", GUEST_SESSION_TOKEN)
+    return _is_owner(request) or is_guest_session(request.cookies.get("guest_session"))
 
 
 @guest_protected.get("/printer", response_class=HTMLResponse)

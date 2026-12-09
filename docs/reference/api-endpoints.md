@@ -56,6 +56,8 @@ Every API route, one line each. Indexed from CLAUDE.md and
   /spire's sound samples, guest tier, gitignored `data/aspira-sfx/`.
 - GET/POST `/login`, `/guest`, `/guest-login`: Public. Owner login (`API_KEY`), guest Turnstile
   page, `/guest-login` → 302 `/guest`. **ARCHITECTURE.md §20a**.
+- POST `/api/guest/token`: Owner. A guest token for the test suites (`?ttl=` seconds, default one
+  day, at most 400 days). **ARCHITECTURE.md §20a**.
 - POST `/api/parse_date`: Parse natural language date → ISO via LLM
 - GET `/api/debug/logs`: All activity log files (today + archived), newest first
 - GET `/api/debug/cron`: Every cron job's output, newest day first: `{days:[{day, jobs:[{job, bytes,

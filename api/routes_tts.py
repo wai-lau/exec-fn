@@ -16,7 +16,7 @@ import websockets
 from fastapi import HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from auth import GUEST_SESSION_TOKEN, SESSION_TOKEN
+from auth import SESSION_TOKEN, is_guest_session
 from gpu_mode_client import (ACTIONS, GPU_MODE_TOKEN, GPU_MODE_UPSTREAM, UnsupportedMode, effective_mode, fetch_mode,
                              needs_user_confirm, switch_mode)
 from pages import _render_page, _tmpl
@@ -235,7 +235,8 @@ async def _broadcast_presence():
 @public.websocket("/ws/hosaka/presence")
 async def ws_presence(ws: WebSocket):
     # Same cookie gate as the audio socket (full owner OR guest session).
-    if ws.cookies.get("session") != SESSION_TOKEN and ws.cookies.get("guest_session") != GUEST_SESSION_TOKEN:
+    if (ws.cookies.get("session") != SESSION_TOKEN
+            and not is_guest_session(ws.cookies.get("guest_session"))):
         await ws.close(code=1008)
         return
     await ws.accept()
@@ -316,7 +317,8 @@ _audio_conns: set[WebSocket] = set()
 
 @public.websocket("/ws/hosaka")
 async def ws_tts(ws: WebSocket):
-    if ws.cookies.get("session") != SESSION_TOKEN and ws.cookies.get("guest_session") != GUEST_SESSION_TOKEN:
+    if (ws.cookies.get("session") != SESSION_TOKEN
+            and not is_guest_session(ws.cookies.get("guest_session"))):
         await ws.close(code=1008)
         return
     await ws.accept()

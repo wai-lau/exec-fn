@@ -1,6 +1,12 @@
 import hashlib
 import hmac
+import json
 import os
+import secrets
+import tempfile
+import threading
+import time
+from pathlib import Path
 from typing import Optional
 
 import httpx
@@ -20,13 +26,9 @@ RATE_EXEMPT_TOKEN = hashlib.sha256(f"ratelimit-exempt:{API_KEY}".encode()).hexdi
 
 def rate_exempt(request) -> bool:
     return hmac.compare_digest(request.headers.get("x-ratelimit-exempt", ""), RATE_EXEMPT_TOKEN)
-# Guest cookie value. Derived from the Turnstile secret now that the shared
-# GUEST_KEY is gone — a fixed, server-only token a browser can't forge. A guest
-# earns it by solving a Cloudflare Turnstile challenge at POST /guest.
-GUEST_SESSION_TOKEN = hashlib.sha256(f"guest:{TURNSTILE_SECRET}".encode()).hexdigest()
-
-# How long a login sticks. Both tokens above are DERIVED from server env, so they
-# already survive every restart — what was ending the session was the cookie
+# How long a login sticks. The owner token above is DERIVED from server env and
+# the guest tokens below are stored, so both survive every restart — what was
+# ending the session was the cookie
 # itself: set with no max-age, it is a browser-session cookie the browser drops
 # when its session ends (a phone evicting the tab, a standalone PWA being killed),
 # which reads as "the server logged me out". 400 days is the ceiling Chrome and
@@ -38,6 +40,64 @@ SESSION_MAX_AGE = 400 * 86400
 _TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
 bearer = HTTPBearer(auto_error=False)
+
+# ── guest sessions ─────────────────────────────────────────────────────────────
+# Each guest who solves the Turnstile challenge at POST /guest gets their OWN random
+# token (2026-12-09; it used to be one token derived from the Turnstile secret,
+# shared by every guest and valid until that secret rotated). The server keeps only
+# sha256(token) -> expiry (epoch seconds) in data/guest_sessions.json, so a copy of
+# the file is not a login, one guest can be cut off by deleting their line, and all
+# guests by deleting the file. Expired entries are dropped on the next issue.
+GUEST_STORE = Path(os.environ.get("GUEST_SESSION_STORE", "/app/data/guest_sessions.json"))
+_guest_lock = threading.Lock()
+_guest_cache: dict = {"mtime": None, "tokens": {}}
+
+
+def _digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _guest_tokens() -> dict:
+    """The stored digests, re-read when the file changed (another worker issued one).
+    Caller holds _guest_lock."""
+    try:
+        mtime = GUEST_STORE.stat().st_mtime_ns
+    except OSError:
+        _guest_cache.update(mtime=None, tokens={})
+        return _guest_cache["tokens"]
+    if mtime != _guest_cache["mtime"]:
+        try:
+            tokens = json.loads(GUEST_STORE.read_text())
+        except (OSError, ValueError):
+            tokens = {}
+        _guest_cache.update(mtime=mtime, tokens=tokens if isinstance(tokens, dict) else {})
+    return _guest_cache["tokens"]
+
+
+def issue_guest_token(ttl: int = SESSION_MAX_AGE) -> str:
+    """A new random guest token, valid `ttl` seconds; only its digest is stored."""
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with _guest_lock:
+        live = {h: exp for h, exp in _guest_tokens().items()
+                if isinstance(exp, (int, float)) and exp > now}
+        live[_digest(token)] = int(now + ttl)
+        GUEST_STORE.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=GUEST_STORE.parent, suffix=".tmp")
+        with os.fdopen(fd, "w") as f:
+            json.dump(live, f)
+        os.replace(tmp, GUEST_STORE)
+        _guest_cache.update(mtime=GUEST_STORE.stat().st_mtime_ns, tokens=live)
+    return token
+
+
+def is_guest_session(token: Optional[str]) -> bool:
+    """True iff `token` is a guest token this server issued and it has not expired."""
+    if not token or len(token) > 128:
+        return False
+    with _guest_lock:
+        exp = _guest_tokens().get(_digest(token))
+    return isinstance(exp, (int, float)) and exp > time.time()
 
 
 async def verify_turnstile(token: str, remoteip: Optional[str] = None) -> bool:
@@ -74,7 +134,7 @@ def require_guest_auth(
 ):
     if hmac.compare_digest(session or "", SESSION_TOKEN):
         return
-    if hmac.compare_digest(guest_session or "", GUEST_SESSION_TOKEN):
+    if is_guest_session(guest_session):
         return
     if credentials and hmac.compare_digest(credentials.credentials, API_KEY):
         return
