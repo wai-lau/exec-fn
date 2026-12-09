@@ -33,6 +33,14 @@ import app_paths  # noqa: E402,F401  -- appends apps/*/api
 
 _ENV_FILE = HOST_ROOT / ".env"
 
+# The pre-commit hook runs this suite with git's own variables set (GIT_DIR, GIT_INDEX_FILE, ...;
+# in a worktree they name the SHARED .git). A test that ran `git init` / `commit` in a scratch
+# repo with them inherited acted on the real repo instead: on 2026-12-09 it set core.bare=true
+# in the shared config and made a commit that deleted most of the tree. No test needs them, so
+# none sees them; tests that run git also pass a GIT_*-free env of their own.
+for _k in [k for k in os.environ if k.startswith("GIT_")]:
+    del os.environ[_k]
+
 
 def _key(name: str) -> str | None:
     """Env var first; fall back to the repo .env (same host, same secrets)."""
