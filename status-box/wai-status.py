@@ -155,11 +155,12 @@ def fmt_dur(sec):
     return "%d h %d min" % (h, m) if h < 48 else "%d days" % (h // 24)
 
 
-def dur_class(down_sec):
-    """Downtime coloured by its length, for both the day bars and the outage table (owner rule,
-    2026-11-29, replacing an older three-band scale): under 15 min Marigold, else Coral; green is
-    kept for no downtime at all. Bold stays its own rule (only outages over 30 min)."""
-    return "d-mid" if down_sec < 15 * 60 else "d-long"
+def dur_class(down_sec, coral_from=15 * 60):
+    """Downtime coloured by its length (owner rule, 2026-11-29, replacing an older three-band
+    scale): Marigold below coral_from, else Coral; green is kept for no downtime at all. An outage
+    turns Coral from 15 min; a day bar only past 1 hour of downtime that day, so from 61 min
+    (owner rule, 2026-12-11). Bold stays its own rule (only outages over 30 min)."""
+    return "d-mid" if down_sec < coral_from else "d-long"
 
 
 def fmt_t(t):
@@ -197,7 +198,8 @@ def bar_html(d, up, checked):
         return '<i class="none" title="%s: no data"></i>' % d.strftime("%b %-d")
     dn = checked - up
     tip = "%s: up %.1f%%" % (d.strftime("%b %-d"), 100 * up / checked) + (", down %s" % fmt_dur(dn * 60) if dn else "")
-    return '<i class="%s" title="%s"></i>' % ("ok" if not dn else dur_class(dn * 60), html.escape(tip))
+    cls = "ok" if not dn else dur_class(dn * 60, 61 * 60)
+    return '<i class="%s" title="%s"></i>' % (cls, html.escape(tip))
 
 
 def component_html(comp, totals, days, state_now, note=None):
