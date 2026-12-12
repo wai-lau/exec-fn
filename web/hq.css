@@ -268,6 +268,11 @@ body.hq-dragging .hq-unschedule.drag-over {
   white-space: nowrap; overflow: hidden;
 }
 .hq-row-label .hq-date { opacity: 0.6; font-size: var(--fs-2xs); }
+
+/* too short to fit comfortably: month goes first, then the day number
+   (fitRowLabels in hq-row-label.js measures and sets these) */
+.hq-row-label.no-month .hq-month { display: none; }
+.hq-row-label.no-daynum .hq-date { display: none; }
 .hq-row.weekend .hq-row-label .hq-day-name { color: hsl(var(--cyan-hsl)); }
 
 /* date shares the day-name hue on weekends — only the opacity differs (.hq-date opacity:0.6) */

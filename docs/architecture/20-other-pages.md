@@ -28,6 +28,11 @@
 
 ![/hq sync paths](../arch/20-hq-sync.svg)
 
+- **Tight row labels shed parts** (`web/hq-row-label.js`, `fitRowLabels`, run after
+  `buildBoard` and on resize): a label that would not fit with 15% slack loses the month,
+  then the day number; the weekday stays. One level for all six rows (the tightest label
+  decides). Measured in WebKit 2026-12-11: full at 430x932, no month at 382x700, weekday
+  only at 382x420.
 - Three reload paths (`hq-board.js`), all gated by `hqCanReload()` = not dragging, no `saveTimer`, no `_hqSaving`: monitor SSE `{cards_changed}` -> `exec:cards-changed` -> `load(weekStart)`; SSE re-open (`exec-bubble.js` `src.onopen` after the first); wake after >30s hidden or bfcache `pageshow` -> `load(null)` (re-anchors to logical-today after the 4:30 rollover).
 - **`flushUpdates()` must null `saveTimer` as its first statement** (flip `_hqSaving` around the PATCH) or every later reload is silently skipped. Drags save `{id, scheduled_day, order}` rows via `PATCH /api/hq` (`hq.bulk_update_scheduled_days`); card-edit and task-done saves go through `PATCH /api/rd` (§20h).
 - Board GET is `cache: 'no-store'` (iOS serves a woken tab its stale copy).
