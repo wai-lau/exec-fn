@@ -233,9 +233,14 @@ function dayCellHtml(day, today) {
   const dow = new Date(day + 'T12:00:00').getDay();
   const isWeekend = dow === 0 || dow === 6;
   const dayLabel = fmtDay(day).split(',')[0];
-  const dateLabel = fmtDay(day).replace(/^[^,]+, /, '');
+  const [month, dayNum] = fmtDay(day).replace(/^[^,]+, /, '').split(' ');
+  // month and day number as separate spans: a tight row label hides them
+  // one at a time (hq-row-label.js)
+  const dateHtml = `<span class="hq-date"><span class="hq-month">${month}</span> `
+    + `<span class="hq-daynum">${dayNum}</span></span>`;
   const hdr = `<div class="hq-col-hdr${isToday?' today-hdr':''}">
-      <div class="hq-day-name">${dayLabel} <span class="hq-date">${dateLabel}</span>${isToday ? ' <span class="hq-now-clock" id="hq-now-clock"></span>' : ''}</div>
+      <div class="hq-day-name">${dayLabel} ${dateHtml}${isToday
+        ? ' <span class="hq-now-clock" id="hq-now-clock"></span>' : ''}</div>
     </div>`;
   // today renders as a timeline instead of a card list
   if (isToday) {
@@ -256,10 +261,14 @@ function dayRowHtml(day, today) {
   const dow = new Date(day + 'T12:00:00').getDay();
   const isWeekend = dow === 0 || dow === 6;
   const dayLabel = fmtDay(day).split(',')[0];
-  const dateLabel = fmtDay(day).replace(/^[^,]+, /, '');
+  const [month, dayNum] = fmtDay(day).replace(/^[^,]+, /, '').split(' ');
+  // month and day number as separate spans: a tight row label hides them
+  // one at a time (hq-row-label.js)
+  const dateHtml = `<span class="hq-date"><span class="hq-month">${month}</span> `
+    + `<span class="hq-daynum">${dayNum}</span></span>`;
   const cards = (weekData.days[day] || []).filter(c => !c.is_reminder);
   return `<div class="hq-col hq-row${isWeekend?' weekend':''}" data-day="${day}">
-    <div class="hq-row-label"><span class="hq-day-name">${dayLabel}</span> <span class="hq-date">${dateLabel}</span></div>
+    <div class="hq-row-label"><span class="hq-day-name">${dayLabel}</span> ${dateHtml}</div>
     <div class="hq-row-body">${remLinesHtml(day)}
       <div class="hq-list hq-list-row" id="hq-list-${day}">${cards.map(c=>renderCard(c,day)).join('')}</div>
     </div>
@@ -307,6 +316,7 @@ function buildBoard() {
   const todayCards = (weekData.days[today] || []).filter(c => !c.is_reminder && !c.is_book);
   buildSchedule(todayCards);
   hideCutNotes();
+  fitRowLabels();  // hq-row-label.js
 }
 
 function initSortable(days) {
