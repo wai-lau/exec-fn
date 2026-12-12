@@ -1,0 +1,19 @@
+[Unit]
+Description=/oc reverse SSH tunnel (home opencode :4096 -> droplet 172.17.0.1:8133)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Same shape as tts-box/hosaka-tunnel.service (keepalives + ExitOnForwardFailure;
+# read the comments there). `wai-lau-tunnel` is the ~/.ssh/config Host alias.
+# The droplet side binds the docker bridge only: never 0.0.0.0, never a public IP.
+ExecStart=/usr/bin/ssh -NT \
+  -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  -o ExitOnForwardFailure=yes -o TCPKeepAlive=yes \
+  -R 172.17.0.1:8133:127.0.0.1:4096 wai-lau-tunnel
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
