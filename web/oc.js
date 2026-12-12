@@ -7,6 +7,8 @@ const OC_TYPE_SPEED = 5;
 let streaming = false;
 let ocSession = '';
 let ocCtrl = null;  // aborts the live turn's fetch when it has gone dead
+let following = false;   // the live stream is a rejoin, not a prompt of ours
+let stopFollow = false;  // a new prompt ended the rejoin on purpose
 let hiddenAt = 0;
 // The server sends a keepalive every 15s (oc_client._KEEPALIVE_S), so this
 // long with no byte means the stream is dead, not slow.
@@ -140,6 +142,12 @@ async function runCommand(text) {
 async function sendMsg() {
   const text = _msgInput.innerText.trim();
   if (!text) return;
+  if (streaming && following && !text.startsWith('/')) {
+    // Only watching (e.g. a long compaction): send now; opencode queues it.
+    stopFollow = true;
+    ocCtrl.abort();
+    while (streaming) await new Promise(r => setTimeout(r, 50));
+  }
   if (streaming && text !== '/stop') return;
   _msgInput.textContent = '';
   renderCaret();
@@ -177,6 +185,7 @@ function handleFrame(data, st) {
     st.tw.buffered = st.text;
     st.startTyper();
   }
+  else if (data.type === 'note') terminal.insertBefore(makeSys(`[ ${data.text} ]`), st.div);
   else if (data.type === 'tool') {
     terminal.insertBefore(makeSys(toolLine(data)), st.div);
     if (!st.text) startWait(st, 'opencode working');
@@ -288,8 +297,11 @@ async function resync() {
     await attach(ocSession);
     if (!ocSession || !(await ocBusy())) return;
     addMsg('sys', '[ rejoined a reply in progress ]');
+    following = true;
     const lost = await runStream('/api/oc/follow?session=' + encodeURIComponent(ocSession),
                                  {}, 'opencode working');
+    following = false;
+    if (stopFollow) { stopFollow = false; return; }
     if (!lost) { await attach(ocSession); return; }
   }
 }

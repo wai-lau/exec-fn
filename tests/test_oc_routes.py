@@ -245,3 +245,32 @@ def test_filter_seed_rejoins_a_running_turn_without_repeats():
     assert f.feed(_delta("m2", "p1", "world")) == [{"type": "text", "delta": "world"}]
     assert f.feed(_part("m2", "p1", "Hello world")) == []       # no " world" repeat
     assert f.feed(_part("m2", "p9", "next")) == [{"type": "text", "delta": "next"}]
+
+
+def test_compaction_is_noted_once_and_never_shown_as_a_reply():
+    f = oc_client._EventFilter("ses_1")
+    note = [{"type": "note", "text": "compacting the session (it got long)"}]
+    assert f.feed(_part("m3", "c1", type="compaction")) == note
+    assert f.feed(_part("m3", "c1", type="compaction")) == []
+    summary = {"type": "message.updated", "properties": {"info": {
+        "id": "m4", "role": "assistant", "sessionID": "ses_1", "summary": True}}}
+    f.feed(summary)
+    assert f.feed(_part("m4", "p1", "the summary")) == []
+    assert f.feed(_delta("m4", "p1", "more")) == []
+
+
+def test_history_and_compacting_skip_compaction_turns():
+    msgs = [
+        {"info": {"id": "m1", "role": "user", "summary": {"diffs": []}},  # real shape
+         "parts": [{"type": "text", "text": "hi"}]},
+        {"info": {"id": "m2", "role": "assistant"}, "parts": [{"type": "text", "text": "yo"}]},
+        {"info": {"id": "m3", "role": "user"}, "parts": [{"type": "compaction", "auto": True}]},
+        {"info": {"id": "m4", "role": "assistant", "mode": "compaction", "time": {"created": 1}},
+         "parts": [{"type": "text", "text": "summary"}]},
+    ]
+    assert [(m["role"], m["text"]) for m in oc_client.to_history(msgs)] == [
+        ("user", "hi"), ("assistant", "yo")]
+    assert oc_client.compacting(msgs) is True
+    msgs[-1]["info"]["time"]["completed"] = 2
+    assert oc_client.compacting(msgs) is False
+    assert oc_client.compacting(msgs[:2]) is False
