@@ -107,8 +107,9 @@ reload continues the session and replays its history.
 
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
 SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge
-`172.17.0.1:8133`; the container reaches it at `OC_URL`. Optional `OC_PASSWORD` in `.env` =
-the desktop's `OPENCODE_SERVER_PASSWORD` (Basic auth, user `opencode`).
+`172.17.0.1:8133`; the container reaches it at `OC_URL`. Password:
+`api/data/oc_password` (read per request) or `OC_PASSWORD` in `.env` = the desktop's
+`OPENCODE_SERVER_PASSWORD` (Basic auth, user `opencode`).
 
 A turn (`oc_client.stream_turn`): open `GET /event`, then `POST /session/{id}/message`
 (synchronous; returns the finished reply). `_EventFilter` turns part events for that session into
