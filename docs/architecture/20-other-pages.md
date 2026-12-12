@@ -107,8 +107,11 @@ so every device rejoins it on load and replays its history. `/exit`, or nothing 
 (none attached, or the session is gone), shows a tappable session list (`showPicker`,
 `web/oc.css`): newest first with its age, plus `+ new session`. While a turn has produced
 nothing yet, a `[ waiting for opencode · Ns ]` line counts up (a cold model load took over a minute,
-2026-12-11). `/oc?kbdebug` overlays the keyboard geometry (`web/kb-debug.js`), for chasing the
-iOS gap between the composer and the keyboard from a phone screenshot.
+2026-12-11). An agent turn is many steps, each a minute or two of unrelayed thinking, so after
+each tool line an `[ opencode working · Ns ]` count starts until the reply's text arrives (a
+"continue" ran 4+ silent steps, 2026-12-12). `/oc?kbdebug` overlays the keyboard geometry
+(`web/kb-debug.js`), for chasing the iOS gap between the composer and the keyboard from a
+phone screenshot.
 
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
 SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge
