@@ -210,7 +210,9 @@ async function readFrames(r, st) {
   }
 }
 
-async function streamResponse(text) {
+// One reply's stream onto the page: a prompt's turn (POST /api/oc/chat) or
+// a rejoined one (GET /api/oc/follow). True when the stream dropped.
+async function runStream(url, init, waitLabel) {
   streaming = true;
   const {div, body, cur} = chatStreamDiv(terminal, { id: 'blinkcursor' });
   const st = { div, text: '', final: '', errors: [], typing: null,
@@ -225,7 +227,7 @@ async function streamResponse(text) {
       }, { speed: OC_TYPE_SPEED, onDone: resolve }).start();
     });
   };
-  startWait(st);
+  startWait(st, waitLabel);
   ocCtrl = new AbortController();
   st.lastByte = Date.now();
   const watchdog = setInterval(() => {
@@ -233,10 +235,7 @@ async function streamResponse(text) {
   }, 5000);
   let lost = false;
   try {
-    const r = await fetch('/api/oc/chat', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text, session_id: ocSession || null}), signal: ocCtrl.signal,
-    });
+    const r = await fetch(url, {...init, signal: ocCtrl.signal});
     if (!r.ok) throw new Error(await r.text());
     await readFrames(r, st);
     st.tw.serverDone = true;
@@ -250,11 +249,20 @@ async function streamResponse(text) {
     // A dropped stream (aborted above, or iOS killing it in the background)
     // loses only the live view: opencode keeps working, so catch up instead.
     lost = !!ocSession;
-    if (!lost) div.textContent = '[error: ' + e.message + ']';
+    if (lost) { st.tw.cancelled = true; div.remove(); }
+    else div.textContent = '[error: ' + e.message + ']';
   }
   clearInterval(watchdog);
   stopWait(st);
   streaming = false;
+  return lost;
+}
+
+async function streamResponse(text) {
+  const lost = await runStream('/api/oc/chat', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({text, session_id: ocSession || null}),
+  });
   if (lost) await resync();
 }
 
@@ -272,18 +280,18 @@ async function ocBusy() {
   return !!(r && r.ok && (await r.json()).busy);
 }
 
-// Wait out the turn opencode is still working, then replay the session.
+// Replay the session, then follow the turn opencode is still working, live.
+// opencode saves a reply's text only when it ends, so text from before the
+// rejoin shows once the turn finishes (the replay after the follow).
 async function resync() {
-  streaming = true;
-  const note = addMsg('sys', '[ reconnecting ]');
-  const t0 = Date.now();
-  while (ocSession && await ocBusy()) {
-    note.textContent = `[ opencode working · ${Math.round((Date.now() - t0) / 1000)}s ]`;
-    await new Promise(r => setTimeout(r, 3000));
+  for (let tries = 0; ocSession && tries < 5; tries++) {
+    await attach(ocSession);
+    if (!ocSession || !(await ocBusy())) return;
+    addMsg('sys', '[ rejoined a reply in progress ]');
+    const lost = await runStream('/api/oc/follow?session=' + encodeURIComponent(ocSession),
+                                 {}, 'opencode working');
+    if (!lost) { await attach(ocSession); return; }
   }
-  streaming = false;
-  if (ocSession) await attach(ocSession);
-  else note.remove();
 }
 
 const _caret = chatCaret(_msgInput, document.getElementById('input-pre'),
@@ -325,7 +333,7 @@ document.addEventListener('pointerdown', function onFirst(e) {
   if (!h.ok) addMsg('sys', `[ ${h.detail || 'desktop offline'} ]`);
   else {
     const a = await fetch('/api/oc/attached').then(r => r.json()).catch(() => ({}));
-    if (a.id) await attach(a.id);
+    if (a.id) { ocSession = a.id; await resync(); }
     else await showPicker();
   }
   _msgInput.focus();

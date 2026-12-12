@@ -115,10 +115,15 @@ phone screenshot.
 
 **A dropped stream only loses the live view** (2026-12-12: two replies landed in opencode while
 the phone showed nothing, and a 100s silent turn streamed fine through nginx, so the break was
-the phone's side). The page aborts the turn's fetch when it gets no byte for 40s (the server
-keeps alive every 15s) or when it comes back from the background after 3s+, then polls
-`/api/oc/status` while opencode is busy and replays the session. Every turn appends one line to
-the gitignored `api/data/oc_turns.log` (session, seconds, frames, `done`/`error`/`client gone`;
+the phone's side; the turn log then showed `client gone` each time Wai left the page). The page
+aborts the turn's fetch when it gets no byte for 40s (the server keeps alive every 15s) or when it
+comes back from the background after 3s+. It then replays the session and, if `/api/oc/status`
+says busy, **rejoins the turn live** through `GET /api/oc/follow` (`oc_client.follow_turn`): an
+`/event` subscription seeded with the session's messages (`_EventFilter.seed`), so it relays only
+what comes next, until the session idles. Page load does the same, so a reload mid-turn rejoins
+too. opencode stores a text part as `""` until it ends, so text streamed before the rejoin
+appears only in the replay after the turn. Every turn appends one line to the gitignored
+`api/data/oc_turns.log` (`chat`/`follow`, session, seconds, frames, `done`/`error`/`client gone`;
 never the prompt), the evidence for the next "it showed nothing".
 
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
