@@ -147,12 +147,14 @@ async function sendMsg() {
 
 // A local model can sit silent for a while (a cold load took over a minute,
 // 2026-12-11): count the wait out loud so it doesn't read as a dead page.
-function startWait(st) {
+// An agent turn is many steps, each a minute or two of silent thinking, so
+// the count restarts after every tool line until the reply's text arrives.
+function startWait(st, label = 'waiting for opencode') {
   const t0 = Date.now();
-  st.waitEl = makeSys('[ waiting for opencode ]');
+  st.waitEl = makeSys(`[ ${label} ]`);
   terminal.insertBefore(st.waitEl, st.div);
   st.waitTimer = setInterval(() => {
-    st.waitEl.textContent = `[ waiting for opencode · ${Math.round((Date.now() - t0) / 1000)}s ]`;
+    st.waitEl.textContent = `[ ${label} · ${Math.round((Date.now() - t0) / 1000)}s ]`;
   }, 1000);
 }
 
@@ -170,7 +172,10 @@ function handleFrame(data, st) {
     st.tw.buffered = st.text;
     st.startTyper();
   }
-  else if (data.type === 'tool') terminal.insertBefore(makeSys(toolLine(data)), st.div);
+  else if (data.type === 'tool') {
+    terminal.insertBefore(makeSys(toolLine(data)), st.div);
+    if (!st.text) startWait(st, 'opencode working');
+  }
   else if (data.type === 'done') { st.final = data.text || st.text; }
   else if (data.type === 'error') st.errors.push(data.detail);
 }
