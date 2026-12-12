@@ -169,7 +169,25 @@ class _EventFilter:
         self.sent: dict[str, int] = {}
         self.tools_done: set[str] = set()
         self.part_types: dict[str, str] = {}
+        self.rejoined: set[str] = set()
         self.streamed = False
+
+    def seed(self, messages: list) -> None:
+        """Mark what the session already holds as known and sent, so a page
+        that rejoins a running turn gets only what comes next (history shows
+        the rest). opencode keeps a part's text empty until the part ends, so
+        text streamed before the rejoin is lost to the live view."""
+        for m in messages or []:
+            info = m.get("info") or {}
+            self.roles[info.get("id") or ""] = info.get("role") or ""
+            for part in m.get("parts") or []:
+                pid = part.get("id") or ""
+                self.part_types[pid] = part.get("type") or ""
+                self.sent[pid] = len(part.get("text") or "")
+                if part.get("type") == "text" and not (part.get("time") or {}).get("end"):
+                    self.rejoined.add(pid)  # its deltas count from here, not from 0
+                if (part.get("state") or {}).get("status") in ("completed", "error"):
+                    self.tools_done.add(pid)
 
     def feed(self, ev: dict) -> list[dict]:
         kind, props = ev.get("type"), ev.get("properties") or {}
@@ -214,6 +232,8 @@ class _EventFilter:
             return []
         pid = part.get("id") or ""
         if part.get("type") == "text" and not part.get("synthetic"):
+            if pid in self.rejoined:
+                return []  # its full text would repeat what the deltas sent
             text = part.get("text") or ""
             seen = self.sent.get(pid, 0)
             if len(text) <= seen:
@@ -297,6 +317,45 @@ def _final_frames(r: httpx.Response, streamed: bool) -> list[bytes]:
         out.append(_frame({"type": "error", "detail": str(detail)[:500]}))
     out.append(_frame({"type": "done", "text": text_of(parts)}))
     return out
+
+
+async def _until_idle(client: httpx.AsyncClient, session_id: str) -> None:
+    """Return once opencode reports this session idle (polled every 2s)."""
+    while True:
+        r = await client.get("/session/status")
+        r.raise_for_status()
+        if not ((r.json() or {}).get(session_id) or {}):
+            return
+        await asyncio.sleep(2)
+
+
+async def follow_turn(session_id: str):
+    """Yield SSE frames for a turn already running (the page lost its own
+    stream, or reloaded): new text and tool lines until the session idles."""
+    timeout = httpx.Timeout(None, connect=_CONNECT_TIMEOUT)
+    try:
+        async with httpx.AsyncClient(base_url=_OC_URL, timeout=timeout,
+                                     headers=_headers()) as client:
+            filt, q, ready = _EventFilter(session_id), asyncio.Queue(), asyncio.Event()
+            events = asyncio.create_task(_pump_events(client, filt, q, ready))
+            watch = None
+            try:
+                await asyncio.wait_for(ready.wait(), 5)
+                r = await client.get(f"/session/{session_id}/message")
+                r.raise_for_status()
+                filt.seed(r.json())
+                watch = asyncio.create_task(_until_idle(client, session_id))
+                async for frame in _relay_until(watch, q):
+                    yield frame
+            finally:
+                events.cancel()
+                if watch:
+                    watch.cancel()
+        yield _frame({"type": "done", "text": ""})
+    except httpx.ConnectError:
+        yield _frame({"type": "error", "detail": "desktop offline (opencode unreachable)"})
+    except (httpx.HTTPError, ValueError, asyncio.TimeoutError) as e:
+        yield _frame({"type": "error", "detail": f"opencode: {type(e).__name__}"})
 
 
 async def stream_turn(session_id: str | None, text: str):

@@ -227,3 +227,21 @@ def test_turn_log_records_a_dropped_client(tmp_path, monkeypatch):
 def test_turn_log_records_an_error_frame(tmp_path, monkeypatch):
     line = _turn_log(tmp_path, monkeypatch, [b'data: {"type": "error", "detail": "x"}\n\n'])
     assert "end=error" in line
+
+
+def test_filter_seed_rejoins_a_running_turn_without_repeats():
+    # A page rejoining mid-turn: history already shows finished parts, and the
+    # running text part's earlier deltas are gone (opencode stores "" until it ends).
+    f = oc_client._EventFilter("ses_1")
+    f.seed([
+        {"info": {"id": "m1", "role": "user"}, "parts": [{"id": "u1", "type": "text",
+                                                         "text": "prompt"}]},
+        {"info": {"id": "m2", "role": "assistant"}, "parts": [
+            {"id": "t1", "type": "tool", "tool": "bash", "state": {"status": "completed"}},
+            {"id": "p1", "type": "text", "text": "", "time": {"start": 1}}]},
+    ])
+    assert f.feed(_part("m2", "t1", type="tool", tool="bash",
+                        state={"status": "completed"})) == []   # history has it
+    assert f.feed(_delta("m2", "p1", "world")) == [{"type": "text", "delta": "world"}]
+    assert f.feed(_part("m2", "p1", "Hello world")) == []       # no " world" repeat
+    assert f.feed(_part("m2", "p9", "next")) == [{"type": "text", "delta": "next"}]

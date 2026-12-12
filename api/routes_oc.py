@@ -35,18 +35,18 @@ def _read_attached() -> str:
     return sid if oc_client.valid_id(sid) else ""
 
 
-def _log_turn(sid: str | None, secs: float, frames: int, end: str) -> None:
+def _log_turn(kind: str, sid: str | None, secs: float, frames: int, end: str) -> None:
     try:
         if _TURN_LOG.exists() and _TURN_LOG.stat().st_size > _TURN_LOG_MAX:
             _TURN_LOG.replace(_TURN_LOG.with_suffix(".log.1"))
         with _TURN_LOG.open("a") as f:
-            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} session={sid or 'new'} "
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {kind} session={sid or 'new'} "
                     f"secs={secs:.0f} frames={frames} end={end}\n")
     except OSError:
         pass  # the log is evidence, never a reason to fail a turn
 
 
-async def _logged_turn(sid: str | None, frames):
+async def _logged_turn(sid: str | None, frames, kind: str = "chat"):
     """Pass frames through; log the turn when it ends, however it ends."""
     t0, n, end = time.monotonic(), 0, "done"
     try:
@@ -59,7 +59,7 @@ async def _logged_turn(sid: str | None, frames):
         end = "client gone"
         raise
     finally:
-        _log_turn(sid, time.monotonic() - t0, n, end)
+        _log_turn(kind, sid, time.monotonic() - t0, n, end)
 
 
 @protected.get("/oc", response_class=HTMLResponse)
@@ -100,6 +100,18 @@ async def oc_status(session: str):
         return {"busy": await oc_client.busy(session)}
     except httpx.HTTPError:
         return JSONResponse({"detail": "desktop offline"}, status_code=503)
+
+
+@protected.get("/api/oc/follow")
+async def oc_follow(session: str):
+    """SSE: rejoin a turn already running in this session (see follow_turn)."""
+    if not oc_client.valid_id(session):
+        raise HTTPException(400, "bad session id")
+    return StreamingResponse(
+        _logged_turn(session, oc_client.follow_turn(session), kind="follow"),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @protected.get("/api/oc/attached")
