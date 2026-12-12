@@ -165,3 +165,65 @@ def test_attached_reads_and_rejects_bad_ids(client, admin_headers):
     assert r.status_code == 200 and "id" in r.json()
     bad = client.post("/api/oc/attached", json={"session_id": "../x"}, headers=admin_headers)
     assert bad.status_code == 400
+
+
+def test_busy_reads_session_status(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    status = {"ses_busy": {"type": "busy"}, "ses_idle": {"type": "idle"}}
+
+    def handler(req):
+        assert req.url.path == "/session/status"
+        return httpx.Response(200, json=status)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(oc_client, "_client", lambda read=10.0: real(
+        base_url="http://oc", transport=httpx.MockTransport(handler)))
+    run = asyncio.run
+    assert run(oc_client.busy("ses_busy")) is True
+    assert run(oc_client.busy("ses_idle")) is False
+    assert run(oc_client.busy("ses_absent")) is False
+
+
+def _turn_log(tmp_path, monkeypatch, frames, take=None):
+    """Drive routes_oc._logged_turn over fake frames; return the log line."""
+    import asyncio
+    import os
+    for k in ("API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"):
+        os.environ.setdefault(k, "test")  # read at import by auth/routers
+    import routes_oc
+    log = tmp_path / "oc_turns.log"
+    monkeypatch.setattr(routes_oc, "_TURN_LOG", log)
+
+    async def gen():
+        for f in frames:
+            yield f
+
+    async def drive():
+        g = routes_oc._logged_turn("ses_1", gen())
+        got = 0
+        async for _ in g:
+            got += 1
+            if take is not None and got == take:
+                await g.aclose()  # what Starlette does when the phone drops
+                break
+
+    asyncio.run(drive())
+    return log.read_text()
+
+
+def test_turn_log_records_a_finished_turn(tmp_path, monkeypatch):
+    line = _turn_log(tmp_path, monkeypatch, [b"data: a\n\n", b"data: b\n\n"])
+    assert "session=ses_1" in line and "frames=2" in line and "end=done" in line
+
+
+def test_turn_log_records_a_dropped_client(tmp_path, monkeypatch):
+    line = _turn_log(tmp_path, monkeypatch, [b"x", b"y", b"z"], take=1)
+    assert "frames=1" in line and "end=client gone" in line
+
+
+def test_turn_log_records_an_error_frame(tmp_path, monkeypatch):
+    line = _turn_log(tmp_path, monkeypatch, [b'data: {"type": "error", "detail": "x"}\n\n'])
+    assert "end=error" in line
