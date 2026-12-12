@@ -105,7 +105,10 @@ desktop session. **No new UI**: `templates/oc.html` is the `/mtg` shell (chat cs
 The attached session is server-side (`api/data/oc_attached.json`, `GET/POST /api/oc/attached`),
 so every device rejoins it on load and replays its history. `/exit`, or nothing to rejoin
 (none attached, or the session is gone), shows a tappable session list (`showPicker`,
-`web/oc.css`): newest first with its age, plus `+ new session`.
+`web/oc.css`): newest first with its age, plus `+ new session`. While a turn has produced
+nothing yet, a `[ waiting for opencode · Ns ]` line counts up (a cold model load took over a minute,
+2026-12-11). `/oc?kbdebug` overlays the keyboard geometry (`web/kb-debug.js`), for chasing the
+iOS gap between the composer and the keyboard from a phone screenshot.
 
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
 SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge

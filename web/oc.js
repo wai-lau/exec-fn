@@ -145,7 +145,25 @@ async function sendMsg() {
   await streamResponse(text);
 }
 
+// A local model can sit silent for a while (a cold load took over a minute,
+// 2026-12-11): count the wait out loud so it doesn't read as a dead page.
+function startWait(st) {
+  const t0 = Date.now();
+  st.waitEl = makeSys('[ waiting for opencode ]');
+  terminal.insertBefore(st.waitEl, st.div);
+  st.waitTimer = setInterval(() => {
+    st.waitEl.textContent = `[ waiting for opencode · ${Math.round((Date.now() - t0) / 1000)}s ]`;
+  }, 1000);
+}
+
+function stopWait(st) {
+  clearInterval(st.waitTimer);
+  if (st.waitEl) st.waitEl.remove();
+  st.waitEl = null;
+}
+
 function handleFrame(data, st) {
+  if (data.type === 'text' || data.type === 'tool') stopWait(st);
   if (data.type === 'session') setSession(data.id);
   else if (data.type === 'text') {
     st.text += data.delta;
@@ -196,6 +214,7 @@ async function streamResponse(text) {
       }, { speed: OC_TYPE_SPEED, onDone: resolve }).start();
     });
   };
+  startWait(st);
   try {
     const r = await fetch('/api/oc/chat', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -213,6 +232,7 @@ async function streamResponse(text) {
     cur.remove();
     div.textContent = '[error: ' + e.message + ']';
   }
+  stopWait(st);
   streaming = false;
 }
 

@@ -10,3 +10,10 @@
   color: hsl(var(--cyan-hsl) / 0.8); cursor: pointer; text-align: left;
 }
 .oc-pick:hover, .oc-pick:active { text-decoration: underline; }
+
+/* ?kbdebug readout (kb-debug.js) */
+.kb-debug {
+  position: fixed; top: var(--space-1); left: var(--space-1); z-index: var(--z-modal);
+  pointer-events: none; white-space: pre; font-size: var(--fs-2xs);
+  color: hsl(var(--cyan-hsl) / 0.8); background: hsl(var(--bg-hsl));
+}
