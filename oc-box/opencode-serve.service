@@ -1,0 +1,17 @@
+[Unit]
+Description=opencode headless server for /oc (loopback :4096)
+After=network-online.target
+
+[Service]
+Type=simple
+# The folder opencode works in. Set it to the project Wai drives from /oc.
+WorkingDirectory=%h
+# OPENCODE_SERVER_PASSWORD=<same value as OC_PASSWORD in the droplet's .env>
+EnvironmentFile=-%h/.secrets/opencode.env
+# Loopback only: the tunnel is the one way in.
+ExecStart=/usr/bin/env bash -lc 'exec opencode serve --hostname 127.0.0.1 --port 4096'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

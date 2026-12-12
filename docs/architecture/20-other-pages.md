@@ -88,3 +88,28 @@ Guest-or-full. **Saves are scoped PER CALLER** (`gamesave_store.py`): owner at `
 ### 20k. `/exec` + `/privacy` (Google OAuth verification)
 
 Public, no nav, no CRT fx (`routes_legal.py`, `templates/exec_about.html` + `privacy.html`, `web/legal.css` on the `.doc-card` theme). The Google sign-in behind `gcal.py` is an OAuth app named **EXEC**; leaving *Testing* (7-day refresh tokens, §3a) and passing brand verification needs a homepage that names the app and its purpose plus a privacy policy at a different URL. Google rejected `https://wai-lau.net` as both on 2026-12-01. Console: homepage `https://wai-lau.net/exec`, privacy `https://wai-lau.net/privacy`. **The privacy copy states what `gcal.py` reads (fields, 300-char description), that it only inserts events, and that event data goes to Anthropic: change the code, change the page.** Pinned by `tests/test_legal_pages.py`.
+
+### 20l. `/oc`
+
+opencode on Wai's desktop.
+
+Owner-only (`routes_oc.py`, all on `protected`; pinned by `tests/test_oc_routes.py`). Drives
+`opencode serve` on the desktop from the phone, the way Claude Code's remote control drives a
+desktop session. **No new UI**: `templates/oc.html` is the `/mtg` shell (chat css, `chat-dom.js`,
+`typewriter.js`, `mtg.css`), `web/oc.js` swaps the MTG extras for session commands (`/new`,
+`/sessions`, `/resume N`, `/stop`). The session id lives in localStorage (`oc.session`), so a
+reload continues the session and replays its history.
+
+Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
+SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge
+`172.17.0.1:8133`; the container reaches it at `OC_URL`. Optional `OC_PASSWORD` in `.env` =
+the desktop's `OPENCODE_SERVER_PASSWORD` (Basic auth, user `opencode`).
+
+A turn (`oc_client.stream_turn`): open `GET /event`, then `POST /session/{id}/message`
+(synchronous; returns the finished reply). `_EventFilter` turns part events for that session into
+text deltas and one line per finished tool; parts whose message role is not yet known are held,
+so the user's own prompt never echoes as the reply. If `/event` fails the POST's reply still
+lands. Keepalive comments every 15s beat nginx's 60s read timeout. Built against opencode's
+classic server API without a live desktop to probe (2026-12-11): if the desktop runs the newer
+`/api/...` surface, `oc_client.py` is the one file to change.
+
