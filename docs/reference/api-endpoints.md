@@ -108,7 +108,8 @@ Every API route, one line each. Indexed from CLAUDE.md and
   malformed body; **413 over 64KB**).
 - DELETE `/api/gamesave/{slot}`: Nightfall save slot delete (guest-or-full) — deletes the CALLER's
   own slot only.
-- GET `/api/oc/health`, `/api/oc/sessions`, `/api/oc/history?session=`; POST `/api/oc/abort`,
+- GET `/api/oc/health`, `/api/oc/sessions`, `/api/oc/history?session=`, GET/POST
+  `/api/oc/attached` (the session every device rejoins); POST `/api/oc/abort`,
   `/api/oc/chat` (SSE): **Owner-only.** opencode on Wai's desktop via the 8133 tunnel
   (`routes_oc.py`, `oc_client.py`). ARCHITECTURE.md §20l.
 - GET `/api/hosaka/voices`: Owner-only. Proxies the TTS upstream's `/v1/voices` list (empty list on

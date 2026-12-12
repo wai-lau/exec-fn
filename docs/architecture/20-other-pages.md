@@ -101,9 +101,11 @@ opencode on Wai's desktop.
 Owner-only (`routes_oc.py`, all on `protected`; pinned by `tests/test_oc_routes.py`). Drives
 `opencode serve` on the desktop from the phone, the way Claude Code's remote control drives a
 desktop session. **No new UI**: `templates/oc.html` is the `/mtg` shell (chat css, `chat-dom.js`,
-`typewriter.js`, `mtg.css`), `web/oc.js` swaps the MTG extras for session commands (`/new`,
-`/sessions`, `/resume N`, `/stop`). The session id lives in localStorage (`oc.session`), so a
-reload continues the session and replays its history.
+`typewriter.js`, `mtg.css`), `web/oc.js` swaps the MTG extras for `/new`, `/exit`, `/stop`.
+The attached session is server-side (`api/data/oc_attached.json`, `GET/POST /api/oc/attached`),
+so every device rejoins it on load and replays its history. `/exit`, or nothing to rejoin
+(none attached, or the session is gone), shows a tappable session list (`showPicker`,
+`web/oc.css`): newest first with its age, plus `+ new session`.
 
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
 SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge

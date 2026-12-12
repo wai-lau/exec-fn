@@ -1,12 +1,11 @@
 // /oc: drive opencode on Wai's desktop. The /mtg chat shell (same template
 // shape, chat-dom.js, typewriter.js), talking to /api/oc/* (routes_oc.py).
-// The session id lives in localStorage so every device and reload continues
-// the same opencode session, like Claude Code's remote control.
+// The attached session lives on the server (/api/oc/attached), so every
+// device and reload rejoins the same opencode session, like Claude Code's
+// remote control. Detached (/exit, or nothing to rejoin): a tappable list.
 const OC_TYPE_SPEED = 5;
-const OC_KEY = 'oc.session';
 let streaming = false;
-let ocSession = localStorage.getItem(OC_KEY) || '';
-let ocListed = [];
+let ocSession = '';
 
 const terminal = document.getElementById('terminal');
 const _inputBar = document.getElementById('input-bar');
@@ -45,42 +44,82 @@ function toolLine(t) {
 }
 
 function setSession(id) {
+  if ((id || '') === ocSession) return;
   ocSession = id || '';
-  if (ocSession) localStorage.setItem(OC_KEY, ocSession);
-  else localStorage.removeItem(OC_KEY);
+  fetch('/api/oc/attached', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({session_id: ocSession || null}),
+  });
 }
 
+// Replay a session's transcript. False when the session is gone.
 async function loadHistory() {
-  if (!ocSession) return;
+  if (!ocSession) return false;
   const r = await fetch('/api/oc/history?session=' + encodeURIComponent(ocSession));
-  if (r.status === 404 || r.status === 400) { setSession(''); return; }
-  if (!r.ok) return;
+  if (r.status === 404 || r.status === 400) return false;
+  if (!r.ok) return true;  // desktop hiccup: stay attached
   for (const m of await r.json()) {
     for (const t of m.tools || []) addMsg('sys', toolLine(t));
     if (m.text) addMsg(m.role, m.text);
   }
+  return true;
 }
 
-async function listSessions() {
-  const r = await fetch('/api/oc/sessions');
-  if (!r.ok) { addMsg('sys', '[ desktop offline ]'); return; }
-  ocListed = (await r.json()).slice(0, 10);
-  if (!ocListed.length) { addMsg('sys', '[ no sessions ]'); return; }
-  const rows = ocListed.map((s, i) =>
-    `${i + 1}. ${s.title || s.id}${s.id === ocSession ? ' (current)' : ''}`);
-  addMsg('sys', rows.join('\n') + '\n/resume N to switch');
+async function attach(id) {
+  terminal.textContent = '';
+  setSession(id);
+  if (!(await loadHistory())) {
+    setSession('');
+    await showPicker('[ that session is gone ]');
+    return;
+  }
+  addMsg('sys', '[ attached. /exit to detach ]');
+}
+
+function pickerButton(label, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'oc-pick';
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+// "5m" / "3h" / "2d": tells same-titled sessions apart.
+function ago(ms) {
+  const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (min < 60) return min + 'm';
+  if (min < 1440) return Math.round(min / 60) + 'h';
+  return Math.round(min / 1440) + 'd';
+}
+
+// The tappable session list: newest first, plus a fresh session.
+async function showPicker(note) {
+  const box = addMsg('sys', note || '[ sessions ]');
+  const r = await fetch('/api/oc/sessions').catch(() => null);
+  if (!r || !r.ok) { box.textContent = '[ desktop offline ]'; return; }
+  const list = document.createElement('div');
+  list.className = 'oc-picker';
+  list.appendChild(pickerButton('+ new session', () => {
+    terminal.textContent = '';
+    addMsg('sys', '[ new session: type to start ]');
+  }));
+  for (const s of (await r.json()).slice(0, 15)) {
+    const label = (s.title || s.id) + (s.updated ? ' · ' + ago(s.updated) : '');
+    list.appendChild(pickerButton(label, () => attach(s.id)));
+  }
+  box.after(list);
+  terminal.scrollTop = terminal.scrollHeight;
 }
 
 async function runCommand(text) {
-  const [cmd, arg] = text.split(/\s+/);
-  if (cmd === '/new') {
-    setSession(''); terminal.textContent = ''; addMsg('sys', '[ new session ]');
-  } else if (cmd === '/sessions') {
-    await listSessions();
-  } else if (cmd === '/resume') {
-    const s = ocListed[parseInt(arg, 10) - 1];
-    if (!s) { addMsg('sys', '[ run /sessions first, then /resume N ]'); return; }
-    setSession(s.id); terminal.textContent = ''; await loadHistory();
+  const [cmd] = text.split(/\s+/);
+  if (cmd === '/exit' || cmd === '/sessions') {
+    setSession('');
+    terminal.textContent = '';
+    await showPicker();
+  } else if (cmd === '/new') {
+    setSession(''); terminal.textContent = ''; addMsg('sys', '[ new session: type to start ]');
   } else if (cmd === '/stop') {
     if (!ocSession) return;
     await fetch('/api/oc/abort', {
@@ -89,7 +128,7 @@ async function runCommand(text) {
     });
     addMsg('sys', '[ stop sent ]');
   } else {
-    addMsg('sys', '[ commands: /new /sessions /resume N /stop ]');
+    addMsg('sys', '[ commands: /new /exit /stop ]');
   }
 }
 
@@ -214,8 +253,11 @@ document.addEventListener('pointerdown', function onFirst(e) {
 (async () => {
   const h = await fetch('/api/oc/health').then(r => r.json()).catch(() => ({ok: false}));
   if (!h.ok) addMsg('sys', `[ ${h.detail || 'desktop offline'} ]`);
-  else await loadHistory();
-  if (!terminal.children.length) addMsg('sys', '[ opencode on desktop. /sessions to resume one ]');
+  else {
+    const a = await fetch('/api/oc/attached').then(r => r.json()).catch(() => ({}));
+    if (a.id) await attach(a.id);
+    else await showPicker();
+  }
   _msgInput.focus();
   renderCaret();
   requestAnimationFrame(() => { syncInputH(); terminal.scrollTop = terminal.scrollHeight; });

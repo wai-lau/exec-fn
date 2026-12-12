@@ -157,3 +157,11 @@ def test_password_file_is_read_per_request(tmp_path, monkeypatch):
     assert oc_client._headers() == {}
     f.write_text("s3cret\n")
     assert oc_client._headers()["Authorization"].startswith("Basic ")
+
+
+def test_attached_reads_and_rejects_bad_ids(client, admin_headers):
+    # Read-only + a rejected write: a real attach would move Wai's live session.
+    r = client.get("/api/oc/attached", headers=admin_headers)
+    assert r.status_code == 200 and "id" in r.json()
+    bad = client.post("/api/oc/attached", json={"session_id": "../x"}, headers=admin_headers)
+    assert bad.status_code == 400
