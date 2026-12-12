@@ -129,8 +129,11 @@ async def abort(session_id: str) -> bool:
 class _EventFilter:
     """Turns opencode /event payloads for ONE session into page frames.
 
-    Text parts arrive as repeated message.part.updated events carrying the
-    part's whole text so far; this emits only the new suffix. A part's message
+    Text streams as message.part.delta events (opencode 1.19: partID, field,
+    delta; no part type, and reasoning deltas also say field "text"), with
+    message.part.updated carrying the part's type first and its whole text at
+    the end; older servers send only the repeated updates. Either way this
+    emits only text not yet sent. A part's message
     role comes from message.updated, which can arrive after the part: parts of a
     message whose role is not yet known wait, so the user's own prompt (also a
     text part) is never echoed back as the reply."""
@@ -141,6 +144,7 @@ class _EventFilter:
         self.pending: dict[str, list] = {}
         self.sent: dict[str, int] = {}
         self.tools_done: set[str] = set()
+        self.part_types: dict[str, str] = {}
         self.streamed = False
 
     def feed(self, ev: dict) -> list[dict]:
@@ -158,12 +162,28 @@ class _EventFilter:
             part = props.get("part") or {}
             if part.get("sessionID") != self.sid:
                 return []
+            self.part_types[part.get("id") or ""] = part.get("type") or ""
             mid = part.get("messageID") or ""
             if mid not in self.roles:
                 self.pending.setdefault(mid, []).append(part)
                 return []
             return self._part(part)
+        if kind == "message.part.delta":
+            return self._delta(props)
         return []
+
+    def _delta(self, props: dict) -> list[dict]:
+        """A text delta for a part already known to be assistant text; any
+        other delta waits for that part's full message.part.updated."""
+        pid, delta = props.get("partID") or "", props.get("delta")
+        if (props.get("sessionID") != self.sid or props.get("field") != "text"
+                or not isinstance(delta, str) or not delta
+                or self.part_types.get(pid) != "text"
+                or self.roles.get(props.get("messageID")) != "assistant"):
+            return []
+        self.sent[pid] = self.sent.get(pid, 0) + len(delta)
+        self.streamed = True
+        return [{"type": "text", "delta": delta}]
 
     def _part(self, part: dict) -> list[dict]:
         if self.roles.get(part.get("messageID")) != "assistant":

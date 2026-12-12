@@ -109,7 +109,12 @@ A turn (`oc_client.stream_turn`): open `GET /event`, then `POST /session/{id}/me
 (synchronous; returns the finished reply). `_EventFilter` turns part events for that session into
 text deltas and one line per finished tool; parts whose message role is not yet known are held,
 so the user's own prompt never echoes as the reply. If `/event` fails the POST's reply still
-lands. Keepalive comments every 15s beat nginx's 60s read timeout. Built against opencode's
-classic server API without a live desktop to probe (2026-12-11): if the desktop runs the newer
-`/api/...` surface, `oc_client.py` is the one file to change.
+lands. Keepalive comments every 15s beat nginx's 60s read timeout. Probed live on opencode 1.19.5
+(2026-12-11): the classic paths still answer beside the newer `/api/...` surface, and assistant
+text streams as `message.part.delta` (partID + delta, no part type; reasoning deltas look the
+same), so the filter takes a part's type from its earlier `message.part.updated`.
+
+Desktop side: `qwen serve` (mates) runs `opencode serve` inside the qwen bwrap sandbox, same
+config and session database as the TUI; `qwen attach` makes the desktop TUI a client of it, so
+the TUI and /oc share one live session (`oc-box/README.md`).
 

@@ -92,6 +92,32 @@ def test_filter_never_echoes_the_user_prompt_even_if_part_comes_first():
     assert f.feed(_msg("m2", "assistant")) == [{"type": "text", "delta": "answer"}]
 
 
+def _delta(mid, pid, delta, sid="ses_1"):
+    return {"type": "message.part.delta", "properties": {
+        "sessionID": sid, "messageID": mid, "partID": pid, "field": "text", "delta": delta}}
+
+
+def test_filter_streams_text_deltas_and_skips_reasoning_deltas():
+    # opencode 1.19 streams text as message.part.delta (no part type on it); the part's
+    # type comes from its earlier message.part.updated. Reasoning deltas also say "text".
+    f = oc_client._EventFilter("ses_1")
+    f.feed(_msg("m2", "assistant"))
+    assert f.feed(_part("m2", "r1", "", type="reasoning")) == []
+    assert f.feed(_delta("m2", "r1", "thinking")) == []
+    assert f.feed(_part("m2", "p1", "")) == []
+    assert f.feed(_delta("m2", "p1", "Hi")) == [{"type": "text", "delta": "Hi"}]
+    assert f.feed(_delta("m2", "p1", ".")) == [{"type": "text", "delta": "."}]
+    assert f.feed(_part("m2", "p1", "Hi.")) == []  # the final update repeats nothing
+    assert f.feed(_delta("m2", "p1", "x", sid="ses_2")) == []
+
+
+def test_filter_delta_for_unknown_part_waits_for_its_full_update():
+    f = oc_client._EventFilter("ses_1")
+    assert f.feed(_delta("m2", "p1", "Hi")) == []  # role and part type not known yet
+    f.feed(_msg("m2", "assistant"))
+    assert f.feed(_part("m2", "p1", "Hi.")) == [{"type": "text", "delta": "Hi."}]
+
+
 def test_filter_ignores_other_sessions():
     f = oc_client._EventFilter("ses_1")
     f.feed(_msg("m9", "assistant", sid="ses_2"))
