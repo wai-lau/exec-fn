@@ -22,6 +22,7 @@ import asyncio
 import base64
 import json
 import os
+from pathlib import Path
 import re
 
 import httpx
@@ -29,7 +30,19 @@ import httpx
 _OC_URL = os.environ.get("OC_URL", "http://172.17.0.1:8133").rstrip("/")
 # opencode's own server password (OPENCODE_SERVER_PASSWORD on the desktop);
 # Basic auth, user "opencode". Unset on both ends = no header sent.
-_OC_PASSWORD = os.environ.get("OC_PASSWORD", "")
+# The password file (gitignored data dir) is read per request, so dropping it in
+# takes effect at once: an env var only lands when the container is recreated.
+_OC_PASSWORD_FILE = Path(__file__).resolve().parent / "data" / "oc_password"
+
+
+def _password() -> str:
+    env = os.environ.get("OC_PASSWORD", "")
+    if env:
+        return env
+    try:
+        return _OC_PASSWORD_FILE.read_text().strip()
+    except OSError:
+        return ""
 _CONNECT_TIMEOUT = 3.0
 _KEEPALIVE_S = 15.0  # nginx drops a silent proxied response at 60s
 
@@ -42,9 +55,10 @@ def valid_id(value: str) -> bool:
 
 
 def _headers() -> dict:
-    if not _OC_PASSWORD:
+    pw = _password()
+    if not pw:
         return {}
-    tok = base64.b64encode(f"opencode:{_OC_PASSWORD}".encode()).decode()
+    tok = base64.b64encode(f"opencode:{pw}".encode()).decode()
     return {"Authorization": f"Basic {tok}"}
 
 

@@ -13,7 +13,9 @@
 1. Copy both units to `~/.config/systemd/user/`; set `WorkingDirectory` in
    `opencode-serve.service` to the repo whose Qwen sessions /oc should drive.
 2. Optional password: put `OPENCODE_SERVER_PASSWORD=...` in `~/.config/qwen/serve.env`
-   (mode 600) and the same value as `OC_PASSWORD=...` in the droplet's `.env`.
+   (mode 600) and the same value, alone, in the droplet's `/exec-fn/api/data/oc_password`
+   (gitignored, mode 600; read per request, no restart). `OC_PASSWORD` in `.env` also works
+   but needs the container recreated.
 3. `systemctl --user daemon-reload && systemctl --user enable --now opencode-serve oc-tunnel`
 4. Check: `curl -s 127.0.0.1:4096/session` on the home box answers JSON; then
    `https://wai-lau.net/oc` stops saying "desktop offline".

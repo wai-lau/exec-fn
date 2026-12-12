@@ -148,3 +148,12 @@ def test_to_history_keeps_text_and_tools_drops_reasoning():
         {"role": "user", "text": "hi", "tools": []},
         {"role": "assistant", "text": "done", "tools": [{"name": "read", "summary": "/a"}]},
     ]
+
+
+def test_password_file_is_read_per_request(tmp_path, monkeypatch):
+    monkeypatch.delenv("OC_PASSWORD", raising=False)
+    f = tmp_path / "oc_password"
+    monkeypatch.setattr(oc_client, "_OC_PASSWORD_FILE", f)
+    assert oc_client._headers() == {}
+    f.write_text("s3cret\n")
+    assert oc_client._headers()["Authorization"].startswith("Basic ")
