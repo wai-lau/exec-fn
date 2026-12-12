@@ -126,6 +126,15 @@ appears only in the replay after the turn. Every turn appends one line to the gi
 `api/data/oc_turns.log` (`chat`/`follow`, session, seconds, frames, `done`/`error`/`client gone`;
 never the prompt), the evidence for the next "it showed nothing".
 
+**Compaction is not a reply.** When a session's context fills, opencode appends an empty user turn
+(a `compaction` part) and an assistant summary (`summary: true`, `mode: compaction`), and stays
+busy while the local model writes it (4+ minutes on a 338-message session, 2026-12-12).
+`oc_client._role` gives those their own role, so the live stream and the replay skip them, and the
+page shows `[ compacting the session (it got long) ]` instead (a `note` frame). Trap: ordinary
+user turns carry `summary` as an OBJECT (`{"diffs": []}`), so only `summary is True` counts.
+While the page is only following (a rejoin, not its own prompt) the composer stays open: a new
+prompt ends the follow and sends, and opencode queues it behind the busy work.
+
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
 SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge
 `172.17.0.1:8133`; the container reaches it at `OC_URL`. Password:

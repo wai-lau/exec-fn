@@ -113,14 +113,36 @@ def text_of(parts: list) -> str:
                    if p.get("type") == "text" and not p.get("synthetic"))
 
 
+_COMPACTING = {"type": "note", "text": "compacting the session (it got long)"}
+
+
+def _role(info: dict) -> str:
+    """A message's role, with opencode's compaction summary (an assistant
+    message written when the context fills) as its own role: it is
+    bookkeeping, never a reply to show (2026-12-12: one ran 4+ minutes)."""
+    # summary is True only on the compaction reply; user turns carry a
+    # summary OBJECT ({"diffs": [...]}) and are ordinary prompts.
+    if info.get("summary") is True or info.get("mode") == "compaction":
+        return "compaction"
+    return info.get("role") or ""
+
+
+def compacting(messages: list) -> bool:
+    """Whether the session's newest message is an unfinished compaction."""
+    info = ((messages or [{}])[-1].get("info")) or {}
+    return _role(info) == "compaction" and not (info.get("time") or {}).get("completed")
+
+
 def to_history(messages: list) -> list:
     """opencode's [{info, parts}] as [{role, text, tools:[{name, summary}]}]."""
     out = []
     for m in messages or []:
         info, parts = m.get("info") or {}, m.get("parts") or []
-        role = info.get("role")
+        role = _role(info)
         if role not in ("user", "assistant"):
             continue
+        if all(p.get("type") == "compaction" for p in parts):
+            continue  # the empty user turn that asks for a compaction
         tools = [{"name": p.get("tool") or "", "summary": tool_summary(p)}
                  for p in parts if p.get("type") == "tool"]
         out.append({"role": role, "text": text_of(parts), "tools": tools})
@@ -170,6 +192,7 @@ class _EventFilter:
         self.tools_done: set[str] = set()
         self.part_types: dict[str, str] = {}
         self.rejoined: set[str] = set()
+        self.noted = False  # the compaction note goes out once
         self.streamed = False
 
     def seed(self, messages: list) -> None:
@@ -179,7 +202,7 @@ class _EventFilter:
         text streamed before the rejoin is lost to the live view."""
         for m in messages or []:
             info = m.get("info") or {}
-            self.roles[info.get("id") or ""] = info.get("role") or ""
+            self.roles[info.get("id") or ""] = _role(info)
             for part in m.get("parts") or []:
                 pid = part.get("id") or ""
                 self.part_types[pid] = part.get("type") or ""
@@ -195,7 +218,7 @@ class _EventFilter:
             info = props.get("info") or {}
             if info.get("sessionID") != self.sid or not info.get("id"):
                 return []
-            self.roles[info["id"]] = info.get("role") or ""
+            self.roles[info["id"]] = _role(info)
             out = []
             for part in self.pending.pop(info["id"], []):
                 out += self._part(part)
@@ -204,6 +227,9 @@ class _EventFilter:
             part = props.get("part") or {}
             if part.get("sessionID") != self.sid:
                 return []
+            if part.get("type") == "compaction" and not self.noted:
+                self.noted = True
+                return [dict(_COMPACTING)]
             self.part_types[part.get("id") or ""] = part.get("type") or ""
             mid = part.get("messageID") or ""
             if mid not in self.roles:
@@ -344,6 +370,9 @@ async def follow_turn(session_id: str):
                 r = await client.get(f"/session/{session_id}/message")
                 r.raise_for_status()
                 filt.seed(r.json())
+                if compacting(r.json()):
+                    filt.noted = True
+                    yield _frame(dict(_COMPACTING))
                 watch = asyncio.create_task(_until_idle(client, session_id))
                 async for frame in _relay_until(watch, q):
                     yield frame
