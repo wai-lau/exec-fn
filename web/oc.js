@@ -6,6 +6,11 @@
 const OC_TYPE_SPEED = 5;
 let streaming = false;
 let ocSession = '';
+let ocCtrl = null;  // aborts the live turn's fetch when it has gone dead
+let hiddenAt = 0;
+// The server sends a keepalive every 15s (oc_client._KEEPALIVE_S), so this
+// long with no byte means the stream is dead, not slow.
+const OC_DEAD_MS = 40000;
 
 const terminal = document.getElementById('terminal');
 const _inputBar = document.getElementById('input-bar');
@@ -194,6 +199,7 @@ async function readFrames(r, st) {
   while (true) {
     const {done, value} = await reader.read();
     if (done) break;
+    st.lastByte = Date.now();
     buf += dec.decode(value, {stream: true});
     const lines = buf.split('\n');
     buf = lines.pop();
@@ -220,10 +226,16 @@ async function streamResponse(text) {
     });
   };
   startWait(st);
+  ocCtrl = new AbortController();
+  st.lastByte = Date.now();
+  const watchdog = setInterval(() => {
+    if (Date.now() - st.lastByte > OC_DEAD_MS) ocCtrl.abort();
+  }, 5000);
+  let lost = false;
   try {
     const r = await fetch('/api/oc/chat', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({text, session_id: ocSession || null}),
+      body: JSON.stringify({text, session_id: ocSession || null}), signal: ocCtrl.signal,
     });
     if (!r.ok) throw new Error(await r.text());
     await readFrames(r, st);
@@ -235,10 +247,43 @@ async function streamResponse(text) {
     for (const e of st.errors) addMsg('sys', '[ error: ' + e + ' ]');
   } catch (e) {
     cur.remove();
-    div.textContent = '[error: ' + e.message + ']';
+    // A dropped stream (aborted above, or iOS killing it in the background)
+    // loses only the live view: opencode keeps working, so catch up instead.
+    lost = !!ocSession;
+    if (!lost) div.textContent = '[error: ' + e.message + ']';
   }
+  clearInterval(watchdog);
   stopWait(st);
   streaming = false;
+  if (lost) await resync();
+}
+
+// iOS freezes a backgrounded page's fetch and may never wake it (2026-12-12:
+// replies landed in opencode while the phone showed nothing). On return, drop
+// the live stream and catch up from opencode itself.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (streaming && ocCtrl && Date.now() - hiddenAt > 3000) ocCtrl.abort();
+});
+
+async function ocBusy() {
+  const r = await fetch('/api/oc/status?session=' + encodeURIComponent(ocSession))
+    .catch(() => null);
+  return !!(r && r.ok && (await r.json()).busy);
+}
+
+// Wait out the turn opencode is still working, then replay the session.
+async function resync() {
+  streaming = true;
+  const note = addMsg('sys', '[ reconnecting ]');
+  const t0 = Date.now();
+  while (ocSession && await ocBusy()) {
+    note.textContent = `[ opencode working · ${Math.round((Date.now() - t0) / 1000)}s ]`;
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  streaming = false;
+  if (ocSession) await attach(ocSession);
+  else note.remove();
 }
 
 const _caret = chatCaret(_msgInput, document.getElementById('input-pre'),

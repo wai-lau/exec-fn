@@ -5,6 +5,7 @@ behind it, so reaching these routes is reaching that shell. Never move a
 route to guest_protected. Pinned by tests/test_oc_routes.py.
 Client + topology: oc_client.py. ARCHITECTURE.md §20 (/oc)."""
 import json
+import time
 from pathlib import Path
 
 import httpx
@@ -19,6 +20,11 @@ _MAX_PROMPT = 32_000
 # The session /oc is attached to, shared by every device (Claude Code's remote
 # control follows one session, not one per browser). Gitignored data dir.
 _ATTACHED = Path(__file__).resolve().parent / "data" / "oc_attached.json"
+# One line per /api/oc/chat turn (never the prompt): how long, how many frames,
+# how it ended. Evidence for "the page showed nothing" (2026-12-12: the replies
+# had landed in opencode, so the break was between here and the phone).
+_TURN_LOG = _ATTACHED.with_name("oc_turns.log")
+_TURN_LOG_MAX = 256_000
 
 
 def _read_attached() -> str:
@@ -27,6 +33,33 @@ def _read_attached() -> str:
     except (OSError, ValueError, AttributeError):
         return ""
     return sid if oc_client.valid_id(sid) else ""
+
+
+def _log_turn(sid: str | None, secs: float, frames: int, end: str) -> None:
+    try:
+        if _TURN_LOG.exists() and _TURN_LOG.stat().st_size > _TURN_LOG_MAX:
+            _TURN_LOG.replace(_TURN_LOG.with_suffix(".log.1"))
+        with _TURN_LOG.open("a") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} session={sid or 'new'} "
+                    f"secs={secs:.0f} frames={frames} end={end}\n")
+    except OSError:
+        pass  # the log is evidence, never a reason to fail a turn
+
+
+async def _logged_turn(sid: str | None, frames):
+    """Pass frames through; log the turn when it ends, however it ends."""
+    t0, n, end = time.monotonic(), 0, "done"
+    try:
+        async for frame in frames:
+            n += 1
+            if b'"type": "error"' in frame:
+                end = "error"
+            yield frame
+    except BaseException:  # GeneratorExit / CancelledError: the client left
+        end = "client gone"
+        raise
+    finally:
+        _log_turn(sid, time.monotonic() - t0, n, end)
 
 
 @protected.get("/oc", response_class=HTMLResponse)
@@ -55,6 +88,16 @@ async def oc_history(session: str):
         return await oc_client.history(session)
     except httpx.HTTPStatusError as e:
         return JSONResponse({"detail": "unknown session"}, status_code=e.response.status_code)
+    except httpx.HTTPError:
+        return JSONResponse({"detail": "desktop offline"}, status_code=503)
+
+
+@protected.get("/api/oc/status")
+async def oc_status(session: str):
+    if not oc_client.valid_id(session):
+        raise HTTPException(400, "bad session id")
+    try:
+        return {"busy": await oc_client.busy(session)}
     except httpx.HTTPError:
         return JSONResponse({"detail": "desktop offline"}, status_code=503)
 
@@ -101,7 +144,7 @@ async def oc_chat(request: Request):
     if sid and not oc_client.valid_id(sid):
         raise HTTPException(400, "bad session id")
     return StreamingResponse(
-        oc_client.stream_turn(sid, text),
+        _logged_turn(sid, oc_client.stream_turn(sid, text)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

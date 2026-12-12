@@ -134,6 +134,16 @@ async def history(session_id: str) -> list:
         return to_history(r.json())
 
 
+async def busy(session_id: str) -> bool:
+    """Whether opencode is still working a turn in this session. Idle
+    sessions are absent from /session/status; busy ones read {"type": "busy"}."""
+    async with _client() as c:
+        r = await c.get("/session/status")
+        r.raise_for_status()
+        state = (r.json() or {}).get(session_id) or {}
+    return bool(state) and state.get("type") != "idle"
+
+
 async def abort(session_id: str) -> bool:
     async with _client() as c:
         r = await c.post(f"/session/{session_id}/abort")

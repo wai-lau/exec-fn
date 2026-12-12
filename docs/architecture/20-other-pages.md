@@ -113,6 +113,14 @@ each tool line an `[ opencode working · Ns ]` count starts until the reply's te
 (`web/kb-debug.js`), for chasing the iOS gap between the composer and the keyboard from a
 phone screenshot.
 
+**A dropped stream only loses the live view** (2026-12-12: two replies landed in opencode while
+the phone showed nothing, and a 100s silent turn streamed fine through nginx, so the break was
+the phone's side). The page aborts the turn's fetch when it gets no byte for 40s (the server
+keeps alive every 15s) or when it comes back from the background after 3s+, then polls
+`/api/oc/status` while opencode is busy and replays the session. Every turn appends one line to
+the gitignored `api/data/oc_turns.log` (session, seconds, frames, `done`/`error`/`client gone`;
+never the prompt), the evidence for the next "it showed nothing".
+
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
 SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge
 `172.17.0.1:8133`; the container reaches it at `OC_URL`. Password:
