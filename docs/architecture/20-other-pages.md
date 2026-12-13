@@ -135,6 +135,11 @@ user turns carry `summary` as an OBJECT (`{"diffs": []}`), so only `summary is T
 While the page is only following (a rejoin, not its own prompt) the composer stays open: a new
 prompt ends the follow and sends, and opencode queues it behind the busy work.
 
+**The transcript follows new output only while the reader is at its bottom** (owner ask,
+2026-12-12): `toBottom()` scrolls only when `stick`; a touch or upward wheel unsticks at once
+(the typer's next tick would yank it back and cancel iOS momentum), `touchend`/`scroll` recompute
+it (within 40px of the end re-sticks), and sending or tapping the composer forces the end.
+
 Topology: same idiom as hosaka (§4a). `opencode serve` binds the desktop's loopback `:4096`; an
 SSH reverse tunnel (`oc-box/oc-tunnel.service`) binds it on the droplet's docker bridge
 `172.17.0.1:8133`; the container reaches it at `OC_URL`. Password:
