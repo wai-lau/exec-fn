@@ -15,6 +15,23 @@ let hiddenAt = 0;
 const OC_DEAD_MS = 40000;
 
 const terminal = document.getElementById('terminal');
+// Follow new output only while the reader is at the bottom: scrolling up
+// mid-reply stays put (owner ask, 2026-12-12); back at the bottom re-sticks.
+let stick = true;
+function atBottom() {
+  return terminal.scrollHeight - terminal.scrollTop - terminal.clientHeight < 40;
+}
+terminal.addEventListener('scroll', () => { stick = atBottom(); }, { passive: true });
+// A finger or wheel on the transcript lets go at once: the typer's next tick
+// would otherwise yank it back (and cancel iOS momentum) before 'scroll' fires.
+terminal.addEventListener('touchstart', () => { stick = false; }, { passive: true });
+terminal.addEventListener('touchend', () => { stick = atBottom(); }, { passive: true });
+terminal.addEventListener('wheel', (e) => { if (e.deltaY < 0) stick = false; },
+                          { passive: true });
+function toBottom(force) {
+  if (force) stick = true;
+  if (stick) terminal.scrollTop = terminal.scrollHeight;
+}
 const _inputBar = document.getElementById('input-bar');
 const _msgInput = document.getElementById('msg-input');
 function syncInputH() {
@@ -42,7 +59,7 @@ function addMsg(role, text) {
     div.textContent = text;
   }
   terminal.appendChild(div);
-  terminal.scrollTop = terminal.scrollHeight;
+  toBottom();
   return div;
 }
 
@@ -73,7 +90,9 @@ async function loadHistory() {
 }
 
 async function attach(id) {
+  const keep = !stick && terminal.scrollTop;  // a re-attach mid-read keeps the place
   terminal.textContent = '';
+  stick = !keep;
   setSession(id);
   if (!(await loadHistory())) {
     setSession('');
@@ -81,6 +100,7 @@ async function attach(id) {
     return;
   }
   addMsg('sys', '[ attached. /exit to detach ]');
+  if (keep) terminal.scrollTop = keep;
 }
 
 function pickerButton(label, onClick) {
@@ -116,7 +136,7 @@ async function showPicker(note) {
     list.appendChild(pickerButton(label, () => attach(s.id)));
   }
   box.after(list);
-  terminal.scrollTop = terminal.scrollHeight;
+  toBottom(true);
 }
 
 async function runCommand(text) {
@@ -154,6 +174,7 @@ async function sendMsg() {
   syncInputH();
   _msgInput.focus();
   if (text.startsWith('/')) { await runCommand(text); return; }
+  stick = true;  // sending is a return to the conversation's end
   addMsg('user', text);
   await streamResponse(text);
 }
@@ -232,7 +253,7 @@ async function runStream(url, init, waitLabel) {
       twGuess(st.tw, (shown) => {
         body.innerHTML = renderText(shown);
         (body.lastElementChild || body).appendChild(cur);
-        terminal.scrollTop = terminal.scrollHeight;
+        toBottom();
       }, { speed: OC_TYPE_SPEED, onDone: resolve }).start();
     });
   };
@@ -315,7 +336,7 @@ _msgInput.addEventListener('blur', () => { _inputCursor.style.display = 'none'; 
 _msgInput.addEventListener('focus', () => {
   _inputCursor.style.display = '';
   renderCaret();
-  requestAnimationFrame(() => { terminal.scrollTop = terminal.scrollHeight; });
+  requestAnimationFrame(() => toBottom(true));
 });
 _msgInput.addEventListener('keyup', renderCaret);
 _msgInput.addEventListener('click', renderCaret);
@@ -350,5 +371,5 @@ document.addEventListener('pointerdown', function onFirst(e) {
   }
   _msgInput.focus();
   renderCaret();
-  requestAnimationFrame(() => { syncInputH(); terminal.scrollTop = terminal.scrollHeight; });
+  requestAnimationFrame(() => { syncInputH(); toBottom(true); });
 })();
