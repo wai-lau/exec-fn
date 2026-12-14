@@ -7,7 +7,7 @@
 ```mermaid
 flowchart LR
   bg["cyber-bg<br/>phosphor tint<br/>static"] -->
-    lines["cyber-lines<br/>scanlines, plain alpha<br/>static"]
+    lines["cyber-lines<br/>scanlines, hard-light<br/>static"]
   lines --> crt["cyber-crt<br/>brightness/contrast<br/>cached"]
   crt --> scan["cyber-scan<br/>sweep, 7s<br/>ANIMATED, last"]
 ```
@@ -15,12 +15,12 @@ flowchart LR
 | Layer | What it is |
 |---|---|
 | `.cyber-bg` | phosphor tint — `--cat-social` dialled TOWARDS WHITE (`calc()` on its channels: saturation −40, lightness +25; no new literal) as 4px-period stripes peaking in the gaps between the black lines @ 0.45, plus a centre glow @ 0.06. Static. |
-| `.cyber-lines` | **static black scanlines**: `--bg-hsl` @ 0.45, plain alpha, a hard 1-unit line every 2 units. Notes below. |
+| `.cyber-lines` | **static black scanlines**: `--bg-hsl` @ 0.45, `hard-light`, a hard 1-unit line every 2 units. Notes below. |
 | `.cyber-crt` | **phosphor punch** — `backdrop-filter: brightness(0.85) contrast(1.5)` over the static composite, under the sweep. |
 
-**`.cyber-lines` notes.** No blend mode since 2026-12-14 (was `hard-light`, the last blend layer).
-On pure black, hard-light is multiply-by-zero, so plain alpha gives the same pixels; the blend
-only cost frame time whenever anything under it moved (archaeology §10). Each line is exactly
+**`.cyber-lines` notes.** The ONE blend layer left. Plain alpha should give the same pixels on
+pure black, but on a real GPU screen the glows banded into steps without it (tried and reverted
+2026-12-14, archaeology §10): keep the blend. Each line is exactly
 1px (owner rule, 2026-11-28; was a soft triangle ramp, kept then because a hard stop aliased into
 moiré). Moiré-safe now because one unit is a whole number of device pixels (10b). After bg so it
 re-blacks the line rows the tint lit.
