@@ -34,12 +34,13 @@ Cyberpunk fx — the shared CRT stack `_CRT_FX`, **five** fixed `pointer-events:
 
 
 
-**`.cyber-lines` lost `hard-light` (2026-12-14).** The landing wheel lagged while spinning. The line
-colour is `--bg-hsl`, pure black, and hard-light with a black top is multiply-by-zero, so plain
-alpha gives the same pixels (screenshot diff on `/` and `/login`: max 3/255, rounding). Spin frame,
-Chromium 1440x900, 4x CPU throttle, 4 interleaved rounds: **50ms → 16.7ms**. Measured and NOT the
-cause (reverted, neutral, 43 → 41ms in WebKit with the CRT stack hidden): writing the wheel's inline
-styles only on change, and swapping `.landing-copy`'s `container-type` + `cqw` for a `calc()`. What
-still costs in headless WebKit 430x932 (software, no GPU; spin median 284ms, 4 rounds): drop
-`.cyber-crt` → 102, per-item depth blur → 90, `.cyber-scan` → 146, the whole stack → 42. Each is a
-visible effect, so each is an owner call, and headless WebKit is not an iPhone GPU.
+**`.cyber-lines` keeps `hard-light` (tried dropping it 2026-12-14, reverted the same day).**
+Dropping the blend sped up a landing-wheel spin 3x in headless Chromium (50ms → 16.7ms a frame, 4x
+CPU throttle, 1440x900), and the math says it should look the same: the lines are pure black, and
+hard-light with a black top multiplies to black. Headless screenshots agreed (max 3/255 difference).
+On a real GPU screen Wai saw the glows band into steps. The blend layer changes how the stack is
+composited, and the contrast(1.4) punch above it stretches whatever steps the plain-alpha path
+leaves. Headless software screenshots cannot show this, so judge any change to this stack on a real
+screen. Also measured as NOT the spin cost (43 → 41ms in WebKit with the stack hidden): writing the
+wheel's inline styles only when they change, and replacing `.landing-copy`'s `container-type` +
+`cqw` with a `calc()`.

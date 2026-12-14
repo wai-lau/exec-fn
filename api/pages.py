@@ -35,7 +35,7 @@ _FAVICON = ('<link rel="icon" type="image/svg+xml" href="/exec-skull.svg?v=1">'
 # chrome.css). Shared by every page builder (_render_page, landing, graph) so the
 # layer set stays in one place. nightfall composes separately and never gets it.
 # ORDER MATTERS (same z, DOM order = paint order), bottom→top: cyber-bg (green
-# phosphor overlay) → cyber-lines (plain black alpha, re-blacks the rows the green
+# phosphor overlay) → cyber-lines (hard-light black, re-blacks the rows the green
 # tinted) → cyber-crt (backdrop-filter brightness/contrast punch on that static
 # composite — the CRT phosphor pop) → cyber-scan (the ONE animated layer, sweep
 # beam, plain alpha, painted ABOVE the punch). Keeping the sweep ABOVE it means the

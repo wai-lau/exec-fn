@@ -5,7 +5,7 @@
 
 /* Ambient CRT stack — injected on every page via _render_page as four fixed,
    pointer-events:none layers. Paint order (DOM order in _CRT_FX, all same z):
-   bg (phosphor overlay) → lines (black scanline gaps, plain alpha) → crt
+   bg (phosphor overlay) → lines (black scanline gaps, hard-light) → crt
    (brightness/contrast punch) → scan (sweep beam). The punch filters the static
    bg+lines+content composite; the ONLY animated layer (scan) sits ABOVE it so the
    punch's backdrop never animates and the compositor caches it. nightfall composes separately, never gets the
@@ -20,17 +20,10 @@
    aliased into moiré bands on zoom; crt-zoom.js now snaps --crt-u to a WHOLE
    number of device pixels (1 on a 1x screen, 3 on an iPhone, 1 device px at a
    fractional 125%/150% scale), so the hard edges land on the pixel grid and do
-   not beat against it. Pinch zoom is not compensated (see crt-zoom.js).
-   NO blend mode (was hard-light until 2026-12-14). The line colour is
-   --bg-hsl, pure black, and hard-light with a black top is multiply-by-zero:
-   black, then alpha-composited -- the same pixels as plain alpha (measured: max
-   3/255 difference, rounding). But a full-viewport blend layer re-blends the
-   whole screen whenever anything under it moves, so it cost every animation on
-   every page: spinning the landing wheel ran 50ms a frame with it, 17ms
-   without (Chromium, 4x CPU throttle, 1440x900). If --bg-hsl ever stops being
-   black, this stops being free -- re-check before giving it a blend back. */
+   not beat against it. Pinch zoom is not compensated (see crt-zoom.js). */
 .cyber-lines {
   position: fixed; inset: 0; width: 100vw; z-index: var(--z-modal); pointer-events: none;
+  mix-blend-mode: hard-light;
   background: repeating-linear-gradient(0deg,
     hsl(var(--bg-hsl) / 0.45) 0, hsl(var(--bg-hsl) / 0.45) var(--crt-u),
     transparent var(--crt-u), transparent calc(2 * var(--crt-u)));
@@ -44,7 +37,7 @@
    the whole screen to re-blend whenever anything under it changes, and three of
    them cost 3x baseline frame time. Plain alpha at the same 0.45 is visually
    near-identical on a black ground — the stripe contrast comes from the
-   black lines above (no blend layer is left in the stack since 2026-12-14).
+   hard-light lines above, which is the ONE blend layer left.
    Stripe alpha 0.45 -> 0.25 (2026-09-21): the green tint read heavy across
    every page. One step DOWN the snap scale, not a freehand value -- an
    off-scale alpha is lint-rejected, and rescaling these gradients is also
