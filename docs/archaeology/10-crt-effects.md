@@ -32,3 +32,14 @@ Cyberpunk fx — the shared CRT stack `_CRT_FX`, **five** fixed `pointer-events:
 
 ---
 
+
+
+**`.cyber-lines` lost `hard-light` (2026-12-14).** The landing wheel lagged while spinning. The line
+colour is `--bg-hsl`, pure black, and hard-light with a black top is multiply-by-zero, so plain
+alpha gives the same pixels (screenshot diff on `/` and `/login`: max 3/255, rounding). Spin frame,
+Chromium 1440x900, 4x CPU throttle, 4 interleaved rounds: **50ms → 16.7ms**. Measured and NOT the
+cause (reverted, neutral, 43 → 41ms in WebKit with the CRT stack hidden): writing the wheel's inline
+styles only on change, and swapping `.landing-copy`'s `container-type` + `cqw` for a `calc()`. What
+still costs in headless WebKit 430x932 (software, no GPU; spin median 284ms, 4 rounds): drop
+`.cyber-crt` → 102, per-item depth blur → 90, `.cyber-scan` → 146, the whole stack → 42. Each is a
+visible effect, so each is an owner call, and headless WebKit is not an iPhone GPU.
