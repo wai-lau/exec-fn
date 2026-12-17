@@ -22,3 +22,9 @@ Current design: [ARCHITECTURE.md §9](../architecture/09-landing-page.md).
 
 ---
 
+**Spin lag, 2026-12-17.** The wheel spun at ~297ms a frame in headless WebKit 430x932 and 158ms in
+Chromium 1440x900 (4x CPU throttle), crt-lite blocked, 4 interleaved rounds. Owner picked two
+trades: no per-item depth blur, and the CRT punch pane hidden while the wheel moves. New: 27ms
+WebKit, 50ms Chromium. The 2026-10 note above (17ms with blur on) predates the punch pane's own blur
+coming back 2026-12-02. Tried first and rejected: dropping `hard-light` from `.cyber-lines` (glows
+banded on a real GPU, CRT archaeology §10).
