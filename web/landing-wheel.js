@@ -29,7 +29,6 @@
 
 var WHEEL_PERSPECTIVE = 0.55;  // focal length as a fraction of the radius
 var WHEEL_FADE_POW = 1.6;      // how hard a spoke fades as it turns away
-var WHEEL_BLUR_PX = 8;         // depth-of-field blur at the seam, in px
 var WHEEL_REACH = 1.12;        // how far past the viewport edge the rim may sit
 var WHEEL_FILL = 0.68;         // ring radius as a fraction of the half-viewport
 var WHEEL_MIN_GAP = 4;         // px of clearance between the two front items
@@ -40,6 +39,7 @@ var WHEEL_MAX_BURST = 3;       // slots a SINGLE wheel event may carry
 var WHEEL_GESTURE_MS = 220;    // idle gap that ends a scroll gesture
 var WHEEL_TAP_SLOP = 8;        // px of movement that still counts as a tap
 var WHEEL_NAV_MAX_MS = 900;    // never hold a tap's navigation longer than this
+var WHEEL_STILL_MS = 150;      // how long the wheel must rest before the CRT pane returns
 
 var wheelItems = [];
 var wheelN = 0;
@@ -57,6 +57,7 @@ var wheelDragging = false;
 var wheelStartY = 0;
 var wheelDragFrom = 0;  // wheel position when the drag began
 var wheelMoved = 0;     // furthest the live press has travelled
+var wheelStillTimer = 0;
 
 function wheelReduced() {
   return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -83,7 +84,7 @@ function wheelGeometry() {
   // On an EVEN n that lands a spoke exactly on the seam, where cos is 0 and it
   // is already invisible. On an ODD n the seam falls BETWEEN two slots, so K can
   // round up: nothing ever rests there, and an item only crosses it at an
-  // opacity of a few hundredths behind 6-odd px of blur. Rounding up is worth
+  // opacity of a few hundredths, at its smallest. Rounding up is worth
   // it twice over -- it lights every item, and it narrows DTH, which tightens
   // the front spacing (R sin DTH) at the same time.
   for (var k = Math.ceil(wheelN / 2); k >= 1; k--) {
@@ -101,7 +102,7 @@ function wheelGeometry() {
     var r = Math.max(half * WHEEL_FILL, need / Math.sin(dth));
     // The outermost lit item sits one slot inside the seam, and only its CENTRE
     // has to be on screen: a real wheel is bigger than what you can see of it,
-    // so the rim bleeds past the edges. Those items are the blurriest and
+    // so the rim bleeds past the edges. Those items are the smallest and
     // faintest ones, which is what makes the bleed read as depth rather than as
     // clipping -- and letting them go is what keeps the ring tight.
     if (r * Math.sin((k - 1) * dth) <= half * WHEEL_REACH || k === 1) {
@@ -125,20 +126,13 @@ function wheelRender() {
     // that follows from it: full size at the front, smallest at the rim.
     var s = WHEEL_PERSPECTIVE / (WHEEL_PERSPECTIVE + 1 - c);
     var o = c > 0 ? Math.pow(c, WHEEL_FADE_POW) : 0;
-    // Depth of field: what has swung back is out of focus as well as small and
-    // faint. Quantised to a half-pixel, and anything under a pixel dropped
-    // outright: a blur radius that changes every frame is a fresh rasterisation
-    // every frame, and the nearest pair's sub-pixel blur would buy a full one of
-    // those to be invisible. So a spin hands the compositor two distinct radii
-    // across four elements rather than a new value on six. WebKit at 430x932
-    // holds a 17ms median frame through a spin with the blur on -- 60fps, the
-    // same median as with it off.
-    var blur = Math.round(WHEEL_BLUR_PX * (1 - c) * 2) / 2;
-    if (blur < 1) blur = 0;
+    // No depth-of-field blur (owner call, 2026-12-17): a per-item blur(), with
+    // the radius changing as the wheel turns, re-rasterised the items every
+    // frame; dropping it took a spin from 284ms to 90ms a frame (headless
+    // WebKit 430x932, software). Depth is carried by size and fade alone.
     var el = wheelItems[i];
     el.style.transform = 'translate(-50%, calc(-50% + ' + y.toFixed(2) + 'px)) scale(' + s.toFixed(4) + ')';
     el.style.opacity = o.toFixed(4);
-    el.style.filter = blur > 0 ? 'blur(' + blur + 'px)' : 'none';
     var lit = o > 0.02;
     el.style.visibility = lit ? 'visible' : 'hidden';
     el.style.pointerEvents = lit ? 'auto' : 'none';
@@ -154,7 +148,22 @@ function wheelNormalize() {
   wheelPos = wheelTarget;
 }
 
+// While the wheel turns, html.wheel-moving hides the CRT punch pane
+// (landing.css): a backdrop-filter over moving content re-runs every frame
+// (owner call, 2026-12-17: it may drop out during a spin). It returns once the
+// wheel has rested WHEEL_STILL_MS, so the run of steps in one scroll gesture
+// does not flicker it on and off between them.
+function wheelMoving(on) {
+  clearTimeout(wheelStillTimer);
+  var de = document.documentElement;
+  if (on) { de.classList.add('wheel-moving'); return; }
+  wheelStillTimer = setTimeout(function () {
+    de.classList.remove('wheel-moving');
+  }, WHEEL_STILL_MS);
+}
+
 function wheelLand() {
+  wheelMoving(false);
   wheelNormalize();
   wheelRender();
   if (wheelPending) { var href = wheelPending; wheelPending = ''; location.href = href; }
@@ -175,7 +184,11 @@ function wheelFrame(now) {
 
 function wheelTick() {
   if (wheelReduced()) { wheelPos = wheelTarget; wheelLand(); return; }
-  if (!wheelRaf) { wheelPrevFrame = 0; wheelRaf = requestAnimationFrame(wheelFrame); }
+  if (!wheelRaf) {
+    wheelMoving(true);
+    wheelPrevFrame = 0;
+    wheelRaf = requestAnimationFrame(wheelFrame);
+  }
 }
 
 function wheelStep(d) {
@@ -232,6 +245,7 @@ function wheelOnMove(e) {
   if (!wheelDragging) return;
   var dy = e.clientY - wheelStartY;
   if (Math.abs(dy) > wheelMoved) wheelMoved = Math.abs(dy);
+  if (wheelMoved > WHEEL_TAP_SLOP) wheelMoving(true);
   wheelPos = wheelDragFrom - dy / wheelPitch;
   wheelTarget = wheelPos;
   wheelRender();

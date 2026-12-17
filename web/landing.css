@@ -125,3 +125,9 @@ body { overflow: hidden; height: 100vh; position: relative;
 @media (prefers-reduced-motion: reduce) {
   .cyber-lines, .cyber-bg, .cyber-scan { animation: none !important }
   .landing-wheel { animation: none; opacity: 1 } }
+
+/* While the wheel turns (html.wheel-moving, set by landing-wheel.js), drop the
+   CRT punch pane: a backdrop-filter over moving content re-runs every frame
+   (crt.css, the invariant in ARCHITECTURE §10a). Owner call, 2026-12-17: the
+   punch may drop out during a spin. It returns once the wheel rests. */
+html.wheel-moving .cyber-crt { display: none; }
