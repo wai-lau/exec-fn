@@ -18,7 +18,7 @@ sequenceDiagram
   P->>LLM: _purge_stale_notes
   P->>GC: import_gcal_cards(days_ahead=14)
   P->>P: _prune_cron_logs (30 days)
-  P->>FS: archive activity_log and moltbook-heartbeat, reset
+  P->>FS: archive activity_log, reset
   Note over P,S: under _RD_LOCK
   P->>S: _roll_and_schedule
   P->>S: layout_day(anchor 10AM, only_ids=restack)
