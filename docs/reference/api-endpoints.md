@@ -105,7 +105,7 @@ Every API route, one line each. Indexed from CLAUDE.md and
   guest-playable); slot names allowlisted (`VALID_SLOTS`). **Scoped per caller** — see below.
 - GET `/api/gamesave`: Nightfall: the CALLER's saved slots (guest-or-full, same per-caller scope).
 - POST `/api/gamesave/{slot}`: Nightfall save slot write (guest-or-full; atomic temp+rename; 400 on
-  malformed body; **413 over 64KB**).
+  malformed body; **413 over 64KB**; 507 for a new guest once the guest folder holds 3,000 files).
 - DELETE `/api/gamesave/{slot}`: Nightfall save slot delete (guest-or-full) — deletes the CALLER's
   own slot only.
 - GET `/api/oc/health`, `/api/oc/sessions`, `/api/oc/history?session=`,

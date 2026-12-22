@@ -28,6 +28,7 @@ separator, or collide with an owner file, no matter what it holds. That is a
 structural guarantee, not a validation rule that a later edit could drop.
 """
 import hashlib
+import os
 import secrets
 import time
 from pathlib import Path
@@ -52,6 +53,12 @@ _ID_ALPHABET = frozenset(
 )
 _ID_MIN_LEN = 16
 _ID_MAX_LEN = 128
+
+# A request without the cookie gets a new id and so a new file, and one person can send as many
+# of those as they like. Past this many files only guests who already have a save may write,
+# so the folder cannot fill the disk the board is saved on (3,000 x 64KB is about 190MB; three
+# times that if every one of those guests then filled all three slots).
+MAX_GUEST_FILES = 3000
 
 
 def is_valid_slot(slot: str) -> bool:
@@ -103,6 +110,16 @@ def slot_path(data_dir: Path, slot: str, guest_id: str | None) -> Path:
     if guest_id is None:
         return data_dir / f"gamesave_{slot}.json"
     return data_dir / GUEST_DIR_NAME / f"{_gid_hash(guest_id)}_{slot}.json"
+
+
+def guest_may_save(data_dir: Path, guest_id: str) -> bool:
+    """False when this would be a new guest's first save and the folder is full."""
+    if any(slot_path(data_dir, s, guest_id).exists() for s in VALID_SLOTS):
+        return True
+    try:
+        return len(os.listdir(data_dir / GUEST_DIR_NAME)) < MAX_GUEST_FILES
+    except FileNotFoundError:
+        return True  # nobody has saved yet
 
 
 def sweep_stale_guest_saves(data_dir: Path, max_age_days: float = 90.0) -> int:
