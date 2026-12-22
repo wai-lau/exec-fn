@@ -6,11 +6,11 @@ from typing import AsyncGenerator, List
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from mtg.agent import stream_chat
 from mtg.lookup import lookup_rule
-from rate_limit import RateLimit
+from rate_limit import RateLimit, cap_messages
 
 router = APIRouter()
 
@@ -107,14 +107,14 @@ async def api_mtg_rule(number: str):
 
 class ChatBody(BaseModel):
     messages: List[dict] = []
-    session_id: str = ""
+    session_id: str = Field(default="", max_length=64)  # the page sends about 12 characters
 
 
 @router.post("/api/mtg/chat")
 async def api_mtg_chat(body: ChatBody, request: Request):
     _limit.check(request)
     return StreamingResponse(
-        _stream_and_log(body.session_id or "mtg_unknown", body.messages),
+        _stream_and_log(body.session_id or "mtg_unknown", cap_messages(body.messages)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

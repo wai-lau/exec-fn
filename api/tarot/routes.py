@@ -3,7 +3,7 @@ import json
 import random
 from datetime import datetime
 from pathlib import Path
-from typing import Any, AsyncGenerator, Literal
+from typing import Annotated, Any, AsyncGenerator, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from auth import SESSION_TOKEN
 from helpers import DATA_DIR
-from rate_limit import RateLimit
+from rate_limit import RateLimit, cap_messages
 from tarot import openings, prefetch, voice_synth
 from tarot.agent import stream_chat
 from tarot.cards import CARDS, CARDS_BY_ID
@@ -65,22 +65,27 @@ async def api_tarot_draw(body: DrawBody):
     }
 
 
+# These all go into the paid prompt (_build_spread_preamble), so each has a size limit, well
+# above the longest real value (19 characters; a spread is three cards).
+_ShortText = Annotated[str, Field(max_length=64)]
+
+
 class RevealedCard(BaseModel):
-    position: str
-    card_id: str
-    name: str | None = None
+    position: _ShortText
+    card_id: _ShortText
+    name: _ShortText | None = None
     reversed: bool = False
 
 
 class Significator(BaseModel):
-    card_id: str
-    name: str | None = None
+    card_id: _ShortText
+    name: _ShortText | None = None
 
 
 class SpreadContext(BaseModel):
     type: Literal["three"] | None = None
-    revealed: list[RevealedCard] = []
-    face_down_positions: list[str] = []
+    revealed: list[RevealedCard] = Field(default=[], max_length=10)
+    face_down_positions: list[_ShortText] = Field(default=[], max_length=10)
     significator: Significator | None = None
 
 
@@ -185,29 +190,12 @@ async def _stream(spread: SpreadContext | None, messages: list) -> AsyncGenerato
 
 _limit = RateLimit()  # shared by the chat and the voice warm-up
 
-_MAX_HISTORY_MESSAGES = 60
-_MAX_MESSAGE_CHARS = 4000
-
-
-def _cap_messages(messages: list) -> list:
-    """Bound the caller-supplied history before it reaches the paid LLM: keep
-    only the most recent _MAX_HISTORY_MESSAGES entries and clamp any oversized
-    string content. ChatBody.messages has no size limit of its own."""
-    capped = messages[-_MAX_HISTORY_MESSAGES:]
-    out = []
-    for m in capped:
-        content = m.get("content") if isinstance(m, dict) else None
-        if isinstance(content, str) and len(content) > _MAX_MESSAGE_CHARS:
-            m = {**m, "content": content[:_MAX_MESSAGE_CHARS]}
-        out.append(m)
-    return out
-
 
 @router.post("/api/tarot/chat")
 async def api_tarot_chat(body: ChatBody, request: Request):
     _limit.check(request)
     return StreamingResponse(
-        _stream(body.spread, _cap_messages(body.messages)),
+        _stream(body.spread, cap_messages(body.messages)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

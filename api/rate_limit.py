@@ -1,7 +1,8 @@
-"""Per-IP request limit for the guest-reachable chats that call a paid model (tarot, mtg).
+"""What a guest may spend on the chats that call a paid model (tarot, mtg): requests per IP
+(RateLimit) and how much history one request may carry (cap_messages).
 
-In-process: a restart forgets it, which is fine for a one-minute window. Noodle keeps its own
-limiters, because an app submodule does not import this one.
+The limit is in-process: a restart forgets it, which is fine for a one-minute window. Noodle
+keeps its own limiters, because an app submodule does not import this one.
 """
 from collections import defaultdict, deque
 from time import monotonic
@@ -11,6 +12,36 @@ from fastapi import HTTPException, Request
 from auth import rate_exempt
 
 SWEEP_EVERY = 500
+MAX_HISTORY_MESSAGES = 60
+MAX_MESSAGE_CHARS = 4000
+
+
+def _cap_content(content):
+    """One message's content within MAX_MESSAGE_CHARS, or None when nothing usable is left."""
+    if isinstance(content, str):
+        return content[:MAX_MESSAGE_CHARS]
+    if not isinstance(content, list):
+        return None
+    left, blocks = MAX_MESSAGE_CHARS, []
+    for b in content:
+        text = b.get("text") if isinstance(b, dict) and b.get("type") == "text" else None
+        if isinstance(text, str) and text[:left]:
+            blocks.append({"type": "text", "text": text[:left]})
+            left -= len(blocks[-1]["text"])
+    return blocks or None
+
+
+def cap_messages(messages: list) -> list:
+    """Bound the caller-supplied history before it reaches the paid model: the newest
+    MAX_HISTORY_MESSAGES, each clamped to MAX_MESSAGE_CHARS in total, whether its content is a
+    string or a list of blocks. Both pages send strings; of a list, only text blocks are kept
+    (an image, document or tool block is not something either chat takes from a caller)."""
+    out = []
+    for m in messages[-MAX_HISTORY_MESSAGES:]:
+        content = _cap_content(m.get("content"))
+        if content is not None:
+            out.append({"role": m.get("role"), "content": content})
+    return out
 
 
 def client_ip(request: Request) -> str:
