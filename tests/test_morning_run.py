@@ -2,9 +2,11 @@
 
 No network: every model, calendar and host-log step is stubbed.
 """
+import gzip
 import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -75,3 +77,39 @@ def test_damaged_log_does_not_stop_the_run(data_dir):
     assert "errors" not in result
     assert json.loads(log.read_text()) == []
     assert len(list(data_dir.glob("activity_log.json.unreadable-*"))) == 1
+
+
+def _backups(data_dir) -> dict:
+    return {p.name: json.loads(gzip.decompress(p.read_bytes()))
+            for p in (data_dir / "backups").iterdir()}
+
+
+def test_backup_keeps_the_first_copy_of_the_day_and_a_month_of_them(data_dir, monkeypatch):
+    monkeypatch.setattr(morning, "_now_et", lambda: datetime(2026, 12, 22, 4, 30))
+    folder = data_dir / "backups"
+    folder.mkdir()
+    for day in ("2026-11-21", "2026-11-22"):   # 31 and 30 days old
+        (folder / f"{day}__rd.json.gz").write_bytes(gzip.compress(b"{}"))
+    morning.build_morning()
+    first = _backups(data_dir)
+    assert sorted(first) == ["2026-11-22__rd.json.gz", "2026-12-22__profile.json.gz",
+                             "2026-12-22__rd.json.gz"]
+    assert first["2026-12-22__rd.json.gz"] == {"columns": [], "cards": []}
+    (data_dir / "rd.json").write_text('{"cards": [], "changed": true}')
+    morning.build_morning()
+    assert _backups(data_dir) == first
+
+
+def test_failed_backup_is_reported_and_deletes_nothing(data_dir, monkeypatch):
+    folder = data_dir / "backups"
+    folder.mkdir()
+    old = folder / "2020-01-01__rd.json.gz"
+    old.write_bytes(b"x")
+
+    def full(_data):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(morning.gzip, "compress", full)
+    result = morning.build_morning()
+    assert result["errors"] == {"backup": "disk full"}
+    assert old.exists()
