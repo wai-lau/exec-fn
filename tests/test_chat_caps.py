@@ -63,6 +63,12 @@ def test_only_the_newest_messages_are_sent(chat):
     assert [m["content"] for m in sent] == [f"m{i}" for i in range(440, 500)]
 
 
+def test_a_long_alternating_chat_starts_with_the_user(chat):
+    msgs = [{"role": "assistant" if i % 2 else "user", "content": f"m{i}"} for i in range(61)]
+    _, sent = chat(msgs)
+    assert sent[0] == {"role": "user", "content": "m2"} and sent[-1] == msgs[-1]
+
+
 def test_blocks_the_chats_do_not_use_are_dropped(chat):
     image = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": BIG}}
     _, sent = chat([

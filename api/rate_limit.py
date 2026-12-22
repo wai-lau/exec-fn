@@ -41,7 +41,10 @@ def cap_messages(messages: list) -> list:
         content = _cap_content(m.get("content"))
         if content is not None:
             out.append({"role": m.get("role"), "content": content})
-    return out
+    # The API refuses a history that opens with an assistant turn, and the newest 60 of an
+    # alternating chat that ends on the user's 61st message start with one.
+    first_user = next((i for i, m in enumerate(out) if m["role"] == "user"), len(out))
+    return out[first_user:]
 
 
 def client_ip(request: Request) -> str:
