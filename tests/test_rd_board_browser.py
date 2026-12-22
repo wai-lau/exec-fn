@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 
-from fake_board import card, day, open_board  # noqa: E402
+from fake_board import COUNT_SORTABLES, card, day, open_board  # noqa: E402
 
 pytestmark = pytest.mark.browser
 
@@ -71,3 +71,8 @@ def test_board_reloads_when_it_comes_back_in_front(rd):
       Date.now = real;
     }""")
     page.wait_for_selector("#col-rd >> text=renamed elsewhere", timeout=4000)
+
+
+def test_rebuilds_do_not_pile_up_sortables(rd):
+    page, _ = rd
+    assert page.evaluate(COUNT_SORTABLES) == 0

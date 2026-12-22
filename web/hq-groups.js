@@ -45,7 +45,7 @@ function fmtClock(min) {
 
 // Persist a single field on one card without clobbering the rest: refetch the
 // authoritative rd.json, mutate, PATCH. Used for sub-step time/size/done.
-// A failure reaches the toast via saveOk/saveFailed (hq-board.js, same scope).
+// A failure reaches the toast via saveOk/saveFailed (hq-save.js, same scope).
 async function patchCard(cid, mutate) {
   try {
     const rd = await (await saveOk(await fetch('/api/rd'))).json();
