@@ -73,6 +73,10 @@ A step nudges **exactly once**, at its start (`_due_nudge`). No reply -> `awaiti
   by `tests/test_nudge_steps.py`.
 - A reply **without** advance (any exec-chat turn) re-arms the *same* step one window out (`clear_awaiting_focused`, focused = most recently nudged awaiting card).
 - **`window_for`** = `clamp(round(_lead * 2.6), 45, 240)` min (`NUDGE_WINDOW_MULT/MIN/MAX`); `_lead` = `estimated_time` (default 90) x category factor.
+- **"Today" turns over at 4:30, not midnight**, for every way of scheduling a card
+  (`scheduler.logical_today_iso`, passed by `card_schedule` too since 2026-12-22): a card scheduled
+  at 00:30 for the new date gets no slot, and the 4:30 run places it. On the calendar's day it got a
+  slot counted from the day before and was nudged a day late.
 - `record_consequences` -> `stage=consequences` (from any stage); `reschedule_after_consequences` ->
   `stage=idle` (keeps graph; leaving `idle` clears `last_nudge_at`, so the card is nudged on its new
   day); `archive_card` -> `resolved`; `exile_card` leaves `stage` alone. The 4:30 reconcile (§15f)

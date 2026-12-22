@@ -32,13 +32,16 @@ def nudge_resched_blocked(card: dict, requested: str | None) -> bool:
 def apply_schedule(card_id: str, requested: str, dir_start_min: int | None = None,
                    source: str = "Exec") -> dict:
     """Schedule one card to a day, persisting and logging the outcome."""
-    from scheduler import schedule_to_day
+    from scheduler import logical_today_iso, schedule_to_day
     with _RD_LOCK:
         rd = _load_rd()
         card = _find_card(rd, card_id)
         if not card:
             return {"error": f"Card not found: {card_id}"}
-        result = schedule_to_day(card, rd.get("cards", []), requested, dir_start_min=dir_start_min)
+        # The day turns over at 4:30, not midnight. On the calendar's day a card scheduled at
+        # 00:30 for "today" got a slot counted from yesterday: it landed a day late.
+        result = schedule_to_day(card, rd.get("cards", []), requested,
+                                 today_iso=logical_today_iso(), dir_start_min=dir_start_min)
         if "error" in result:
             return result
         _save_rd(rd)
@@ -71,7 +74,7 @@ def drop_on_day(card_id: str, day: str) -> dict:
     mtime tick, so the due date (and the return from archives) was read back
     stale and then saved over. Pinned by tests/test_card_schedule_drop.py.
     """
-    from scheduler import schedule_to_day
+    from scheduler import logical_today_iso, schedule_to_day
     with _RD_LOCK:
         rd = _load_rd()
         card = _find_card(rd, card_id)
@@ -99,7 +102,8 @@ def drop_on_day(card_id: str, day: str) -> dict:
             card["due_date"] = due     # schedule_to_day moves its clock to the day
             if card.get("column") not in ("rd", "hq"):
                 card["column"] = "rd"      # back from archives/exile
-            result = schedule_to_day(card, rd.get("cards", []), day)
+            result = schedule_to_day(card, rd.get("cards", []), day,
+                                     today_iso=logical_today_iso())
             if "error" in result:
                 return result
         _save_rd(rd)
