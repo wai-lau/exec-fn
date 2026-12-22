@@ -9,9 +9,29 @@ so neither file crosses the 500-line cap.
 """
 
 import json
+import threading
 from datetime import datetime, timezone
 
-from helpers import DATA_DIR
+from helpers import DATA_DIR, _read_json_or_set_aside
+
+# Held around every read or rewrite of chat.json: the event loop, the Discord
+# bridge's worker threads and the sync routes all reach it.
+_CHAT_LOCK = threading.RLock()
+
+
+def _read_chat() -> dict:
+    """chat.json, or an empty chat when it is missing or damaged (set aside)."""
+    with _CHAT_LOCK:
+        chat = _read_json_or_set_aside(DATA_DIR / "chat.json", {})
+    return {"messages": [], "stage": "planning", **chat}
+
+
+def _write_chat(chat: dict) -> None:
+    """Atomic replace: a crash mid-write must not leave a truncated chat.json."""
+    p = DATA_DIR / "chat.json"
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(chat, indent=2))
+    tmp.replace(p)
 
 
 def assistant_content_blocks(final) -> list:
@@ -81,9 +101,11 @@ def sanitize_history_for_api(messages: list) -> list:
 
 
 def _save_chat(messages: list, stage: str):
-    p = DATA_DIR / "chat.json"
-    existing = json.loads(p.read_text()) if p.exists() else {}
-    existing_msgs = existing.get("messages", [])
+    with _CHAT_LOCK:
+        _write_chat(_merged_chat(_read_chat()["messages"], messages, stage))
+
+
+def _merged_chat(existing_msgs: list, messages: list, stage: str) -> dict:
     now = datetime.now(timezone.utc).isoformat()
 
     # Stamp each conversation message with a `ts`, matched by (role, text)
@@ -136,11 +158,11 @@ def _save_chat(messages: list, stage: str):
     # Merge conversation + monitor into one chronological stream. Stable sort
     # keeps a turn's assistant/tool_result/follow-up (same ts) in order.
     merged = sorted(stamped + monitor_msgs, key=lambda m: m.get("ts") or "")
-    p.write_text(json.dumps({
+    return {
         "messages": merged,
         "stage": stage,
         "updated_at": now,
-    }, indent=2))
+    }
 
 
 def append_monitor_comment(comment: str, card_id: str | None = None):
@@ -153,19 +175,18 @@ def append_monitor_comment(comment: str, card_id: str | None = None):
     _save_chat and dropped entirely by sanitize_history_for_api, so the extra
     key never reaches the API.
     """
-    p = DATA_DIR / "chat.json"
-    data = json.loads(p.read_text()) if p.exists() else {"messages": [], "stage": "planning"}
     now = datetime.now(timezone.utc).isoformat()
     msg = {"role": "monitor", "content": comment, "ts": now}
     if card_id:
         msg["card_id"] = card_id
-    data["messages"].append(msg)
-    # Keep the stored stream chronological so the frontend renders it merged.
-    data["messages"].sort(key=lambda m: m.get("ts") or "")
-    data["updated_at"] = now
-    p.write_text(json.dumps(data, indent=2))
+    with _CHAT_LOCK:
+        data = _read_chat()
+        data["messages"].append(msg)
+        # Keep the stored stream chronological so the frontend renders it merged.
+        data["messages"].sort(key=lambda m: m.get("ts") or "")
+        data["updated_at"] = now
+        _write_chat(data)
 
 
 def get_chat() -> dict:
-    p = DATA_DIR / "chat.json"
-    return json.loads(p.read_text()) if p.exists() else {"messages": [], "stage": "planning"}
+    return _read_chat()
