@@ -86,6 +86,7 @@ and three named files. The folder is the submodule's whole checkout, and until 2
 - **A save that fails keeps the dialog open** with the text in it and says so in the page's toast
   (`calToast` on `/rd`, `showToast` on `/hq`): save, chat, done and exile all go through `_saving`.
   A date nobody can read stops the save the same way; only an emptied field clears the date.
+  All four also save every field as typed; done and exile add the column.
   Pinned by `tests/test_card_dialog_browser.py`.
 
 ---
