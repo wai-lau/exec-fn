@@ -189,11 +189,8 @@ function wireCalendarDrops() {
 }
 
 // The drop is POSTed only AFTER the board's own save() lands (rd.js chains
-// flushCalDrop onto it). Both writes touch the same card: save() sends every
-// card's {column, order} from the local array, where this one still reads as
-// the column it was dragged OUT of -- fired concurrently it could land last
-// and undo the promotion to hq. Sequenced, the board saves the stale column
-// and the drop then moves it for real.
+// flushCalDrop onto it): both rewrite the board file, and the reload that
+// follows the drop has to show the two of them.
 let _pendingCalDrop = null;
 
 function queueCalDrop(id, day) {
