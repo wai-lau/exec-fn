@@ -1,5 +1,6 @@
 import json
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 
@@ -41,6 +42,20 @@ def _card_summary(card: dict) -> dict:
     return out
 
 
+def _key(name: str) -> str:
+    """How a card name is compared, for the index and the query alike: no case, no accents, a
+    straight apostrophe. "Lim-Dul's Cohort" typed plainly has to find "Lim-Dûl's Cohort"."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    return re.sub("[\u2018\u2019\u02bc`]", "'", plain).lower().strip()
+
+
+def _is_real(card: dict) -> bool:
+    """False for the data's tokens and its art or helper cards (typed just `Card`), which often
+    share a name with the card a player means."""
+    first = _card_summary(card)["type_line"].split()[:1]
+    return first not in (["Token"], ["Card"])
+
+
 @lru_cache(maxsize=1)
 def _load_cards() -> tuple[dict, dict]:
     if not CARDS_PATH.exists():
@@ -49,8 +64,9 @@ def _load_cards() -> tuple[dict, dict]:
     by_name = {}
     by_oracle = {}
     for card in cards:
-        key = card["name"].lower()
-        by_name[key] = card
+        key = _key(card["name"])
+        if key not in by_name or _is_real(card) or not _is_real(by_name[key]):
+            by_name[key] = card
         by_oracle[card["oracle_id"]] = card
     return by_name, by_oracle
 
@@ -86,14 +102,18 @@ def lookup_card(name: str) -> dict:
     if not by_name:
         return {"error": "Cards file not found at /app/data/oracle-cards-slim.json"}
 
-    key = name.lower().strip()
+    key = _key(name)
 
     # Exact match
     if key in by_name:
         return {"match": "exact", "cards": _attach_rulings([_card_summary(by_name[key])])}
 
-    # Substring match
-    matches = [card for k, card in by_name.items() if key in k]
+    # Substring match. Only five are returned, so the likeliest go first: a two-part card asked
+    # for by its front name, then names that start with the query, real cards before tokens.
+    hits = [k for k in by_name if key in k]
+    hits.sort(key=lambda k: (not k.startswith(key + " // "), not k.startswith(key),
+                             not _is_real(by_name[k])))
+    matches = [by_name[k] for k in hits]
     if matches:
         return {"match": "partial", "cards": _attach_rulings([_card_summary(c) for c in matches[:5]])}
 
