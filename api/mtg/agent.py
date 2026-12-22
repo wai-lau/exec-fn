@@ -4,6 +4,7 @@ from typing import AsyncGenerator
 
 from mtg.prompt import SYSTEM, SUMMARIZE
 from mtg.tools import TOOL_FNS, TOOLS
+from tarot.agent import _error_evt, _short_error
 
 _MODEL = "claude-opus-4-8"
 
@@ -13,10 +14,6 @@ _MODEL = "claude-opus-4-8"
 # not off the loop. Token counts: ARCHITECTURE.md §5.
 _SYSTEM_CACHED = [{"type": "text", "text": SYSTEM,
                    "cache_control": {"type": "ephemeral"}}]
-
-
-def _err(e) -> str:
-    return f"data: {json.dumps({'type': 'text', 'delta': f'[error: {e}]'})}\n\n"
 
 
 async def stream_chat(messages: list) -> AsyncGenerator[str, None]:
@@ -62,8 +59,7 @@ async def stream_chat(messages: list) -> AsyncGenerator[str, None]:
                 break
             messages.append({"role": "user", "content": tool_results})
     except Exception as e:
-        yield _err(e)
-        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+        yield _error_evt(_short_error(e))  # its own event, never answer text
         return
 
     # ── Pass 2: summarize (the only visible prose) ─────────────────────────────
@@ -85,6 +81,7 @@ async def stream_chat(messages: list) -> AsyncGenerator[str, None]:
             async for text in stream.text_stream:
                 yield f"data: {json.dumps({'type': 'text', 'delta': text})}\n\n"
     except Exception as e:
-        yield _err(e)
+        yield _error_evt(_short_error(e))
+        return
 
     yield f"data: {json.dumps({'type': 'done'})}\n\n"

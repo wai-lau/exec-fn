@@ -80,6 +80,9 @@ async def _stream_and_log(session_id: str, messages: list) -> AsyncGenerator[str
             data = json.loads(chunk.removeprefix("data: "))
             if data.get("type") == "text":
                 assistant_text.append(data["delta"])
+            elif data.get("type") == "error":
+                assistant_text.clear()  # the page drops a failed turn whole, so half an
+                                        # answer is not kept as one here either
         except Exception:
             pass
     if user_msg or assistant_text:

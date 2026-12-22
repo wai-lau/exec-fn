@@ -151,6 +151,8 @@ async function streamResponse() {
           fullText += data.delta;
           tw.buffered = fullText;
           startTyper();
+        } else if (data.type === 'error') {
+          throw new Error(data.detail || 'unknown error');
         } else if (data.type === 'tool_call') {
           const label = data.name === 'lookup_card' ? `card lookup — ${data.count} found`
             : data.name === 'lookup_rulings' ? `rulings — ${data.count} found`
@@ -176,9 +178,12 @@ async function streamResponse() {
       messages.push({role:'assistant', content: fullText});
     }
   } catch(e) {
-    cur.remove();
-    div.textContent = '[error: ' + e.message + ']';
-    div.style.color = 'hsl(var(--orange-glow-hsl) / 0.8)';
+    // The whole turn is void: a half-typed answer goes, and nothing is pushed to
+    // `messages`, so the failure is never sent back to the model as its own words.
+    tw.cancelled = true;
+    div.remove();
+    const note = addMsg('sys', `[ no answer: ${e.message} ]`);
+    note.style.color = 'hsl(var(--orange-glow-hsl) / 0.8)';
   }
 
   streaming = false;

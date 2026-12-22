@@ -86,7 +86,9 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
   wraps them, fetches `/api/mtg/rule/{number}`). The `lookup_card` tool (`mtg/lookup.py`) returns
   each card's official WotC **rulings inline** (`_attach_rulings` folds `rulings-slim.json` into the
   summary) — one call pulls ALL of a card's info, so the model reasons from the deciding rulings
-  rather than oracle text alone (`lookup_rulings` is now a bare-oracle_id fallback).
+  rather than oracle text alone (`lookup_rulings` is now a bare-oracle_id fallback). A failed turn
+  is an `error` event (as on `/tarot`): one status line, never typed, saved or sent back as the
+  answer.
 - `/tarot`: Tarot reading (guest auth), five-phase flow (§ *Tarot reading flow*), state in
   `localStorage`, no server persistence. The first reader turn is pre-generated per hour
   (`web/tarot-opening.js`, `api/tarot/openings*.py`, `data/tarot_openings/`); `/api/tarot/warm`
