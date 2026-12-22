@@ -355,9 +355,11 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     return c.scheduled_time ? c.scheduled_day + 'T' + c.scheduled_time : c.scheduled_day;
   }
 
-  // Read every dialog field onto the card and persist it. Shared by cdSave
-  // (which then closes) and cdChat (which keeps the dialog open).
-  async function _collectAndPatch() {
+  // Read every dialog field onto the card and persist it. Shared by every footer
+  // button, so nothing typed is lost whichever one ends the edit. Done and exile
+  // pass the column to move to. It goes on a copy: after a failed move the dialog
+  // is still open, and a later save must not carry the card off the board.
+  async function _collectAndPatch(column) {
     const c = _cdCards.find(x => x.id === _cdId);
     if (!c) return null;
     c.title = document.getElementById('cd-title').value.trim() || c.title;
@@ -395,7 +397,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
       c.current_page = isNaN(cp) ? null : cp;
       c.total_pages  = isNaN(tp) ? null : tp;
     }
-    await _patch(c);
+    await _patch(column ? {...c, column} : c);
     return c;
   }
 
@@ -406,17 +408,8 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     _cdCallback('save');
   };
 
-  // The column goes on a copy: after a failed move the dialog is still open, and
-  // a later save must not carry the card off the board.
-  async function _moveTo(column) {
-    const c = _cdCards.find(x => x.id === _cdId);
-    if (!c) return null;
-    await _patch({...c, column});
-    return c;
-  }
-
   window.cdDone = async function() {
-    if (!await _saving(() => _moveTo('archives'))) return;
+    if (!await _saving(() => _collectAndPatch('archives'))) return;
     cdClose();
     _cdCallback('done');
   };
@@ -467,7 +460,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   };
 
   window.cdExile = async function() {
-    if (!await _saving(() => _moveTo('exile'))) return;
+    if (!await _saving(() => _collectAndPatch('exile'))) return;
     cdClose();
     _cdCallback('exile');
   };

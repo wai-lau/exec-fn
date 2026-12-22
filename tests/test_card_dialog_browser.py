@@ -108,3 +108,17 @@ def test_emptied_date_clears_and_a_read_one_is_saved(open_dialog, text, parsed, 
     _press(page, "save")
     page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
     assert board.by_id("c1")["due_date"] == stored
+
+
+@pytest.mark.parametrize("button, column", [("done", "archives"), ("exile", "exile")])
+def test_done_and_exile_save_what_was_typed(open_dialog, button, column):
+    page, board = open_dialog(due_date=day(40))
+    board.parsed_date = "2031-05-06"
+    page.fill("#cd-notes", "closing words")
+    page.fill("#cd-due", "a week on tuesday")
+    _press(page, button)
+    page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
+    [patch] = [body["cards"][0] for body in board.patches()]
+    assert patch["column"] == column
+    assert patch["notes"] == "closing words"
+    assert patch["due_date"] == "2031-05-06"
