@@ -41,10 +41,9 @@ def slot_datetime(card: dict) -> datetime | None:
     if not sd or dsm is None:
         return None
     try:
-        base = datetime.fromisoformat(sd[:10])
-    except ValueError:
+        return datetime.fromisoformat(sd[:10]) + timedelta(minutes=dsm)
+    except (TypeError, ValueError):     # a malformed day or slot counts as no slot
         return None
-    return base + timedelta(minutes=dsm)
 
 
 def _factor(card: dict) -> float:

@@ -73,7 +73,10 @@ def assign_auto_deadlines(cards: list, today_iso: str, now: datetime) -> bool:
             if d:
                 cursor = max(cursor, d)
             continue
-        cursor = cursor + timedelta(minutes=_lead(c))
+        try:
+            cursor = cursor + timedelta(minutes=_lead(c))
+        except TypeError:       # an estimate that is not a number: skip this card only
+            continue
         n["auto_deadline"] = _fmt_et(cursor)
         dirty = True
     return dirty

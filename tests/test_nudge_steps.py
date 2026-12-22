@@ -168,3 +168,14 @@ def test_scheduling_for_today_in_the_daytime_still_places_the_card(board):
     board.put({**plan(), "column": "rd", "scheduled_day": None})
     card_schedule.apply_schedule("c1", DAY)
     assert board.card()["dir_start_min"] == 9 * 60
+
+
+@pytest.mark.parametrize("field, value", [
+    ("estimated_time", "30 min"), ("prep_time", "soon"), ("dir_start_min", "10:00"),
+    ("scheduled_day", "tomorrow")])
+@pytest.mark.parametrize("slot", [600, None])
+def test_one_malformed_card_does_not_silence_the_others(board, field, value, slot):
+    bad = {**plan("bad"), "dir_start_min": slot, field: value}
+    board.put(bad, plan("good"))
+    board.at(f"{DAY}T10:00")
+    assert "good" in nudge_loop._scan_due_nudges()

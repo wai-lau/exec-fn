@@ -65,9 +65,24 @@ def _due_nudge(c: dict, now) -> bool:
     return bool(nna and now >= nna)
 
 
+def _scan_card(c: dict, today: str, now) -> tuple[bool, bool]:
+    """One card's part of the scan: (changed, due to nudge now)."""
+    import nudge as _nudge
+    import nudge_deadlines as _nd
+    if not _nudge.decomposable(c) or not (c.get("nudge") or {}).get("graph", {}).get("nodes"):
+        return False, False
+    changed = _nd.compute_deadlines(c)
+    n = c["nudge"]
+    if not _nudge._eligible(c, today) or n.get("stage") == "resolved":
+        return changed, False
+    anchor = _nd.active_anchor(c)
+    if anchor is not None:
+        changed |= _arm_nudge(c, anchor)
+    return changed, _due_nudge(c, now)
+
+
 def _scan_due_nudges() -> list[str]:
     """Arm/refresh next_nudge_at for eligible cards; return ids due to nudge now."""
-    import nudge as _nudge
     import nudge_deadlines as _nd
     from scheduler import logical_today_iso
     from helpers import _load_rd, _save_rd, _now_et, _RD_LOCK
@@ -85,18 +100,13 @@ def _scan_due_nudges() -> list[str]:
         # Back-schedule node deadlines for EVERY hq card with a plan (not just today's),
         # so the breakdown graph shows deadlines whenever the card is opened.
         for c in cards:
-            if _nudge.decomposable(c) and (c.get("nudge") or {}).get("graph", {}).get("nodes"):
-                dirty |= _nd.compute_deadlines(c)
-        for c in cards:
-            n = c.get("nudge") or {}
-            if not _nudge._eligible(c, today) or n.get("stage") == "resolved":
+            try:
+                changed, is_due = _scan_card(c, today, now)
+            except Exception as e:      # one malformed card must not silence every other card
+                print(f"[nudge] skipping card {c.get('id')}: {type(e).__name__}: {e}")
                 continue
-            if not n.get("graph", {}).get("nodes"):
-                continue
-            anchor = _nd.active_anchor(c)
-            if anchor is not None:
-                dirty |= _arm_nudge(c, anchor)
-            if _due_nudge(c, now):
+            dirty |= changed
+            if is_due:
                 due.append(c["id"])
         if dirty:
             _save_rd(rd)
