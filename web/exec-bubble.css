@@ -104,6 +104,16 @@ body:has(#exec-panel.open) #exec-bubble { display: none; }
 }
 #exec-ph-close:hover { color: hsl(var(--green-hsl) / 1); }
 
+/* A finger's worth of tap area on two 29x19 controls without a taller row. It
+   grows DOWN and into the gap on the right only: above them is the transcript's
+   last line, whose taps #exec-term's bottom padding keeps clear of [x]. */
+#exec-mute, #exec-ph-close { position: relative; }
+
+#exec-mute::after, #exec-ph-close::after {
+  content: ''; position: absolute;
+  inset: 0 calc(var(--space-1) * -1) calc(var(--space-7) * -1) 0;
+}
+
 
 /* The control itself is the shared one (voice-ui.css, .voice-mute); all the
    panel owns is where it sits in the composer row. */
@@ -205,13 +215,13 @@ body:has(#exec-panel.open) #exec-bubble { display: none; }
    They sit under the message, indented onto the same left edge as the body
    they answer, so the row reads as part of the nudge rather than as chrome. */
 .exec-choice-row {
-  display: flex; flex-wrap: wrap; gap: var(--space-1-5);
+  display: flex; flex-wrap: wrap; gap: var(--space-2-5);
   padding: var(--space-1) 0 var(--space-2) var(--chat-indent);
 }
 
 .exec-choice {
   font-family: inherit; font-size: var(--fs-2xs); line-height: var(--lh-tight);
-  padding: var(--space-1) var(--space-2-5);
+  padding: var(--space-3) var(--space-4);   /* ~38px tall: archive and exile act at once */
   border: 1px solid hsl(var(--green-hsl) / 0.45); border-radius: var(--radius-pill);
   background: none; color: hsl(var(--green-hsl) / 0.8);
   cursor: pointer;

@@ -56,7 +56,13 @@ A floating draggable bubble (`#exec-bubble`, `guru-pink.png`, `exec-bubble.js` +
 - **Under the CRT stack on every page**: `z-index: var(--z-bubble)` (8999) < the fx's `--z-modal` (9990); the fx are `pointer-events:none`, so taps land.
 - Position persists in `localStorage` `exec-bpos`, clamped to the viewport; unread monitor count = badge.
 - **Hidden while the panel is open** (`body:has(#exec-panel.open) #exec-bubble { display: none }`, exec-bubble.css): both sit at `--z-bubble`, DOM order puts the bubble on top, and its tap is `togglePanel()` = CLOSE. The bubble opens; the panel closes from its own `[x]`.
-- `#exec-term` keeps `var(--space-2)` of BOTTOM padding as a tap guard (WebKit touch adjustment snaps a tap on nothing to the nearest control within ~10px; the composer `[x]` is a 29x19 target under the last line). Pinned by `tests/test_exec_bubble_overlap_browser.py` (WebKit 430x932): bubble never intersects the open panel; every choice button is topmost at its left/centre/right; tapping the last answer sends it and leaves the panel open.
+- `#exec-term` keeps `var(--space-2)` of BOTTOM padding as a tap guard (WebKit touch adjustment
+  snaps a tap on nothing to the nearest control within ~10px; the composer `[x]` is a 29x19 target
+  under the last line; its and the mute's extra tap area is a `::after` that grows down and right
+  only, never up). Pinned by `tests/test_exec_bubble_overlap_browser.py` (WebKit 430x932): bubble
+  never intersects the open panel; every choice button is topmost at its left/centre/right; every
+  one is at least 36px tall, 8px from the next; tapping the last answer sends it and leaves the
+  panel open.
 
 ### 12d. Exec's voice, and the panel
 
