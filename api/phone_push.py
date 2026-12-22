@@ -6,9 +6,10 @@ plus any debug errors on the site):
 - Every exec-bubble comment (nudges and monitor comments), topic NTFY_TOPIC (default `exec`),
   read off the same fan-out the Discord bridge uses, so no nudge or monitor site changes.
 - Unhandled server errors, topic `errors` through the fixer (sent to `intake` tagged `to-errors`;
-  Wai's notify repo, fixer/listen.py, tries a fix and sends it on): grouped to at most one alert per route every
-  ERROR_GROUP_S, and no more than ERROR_DAY_MAX error alerts a day buzz the phone (the iPhone
-  relay allows 250 wake-ups a day for everything), so a burst can't use them up.
+  Wai's notify repo, fixer/listen.py, tries a fix and sends it on): grouped to at most one alert
+  per matched route (route_name, never the path the caller typed) every ERROR_GROUP_S, and no
+  more than ERROR_DAY_MAX error alerts a day buzz the phone (the iPhone relay allows 250
+  wake-ups a day for everything), so a burst can't use them up.
 
 Off unless NTFY_URL and NTFY_TOKEN are set (the droplet's .env; never committed). A failed send
 is dropped: notifications never break a request or the loop.
@@ -50,12 +51,21 @@ async def send(topic: str, message: str, title: str = "", priority: str = "defau
         return False
 
 
+def route_name(scope: dict) -> str:
+    """The matched route's template ("/api/rd/{card_id}"). Grouping by the raw path let one
+    caller spend the whole day's alerts by asking for twenty different ids, and put text of
+    their choosing in the alert."""
+    return getattr(scope.get("route"), "path", None) or "(no route)"
+
+
 def _error_allowed(route: str, now: float) -> bool:
     day = int(now // 86400)
     if _error_day["day"] != day:
         _error_day.update(day=day, count=0)
     if now - _errors_by_route.get(route, 0) < ERROR_GROUP_S or _error_day["count"] >= ERROR_DAY_MAX:
         return False
+    for old in [r for r, t in _errors_by_route.items() if now - t >= ERROR_GROUP_S]:
+        del _errors_by_route[old]
     _errors_by_route[route] = now
     _error_day["count"] += 1
     return True

@@ -7,7 +7,6 @@ import re
 import json
 import glob
 import html
-import secrets
 from pathlib import Path
 from urllib.parse import quote
 
@@ -23,7 +22,7 @@ from pages import (
 )
 from helpers import DATA_DIR
 from auth import (SESSION_TOKEN, SESSION_MAX_AGE, TURNSTILE_SITE_KEY, API_KEY, verify_turnstile,
-                  issue_guest_token)
+                  issue_guest_token, same_secret)
 from routes_nightfall import build_nightfall_html, save_identity, set_guest_cookie
 from security import render_security, load_security_data
 
@@ -194,7 +193,7 @@ async def login_page(request: Request, next: str = ""):
 async def login(request: Request):
     form = await request.form()
     key = form.get("key", "")
-    if not secrets.compare_digest(key, API_KEY):
+    if not same_secret(key, API_KEY):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid key")
     resp = RedirectResponse(url=_safe_local_path(form.get("next", ""), "/rd"), status_code=303)
     resp.set_cookie("session", SESSION_TOKEN, max_age=SESSION_MAX_AGE,

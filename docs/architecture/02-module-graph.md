@@ -21,8 +21,8 @@ other this way).
   app module.
 - **Shared base, not drawn** (edges would bury the graph): `helpers.py` has 23
   inbound edges (21 top-level, late ones from `gcal` and `nudge_loop`) and imports
-  no project module; `auth.py` 8 (`routers`, `routes_views`, `routes_nightfall`,
-  `routes_graph`, `routes_printer`, `routes_tts`, `tarot.routes`, `mtg.routes`);
+  no project module; `auth.py` 9 (`routers`, `routes_views`, `routes_nightfall`,
+  `routes_exec`, `routes_graph`, `routes_printer`, `routes_tts`, `tarot.routes`, `mtg.routes`);
   `pages.py` 7 (`routers` late, `routes_views`, `routes_graph`, `routes_printer`,
   `routes_tts`, `routes_zombo`, the unlinked `routes_emet`); `app_paths.py` 5.
 - **Collapsed subsystems:** `tarot/*` (12 modules: `routes -> agent -> tools ->
