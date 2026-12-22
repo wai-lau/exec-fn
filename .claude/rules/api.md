@@ -150,7 +150,8 @@ Loop internals, the breakdown UI, the tone rules and the recalibration design: *
    `data/cron` logs older than 30 days, then `purge_done_todos`: drop the checked-off Exec notes
 6. Archive `activity_log.json` → `activity_log_YYYYMMDD.json`, reset to `[]` (year included so
    archives don't collide/overwrite across years; `/api/debug/logs` globs
-   `activity_log_[0-9]*.json`, matching both the new 8-digit and legacy `MMDD` names)
+   `activity_log_[0-9]*.json`, matching both the new 8-digit and legacy `MMDD` names). A second run
+   the same day appends to that archive
 7. Archive `moltbook-heartbeat.log` → `moltbook-heartbeat_YYYYMMDD.log`, reset to `""`
 8. Auto-archive rd/hq `no_rollover` cards whose day has passed (on that day; recurring ones revive —
    **ARCHITECTURE.md §3a**), roll past-dated `scheduled_day` on the other rd/hq cards forward to

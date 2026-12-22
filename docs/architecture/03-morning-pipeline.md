@@ -6,7 +6,12 @@
 
 ![Morning pipeline sequence](../arch/03-morning.svg)
 
-- **Each step is isolated** (`_run_step`): a failure lands in `errors[<step>]`, the rest still run. Steps: `retrospective`, `recalibrate`, `purge_stale`, `gcal_import`, `prune_cron` (drops `data/cron/*.log` older than 30 days).
+- **Each step is isolated** (`_run_step`): a failure lands in `errors[<step>]`, the rest still run.
+  Steps: `retrospective`, `recalibrate`, `purge_stale`, `gcal_import`, `prune_cron` (drops
+  `data/cron/*.log` older than 30 days), `purge_done_todos`, `host_cron`, `dedupe_notes`.
+- **The run can be repeated the same day**: the second one appends the log to the day's
+  `activity_log_YYYYMMDD.json` (`_rotate_activity_log`). A rename there would replace the day's
+  entries, which Exec's 7-day list of finished cards reads.
 - **`gcal_import` dies a week after every grant** while the Google OAuth app's publishing status is *Testing*: Google expires its refresh tokens after 7 days, so the step answers `invalid_grant`. Seen: granted 2026-10-31/11-01, worked through 11-07, failed every morning from 11-08. `/api/gcal/auth` re-grants for one more week; the lasting fix is owner-side (Cloud Console → OAuth consent screen → *In production*, then re-grant). The morning error's fix link says both (`_morning_error_fix`).
 - **Which calendars are read is not in the repo** (2026-12-08): the calendar ids and the ICS feed
   URLs are private, so `gcal.py` reads them from `calendars.json` in the `gcal-auth` volume
