@@ -14,10 +14,12 @@ Scope: text/html responses only (the pages and partials; JS that loads other
 assets keeps its own hand-written `?v=`). Root-relative URLs, or this site's
 absolute ones (the og:image). A URL whose file is not under the static dirs
 (nightfall's bundle, a typo) is left exactly as written. Hashes are cached per
-(path, mtime_ns, size), so a page costs one stat per asset it names.
+(path, mtime_ns, size), and the list of web folders is read once per process, so a
+page costs one stat per asset it names (and per folder tried before it).
 """
 import hashlib
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import app_paths
@@ -29,11 +31,19 @@ _REF = re.compile(
 _cache: dict[str, tuple[int, int, str]] = {}
 
 
+@lru_cache(maxsize=1)
+def _dirs() -> tuple[Path, ...]:
+    """app_paths.web_dirs(), which lists apps/ on every call: once per asset it was most of the
+    server time of a page. Remembering it loses nothing, because the static mount (main.py)
+    fixes the same list at import. Kept here and not in app_paths, whose tests swap the dirs."""
+    return tuple(app_paths.web_dirs())
+
+
 def _find(url: str) -> Path | None:
     rel = url.lstrip("/")
     if ".." in rel.split("/"):
         return None
-    for d in app_paths.web_dirs():
+    for d in _dirs():
         p = d / rel
         if p.is_file():
             return p
