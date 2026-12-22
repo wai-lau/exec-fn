@@ -263,7 +263,8 @@ body.opening-pending .msg.assistant { display:none; }
      exactly rather than being stretched to a wider box. */
   width:auto; aspect-ratio: 686 / 1200; justify-self:center;
   border:1px solid rgba(0,0,0,0.4);
-  background:hsl(var(--surface-hsl)) url('/tarot/card_back.jpg?v=7') center/100% 100% no-repeat;
+  background:hsl(var(--surface-hsl)) url('/tarot/card_back.jpg?v=665aa432')
+    center/100% 100% no-repeat;
   display:flex; align-items:center; justify-content:center;
 }
 #sig-card.set { background:#000; }
