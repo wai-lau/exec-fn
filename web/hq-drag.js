@@ -119,13 +119,13 @@ function tdFinish(ds) {
   if (tgt === 'unschedule') {
     opts.liftEl.style.display = 'none';
     queueUpdate(c.id, null, false);
-    setTimeout(() => load(weekStart), 700);
+    saveAndReload();
     return;
   }
   if (tgt && tgt !== isoToday()) {
     opts.liftEl.style.display = 'none';
     queueUpdate(c.id, tgt, dayIndex);
-    setTimeout(() => load(weekStart), 700);
+    saveAndReload();
     return;
   }
   const rawMin = (ds.lastY - rect.top - offsetY) / TL_PX + TL_START;
@@ -145,6 +145,7 @@ function startTimelineDrag(c, track, opts, startClientX, startClientY, getX, get
     ghost: null, preview: null,
     unEl: document.getElementById('hq-unschedule'),
   };
+  _hqDragging = true;
   document.body.classList.add('hq-dragging');
   function onMove(ev) {
     ds.lastX = getX(ev); ds.lastY = getY(ev);
@@ -159,8 +160,10 @@ function startTimelineDrag(c, track, opts, startClientX, startClientY, getX, get
     document.removeEventListener('mouseup', onUp);
     document.removeEventListener('touchmove', onMove);
     document.removeEventListener('touchend', onUp);
+    _hqDragging = false;
     document.body.classList.remove('hq-dragging');
     tdFinish(ds);
+    reloadIfWanted();
   }
   document.addEventListener('mousemove', onMove);
   document.addEventListener('mouseup', onUp);
