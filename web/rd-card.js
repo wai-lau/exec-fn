@@ -47,7 +47,14 @@ function isDueWithin2wk(iso) {
   return days <= 14;
 }
 
+// A color-mix() fill computes to "color(srgb r g b / a)" with 0-1 channels, never
+// to the rgb form: unread, a bright cyan card was judged as black and got a white date.
 function _parseRGB(str) {
+  const s = (str || '').match(/^color\(srgb ([^)]+)\)/);
+  if (s) {
+    const [r, g, b, a = 1] = s[1].split(/[ /]+/).map(Number);
+    return { r: r * 255, g: g * 255, b: b * 255, a };
+  }
   const m = (str || '').match(/rgba?\(([^)]+)\)/);
   if (!m) return null;
   const p = m[1].split(',').map(s => parseFloat(s));
