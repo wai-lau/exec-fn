@@ -113,3 +113,8 @@ def test_failed_backup_is_reported_and_deletes_nothing(data_dir, monkeypatch):
     result = morning.build_morning()
     assert result["errors"] == {"backup": "disk full"}
     assert old.exists()
+
+
+def test_run_leaves_no_heartbeat_file(data_dir):
+    morning.build_morning()
+    assert list(data_dir.glob("moltbook-heartbeat*")) == []

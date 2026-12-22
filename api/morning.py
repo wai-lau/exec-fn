@@ -276,12 +276,6 @@ def build_morning() -> dict:
 
     _rotate_activity_log(_RD_LOG)
 
-    heartbeat_path = DATA_DIR / "moltbook-heartbeat.log"
-    if heartbeat_path.exists():
-        hb_archive = DATA_DIR / f"moltbook-heartbeat_{_now_et().strftime('%Y%m%d')}.log"
-        heartbeat_path.rename(hb_archive)
-    heartbeat_path.write_text("")
-
     from helpers import _load_rd, _save_rd, _RD_LOCK
     from scheduler import layout_day, is_dir_card, AUTOSTACK_ANCHOR
     today_iso = _now_et().strftime("%Y-%m-%d")

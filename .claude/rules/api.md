@@ -154,17 +154,16 @@ Loop internals, the breakdown UI, the tone rules and the recalibration design: *
    archives don't collide/overwrite across years; `/api/debug/logs` globs
    `activity_log_[0-9]*.json`, matching both the new 8-digit and legacy `MMDD` names). A second run
    the same day appends to that archive
-7. Archive `moltbook-heartbeat.log` → `moltbook-heartbeat_YYYYMMDD.log`, reset to `""`
-8. Auto-archive rd/hq `no_rollover` cards whose day has passed (on that day; recurring ones revive —
+7. Auto-archive rd/hq `no_rollover` cards whose day has passed (on that day; recurring ones revive —
    **ARCHITECTURE.md §3a**), roll past-dated `scheduled_day` on the other rd/hq cards forward to
    today, auto-promote rd cards with a `due_date` inside the 7-day window to hq (rd->hq via
    `schedule_to_day`), then `scheduler.layout_day()` autostacks carryover + unpinned timeless today
    cards from 10 AM while pinning timed cards at `event_time - prep` (preserves cards already placed
    for today), then `nudge.morning_reconcile()` re-anchors nudge state to the fresh layout
-9. Clear `chat.json`, then (in the route, `routes_morning.api_morning`) end the Exec panel's sidecar
+8. Clear `chat.json`, then (in the route, `routes_morning.api_morning`) end the Exec panel's sidecar
    thread via `cc_client.new_conversation()` — archives first; a failure lands in `errors.cc_new`.
    Any morning error (or a crash) is also posted to the Exec chat as a monitor message
    (`_post_morning_errors`)
-9b. Stamp `data/nightly.json` → every open nav page reloads (`GET /api/nightly`,
+8b. Stamp `data/nightly.json` → every open nav page reloads (`GET /api/nightly`,
     `web/nightly-reload.js`). **ARCHITECTURE.md §3a**
-10. Dedupe `profile.json` notes
+9. Dedupe `profile.json` notes
