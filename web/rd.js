@@ -11,32 +11,39 @@ let exileCollapsed = true;
 // column, an order for one that moved. The board sits open for hours beside /hq,
 // Exec and other devices, so sending every card's column put cards moved
 // elsewhere back where this tab last saw them. The server merges by id, so
-// every field left out keeps its stored value.
+// every field left out keeps its stored value. A save that failed puts the old
+// place back on the cards (not on the page): they count as changed again, so the
+// next save sends them even when the reload failed too.
 async function save() {
-  const changed = [];
+  const changed = [], before = [];
   COLS.forEach(col => {
     document.querySelectorAll(`#col-${col} .card`).forEach((el, i) => {
       const c = cards.find(x => x.id === el.dataset.id);
       if (!c || (c.column === col && c.order === i)) return;
       changed.push(c.column === col ? {id: c.id, order: i} : {id: c.id, column: col, order: i});
+      before.push([c, {column: c.column, order: c.order}]);
       c.column = col;
       c.order = i;
     });
   });
-  if (changed.length) await patchRd(changed);
+  if (!changed.length || await patchRd(changed)) return;
+  before.forEach(([c, place]) => Object.assign(c, place));
 }
 
 // Every board write goes through here so a failed one is SAID, not swallowed:
 // an unchecked fetch read a 500 or a dropped connection as saved, and the next
 // reload silently put the card back. Toast + reload so the board shows what
-// actually stuck (calToast lives in rd-calendar.js, same scope).
+// actually stuck (calToast lives in rd-calendar.js, same scope). Returns whether
+// it saved.
 async function patchRd(payload) {
   try {
     const r = await fetch('/api/rd', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({cards: payload})});
     if (!r.ok) throw new Error('HTTP ' + r.status);
+    return true;
   } catch (e) {
     calToast('save failed (' + e.message + ') - board reloaded');
     await load();
+    return false;
   }
 }
 

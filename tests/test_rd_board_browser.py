@@ -114,3 +114,18 @@ def test_live_update_waits_for_the_held_card(rd, asked):
     assert page.evaluate("() => window.held.isConnected")
     page.evaluate(f"() => {_COLUMN}.onEnd()")
     page.wait_for_selector("#col-rd >> text=renamed elsewhere", timeout=4000)
+
+
+def test_a_move_that_failed_to_save_goes_with_the_next_save(rd):
+    """Offline: the save and the reload after it both fail, so the card stays on
+    screen in its new column while the server still has the old one."""
+    page, board = rd
+    board.fail = {"PATCH /api/rd": "drop", "GET /api/rd": "drop"}
+    page.evaluate(_DRAG_FIRST_TO, "hq")
+    page.wait_for_selector("#rd-toast.show", timeout=4000)
+    assert board.by_id("a")["column"] == "rd"
+    assert page.locator('#col-hq [data-id="a"]').count() == 1
+
+    board.fail = {}
+    page.evaluate("() => save()")
+    assert board.by_id("a")["column"] == "hq"

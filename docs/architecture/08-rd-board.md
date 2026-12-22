@@ -45,6 +45,9 @@ card's face (dates, note preview, markup) is `web/rd-card.js`, loaded before `rd
 (`dragging`, `holdReload`) and then runs once; every write that starts from a drag goes through
 `holdReload`. A rebuild keeps each column's scroll and the search box: its text, filter and caret.
 
+A save that fails puts the old column and order back on the card objects, not on the page, so the
+next save sends the move again even when the reload after the failure failed too (offline).
+
 ### 8e. Drag a card onto a day to schedule it
 
 `wireCalendarDrops`: every in-month cell carries a `data-day` and is a Sortable list in the board's own `rd` group. The dropped day becomes the card's date (an existing clock time survives; inside the window it is a `scheduled_day` + `scheduled_time` with no due date, §3b): `POST /api/rd/{card_id}/schedule {date}` → `card_schedule.drop_on_day`; inside the 7-day window the card also goes rd→hq via `schedule_to_day`; beyond it only the due date lands and the card waits in r&d (a toast says so). Reminders + books are dated but never scheduled; a card dragged out of archives/exile returns to rd first. 409 when an active nudge loop would be deferred (consequences first), 400 bad date, 404 unknown card. Pushes `{cards_changed}` so an open /hq refetches.
