@@ -21,7 +21,9 @@ def web(tmp_path, monkeypatch):
     (app / "b.js").write_text("x=1")
     monkeypatch.setattr(app_paths, "web_dirs", lambda: [parent, app])
     asset_version._cache.clear()
-    return parent, app
+    asset_version._dirs.cache_clear()
+    yield parent, app
+    asset_version._dirs.cache_clear()  # the next test must not get this one's folders
 
 
 def _h(data: bytes) -> str:
@@ -53,6 +55,14 @@ def test_hash_follows_an_edit(web):
     first = asset_version.rewrite('"/a.css?v=1"')
     (parent / "a.css").write_text("body{color:red}")
     assert asset_version.rewrite('"/a.css?v=1"') != first
+
+
+def test_the_folder_list_is_read_once_not_per_asset(web, monkeypatch):
+    calls, dirs = [], list(web)
+    monkeypatch.setattr(app_paths, "web_dirs", lambda: calls.append(1) or dirs)
+    page = '"/a.css?v=1" "/b.js?v=1"' * 5
+    assert asset_version.rewrite(page) == asset_version.rewrite(page) != page
+    assert len(calls) == 1
 
 
 def test_path_traversal_not_resolved(web):
