@@ -11,7 +11,7 @@ from fastapi import Request, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 
 from routers import public, protected
-from card_llm import classify_card, parse_date_natural
+from card_llm import parse_date_natural
 from gcal import gcal_start_auth, gcal_complete_auth
 from helpers import (
     DATA_DIR, _load_json, _append_rd_log_batch, recurring_clone, get_rd_log,
@@ -330,18 +330,6 @@ def api_hq_log():
     return get_hq_log(limit=100)
 
 
-@protected.post("/api/rd/classify")
-async def api_rd_classify(request: Request):
-    body = await request.json()
-    title = body.get("title", "")
-    if not title:
-        raise HTTPException(status_code=400, detail="title required")
-    try:
-        return classify_card(title)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 @protected.get("/api/profile")
 def api_profile():
     return _load_json("profile", {"notes": []})
@@ -455,5 +443,7 @@ async def api_parse_date(request: Request):
         return {"iso": None}
     size = data.get("size")
     estimated_minutes = data.get("estimated_minutes")
-    iso = parse_date_natural(text, size=size, estimated_minutes=estimated_minutes)
+    # a blocking client: on the event loop it would freeze every page and stream
+    iso = await asyncio.to_thread(
+        parse_date_natural, text, size=size, estimated_minutes=estimated_minutes)
     return {"iso": iso}

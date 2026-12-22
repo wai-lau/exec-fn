@@ -71,7 +71,7 @@ Sizes below are approximate figures from when the sites were audited (no date re
 |-----------|-----|
 | `monitor.py` | static slice ~1.3K (no tools) < 4096; debounced bursts = low reuse |
 | `nudge_llm` `_TONE` | ~1.4K (no tools) < 4096; per-card one-shot |
-| `card_llm` classify / parse-date | one-shot per card; no system / tiny volatile system |
+| `card_llm` parse-date | one-shot per card; tiny volatile system |
 | `morning.py`, `chat._dedupe_context` | daily one-shot; prompt lives in the user message |
 | `gcal._haiku_classify_batch` | no system block; tiny instructions in the user message |
 | `tarot/openings_gen.generate_texts` | `voice_preamble()` ~1.5K < 4096; one call per hour of the day (24), each producing that hour's whole batch |

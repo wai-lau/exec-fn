@@ -15,7 +15,6 @@ Every API route, one line each. Indexed from CLAUDE.md and
   clock time; 409 if it would defer an active nudge. **ARCHITECTURE.md §8**.
 - POST `/api/rd/{card_id}/recalc`: Owner-only. Rebuild/recalculate the card's nudge breakdown
   (card-dialog "breakdown"/"recalculate"). **ARCHITECTURE.md §15**.
-- POST `/api/rd/classify`: Classify card via LLM → category + size
 - GET `/api/context`: Returns profile.json (alias of `/api/profile`)
 - GET `/api/profile`: Returns profile.json
 - PATCH `/api/context`: Replace profile.json `notes` field. Atomic write.
