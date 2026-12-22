@@ -179,3 +179,14 @@ def test_one_malformed_card_does_not_silence_the_others(board, field, value, slo
     board.put(bad, plan("good"))
     board.at(f"{DAY}T10:00")
     assert "good" in nudge_loop._scan_due_nudges()
+
+
+@pytest.mark.parametrize("column", ["archives", "exile"])
+def test_saving_one_card_leaves_a_finished_cards_plan_alone(board, column):
+    done = {**plan("old"), "column": column, "prep_time": 20}
+    done["nudge"]["graph"]["nodes"].append(
+        {"id": "event-start", "label": "old", "done": True, "is_event_start": True, "est_min": 40})
+    board.put(done, plan())
+    before = board.card("old")
+    board.tap("n1")
+    assert board.card("old") == before

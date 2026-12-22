@@ -180,10 +180,12 @@ def _log_entries_for_patch(new_cards, old_cards, source):
 
 def _recompute_node_deadlines(cards: list) -> None:
     """Refresh per-node deadlines so a due-time edit updates the plan immediately,
-    not only on the next nudge tick."""
+    not only on the next nudge tick. Live cards only: on a finished card this dropped
+    the plan's event block and re-dated its steps, at every save of any other card."""
     import nudge_deadlines as _nd
     for c in cards:
-        if (c.get("nudge") or {}).get("graph", {}).get("nodes"):
+        if (c.get("column") in ("rd", "hq")
+                and (c.get("nudge") or {}).get("graph", {}).get("nodes")):
             _nd.compute_deadlines(c)
 
 
