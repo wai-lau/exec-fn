@@ -22,8 +22,9 @@ _EMET_URL = os.environ.get("EMET_MCP_URL", "http://172.17.0.1:8125/mcp")
 # home box is down. `ask` runs an LLM generation on the home GPU and must tolerate
 # a COLD model load (ollama pulling the model into VRAM on first hit after an
 # idle/mode-switch), which stacks tens of seconds on top of the ~9s warm ceiling
-# -- so it gets its own, much longer timeout. nginx proxy_read_timeout is 3600s,
-# so this asyncio cap is the only clamp. Both env-overridable.
+# -- so it gets its own, much longer timeout. nginx clamps first: `location /`
+# sets no proxy_read_timeout, so its 60s default ends a page request that is
+# still waiting. Both env-overridable.
 _TIMEOUT = float(os.environ.get("EMET_MCP_TIMEOUT", "10"))  # recall/scope round-trip
 _ASK_TIMEOUT = float(os.environ.get("EMET_MCP_ASK_TIMEOUT", "90"))  # ask (cold load + gen)
 

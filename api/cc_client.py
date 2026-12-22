@@ -24,13 +24,16 @@ _CC_URL = os.environ.get("CC_SIDECAR_URL", "http://172.17.0.1:8129")
 _TOKEN = os.environ.get("CC_SIDECAR_TOKEN", "")
 # Health is a liveness probe and must fail fast; a query is an agent run and may
 # legitimately think for minutes, so it gets no total cap here -- the sidecar's
-# own idle timeout is the clamp, and nginx's proxy_read_timeout is 3600s.
+# own idle timeout is the clamp. nginx is a second one: `location /` sets no
+# proxy_read_timeout, so its 60s default cuts a response that goes silent.
+# _KEEPALIVE_S is what keeps a quiet stream under it.
 _HEALTH_TIMEOUT = float(os.environ.get("CC_HEALTH_TIMEOUT", "3"))
 _CONNECT_TIMEOUT = float(os.environ.get("CC_CONNECT_TIMEOUT", "3"))
 # How long a send waits for the sidecar's single run slot before giving up
 # busy, and how often it asks. A normal turn is seconds to a couple of minutes.
 _BUSY_WAIT_S = float(os.environ.get("CC_BUSY_WAIT", "300"))
 _BUSY_POLL_S = 0.5
+_KEEPALIVE_S = 15.0
 
 
 def _headers() -> dict:
@@ -205,11 +208,38 @@ async def stream_query(prompt: str, images: list | None = None, files: list | No
     error) is exactly what the browser renders, so relaying the frames verbatim
     keeps one schema instead of three. Failures are injected as an `error` frame
     rather than raised: the response has already begun streaming by then, so an
-    exception would truncate the body with no explanation on the page."""
-    if not _TOKEN:
-        yield _frame({"type": "error", "detail": "CC_SIDECAR_TOKEN unset"})
-        return
+    exception would truncate the body with no explanation on the page.
 
+    Any silence longer than _KEEPALIVE_S (a long tool call, a wait for the run
+    slot) gets an SSE comment, which the page's parser skips. One task owns the
+    upstream read and only the queue read times out: a timeout on the upstream
+    itself would cancel the run's stream."""
+    q: asyncio.Queue = asyncio.Queue()
+    pump = asyncio.create_task(_pump(_query_frames(prompt, images, files), q))
+    try:
+        while True:
+            try:
+                frame = await asyncio.wait_for(q.get(), _KEEPALIVE_S)
+            except asyncio.TimeoutError:
+                yield b": keepalive\n\n"
+                continue
+            if frame is None:
+                return
+            yield frame
+    finally:
+        pump.cancel()   # the caller hung up: close the upstream too
+
+
+async def _pump(frames, q: asyncio.Queue):
+    """Move every frame into q, then None for the end."""
+    try:
+        async for frame in frames:
+            q.put_nowait(frame)
+    finally:
+        q.put_nowait(None)
+
+
+def _query_body(prompt: str, images: list | None, files: list | None) -> dict:
     # No session id is sent: the sidecar owns which conversation this is, so
     # every device continues the same thread rather than starting its own.
     body = {"prompt": prompt}
@@ -219,15 +249,25 @@ async def stream_query(prompt: str, images: list | None = None, files: list | No
         # Only the two keys the sidecar reads; it writes them into the sandbox.
         body["files"] = [{"name": str((f or {}).get("name") or "")[:200],
                           "data": (f or {}).get("data") or ""} for f in files]
+    return body
 
+
+async def _query_frames(prompt: str, images: list | None, files: list | None):
+    """The turn's frames: wait for the run slot, then relay the sidecar."""
+    if not _TOKEN:
+        yield _frame({"type": "error", "detail": "CC_SIDECAR_TOKEN unset"})
+        return
+
+    body = _query_body(prompt, images, files)
     # connect fails fast; read is unbounded because an agent turn legitimately
     # runs long and the sidecar already enforces its own idle timeout.
     timeout = httpx.Timeout(None, connect=_CONNECT_TIMEOUT)
-    # The sidecar runs ONE turn at a time (memory). A second send used to come
-    # straight back `busy`, which Wai then had to notice and resend -- reported
-    # 2026-09-29 as "make it not do that". Now it WAITS for the slot, polling,
-    # up to _BUSY_WAIT_S; the page keeps its cursor up and sees one `waiting`
-    # frame. Only a slot held past that (a runaway run) still answers busy.
+    # The sidecar runs ONE turn at a time (memory). A second send WAITS for the
+    # slot, up to _BUSY_WAIT_S; the page keeps its cursor up and sees one
+    # `waiting` frame. Only a slot held past that (a runaway run) still answers
+    # busy. The wait polls /health, not /query: the body can carry 20MB of
+    # attachments, so it is sent again only once the slot looks free (another
+    # send can still take it first, hence the loop).
     deadline = time.monotonic() + _BUSY_WAIT_S
     waited = False
     try:
@@ -248,8 +288,20 @@ async def stream_query(prompt: str, images: list | None = None, files: list | No
                     waited = True
                     yield _frame({"type": "waiting"})
                 await asyncio.sleep(_BUSY_POLL_S)
+                while time.monotonic() < deadline and await _slot_busy(client):
+                    await asyncio.sleep(_BUSY_POLL_S)
     except Exception as exc:
         yield _frame({"type": "error", "detail": f"sidecar unreachable: {exc}"})
+
+
+async def _slot_busy(client: httpx.AsyncClient) -> bool:
+    """Whether a run holds the slot. False when the sidecar cannot say: the
+    caller then re-sends, and that answer names what is wrong."""
+    try:
+        r = await client.get(f"{_CC_URL}/health", headers=_headers(), timeout=_HEALTH_TIMEOUT)
+        return bool(r.json().get("busy"))
+    except Exception:
+        return False
 
 
 async def _relay(r):
