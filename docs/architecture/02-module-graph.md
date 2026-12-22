@@ -29,7 +29,8 @@ other this way).
 - **Collapsed subsystems:** `tarot/*` (12 modules: `routes -> agent -> tools ->
   lookup -> cards`, plus `prompt`, `spreads`, `state_echo`, `openings`,
   `openings_gen`, `openings_loop`, `voice_synth`) and `mtg/*` (5: `routes -> agent
-  -> prompt/tools -> lookup`). `LEAF` = four route modules (`routes_graph`,
+  -> prompt/tools -> lookup`; `mtg.agent` also takes its error event from
+  `tarot.agent`, undrawn). `LEAF` = four route modules (`routes_graph`,
   `routes_printer`, `routes_tts`, `routes_zombo`) and their own leaves
   (`graph_*`, `printer_*`, `tts_routing`, `gpu_mode_client`); the four route
   modules import `routers` and are imported by `main`. `tarot/*` also imports
