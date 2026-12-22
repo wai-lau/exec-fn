@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 for _k in ("API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"):
     os.environ.setdefault(_k, "test")  # read at import by auth
 
+import card_schedule  # noqa: E402
 import chat_tools  # noqa: E402
 import helpers  # noqa: E402
 import nudge  # noqa: E402
@@ -151,3 +152,19 @@ def test_an_unreadable_new_date_leaves_the_loop_running(board):
     out = chat_tools._tool_reschedule_after_consequences({"id": "c1", "new_date": "next tuesday"})
     assert "error" in out
     assert board.card() == before
+
+
+@pytest.mark.parametrize("schedule", [card_schedule.apply_schedule, card_schedule.drop_on_day])
+def test_a_card_scheduled_after_midnight_gets_no_slot_a_day_late(board, schedule):
+    board.at("2026-12-02T00:30")
+    card = {**plan(), "column": "rd", "scheduled_day": None}
+    card.pop("dir_start_min")
+    board.put(card)
+    assert schedule("c1", "2026-12-02") == {"scheduled_day": "2026-12-02"}
+    assert "dir_start_min" not in board.card()      # the 4:30 run places it
+
+
+def test_scheduling_for_today_in_the_daytime_still_places_the_card(board):
+    board.put({**plan(), "column": "rd", "scheduled_day": None})
+    card_schedule.apply_schedule("c1", DAY)
+    assert board.card()["dir_start_min"] == 9 * 60
