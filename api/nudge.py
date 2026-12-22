@@ -220,6 +220,34 @@ def _normalize_graph(data: dict) -> dict:
             "nudge_text": data.get("nudge_text", "")}
 
 
+def move_to_next_step(card: dict, now: datetime) -> str | None:
+    """Re-aim the loop after a step's `done` changed, from the chat tool or from a tap
+    on the timeline: the first open step becomes the active one and the old step's
+    "awaiting a reply" ends. Returns the new active step id, None when all are done.
+
+    The next nudge comes one window from now (window_for). A card not nudged yet today
+    keeps following its slot instead: nudge_loop._arm_nudge re-aims it every tick. A card
+    whose loop is not running (idle: planned for another day) stays idle, or it would
+    count as an active nudge and refuse to be moved."""
+    n = ensure_nudge(card)
+    n["awaiting_reply"] = False
+    n["last_user_reply_at"] = _fmt_et(now)
+    n["window_deadline"] = None
+    nxt = _first_open(n["graph"]["nodes"], n["graph"]["edges"])
+    n["active_node"] = nxt
+    from scheduler import logical_today_iso
+    if nxt is None:
+        n["stage"] = "resolved"
+        n["next_nudge_at"] = None
+    elif n["stage"] == "idle" or not _eligible(card, logical_today_iso()):
+        n["stage"] = "idle"
+        n["next_nudge_at"] = None
+    else:
+        n["stage"] = "nudging"
+        n["next_nudge_at"] = _fmt_et(now + timedelta(minutes=window_for(card)))
+    return nxt
+
+
 def clear_awaiting_focused() -> str | None:
     """User spoke in exec chat: mark the focused awaiting card replied-to so the
     stall timer stops. Focused = most recently nudged (a reply about card A must

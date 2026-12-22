@@ -187,6 +187,25 @@ def _recompute_node_deadlines(cards: list) -> None:
             _nd.compute_deadlines(c)
 
 
+def _done_by_step(card: dict | None) -> dict:
+    nodes = ((card or {}).get("nudge") or {}).get("graph", {}).get("nodes", [])
+    return {n.get("id"): bool(n.get("done")) for n in nodes}
+
+
+def _follow_step_taps(new_cards: list, old_cards: dict) -> None:
+    """A step tapped done (or un-done) on the timeline arrives as a bare `done` flag:
+    move the nudge loop on, as the advance_chunk chat tool does. Without this the loop
+    asked about the step just finished and then went silent for the day."""
+    import nudge as _nudge
+    from helpers import _now_et
+    for c in new_cards:
+        if not _nudge.decomposable(c):
+            continue
+        was, now = _done_by_step(old_cards.get(c.get("id"))), _done_by_step(c)
+        if any(was[i] != now[i] for i in was.keys() & now.keys()):
+            _nudge.move_to_next_step(c, _now_et())
+
+
 def _flag_triage(new_cards: list, old_cards: dict) -> None:
     """Mark a card for plan re-triage when its title/notes changed — the next tick
     decides whether the breakdown needs to follow the new info."""
@@ -237,6 +256,7 @@ async def api_rd_patch(request: Request, source: str = "rd"):
                     log_entries.append({"action": "revived", "title": c.get("title", c["id"]), "source": source, "id": c["id"], "next_due": clone["due_date"]})
 
         _recompute_node_deadlines(new_cards)
+        _follow_step_taps(new_cards, old_cards)
         _flag_triage(new_cards, old_cards)
         data["cards"] = new_cards + revived
         _save_rd(data)
