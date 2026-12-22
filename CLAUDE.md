@@ -70,8 +70,9 @@ rest (stash guard, push after commit, deploy health check, nightfall build guard
 and why: **ARCHITECTURE.md §13**.
 
 **`?v=` IS FILLED IN AT SERVE TIME** with the file's content hash (`api/asset_version.py`, every
-HTML response) — write `?v=1` on a new reference, never bump one; only JS that loads assets itself
-still needs a hand bump. **ARCHITECTURE.md §13c**.
+HTML response) — write `?v=1` on a new reference, never bump one. A file named inside `web/*.js` or
+`web/*.css` carries its real hash; `tests/test_asset_version.py` names the one to put in.
+**ARCHITECTURE.md §13c**.
 
 **THE INSTRUCTION FILES ARE AN INDEX.** When routes, pipelines, data files, schemas or naming
 change, add ONE short line + a pointer to the ARCHITECTURE.md section, in the file that loads for

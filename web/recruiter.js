@@ -26,7 +26,7 @@
       });
       if (!fxZoomLoaded) {  // zoom-lock: keeps scanline size constant across browser zoom
         var s = document.createElement('script');
-        s.src = '/crt-zoom.js?v=3';
+        s.src = '/crt-zoom.js?v=1af53e3e';
         document.body.appendChild(s);
         fxZoomLoaded = true;
       }

@@ -73,7 +73,12 @@ function mdHtml(t) {
 function loadStyles(cb) {
   const existing = document.querySelector('link[data-exec-css]');
   if (existing) { cb(); return; }
-  const hrefs = ['/chat-msg.css?v=6', '/voice-ui.css?v=4', '/exec-term.css?v=8', '/exec-bubble.css?v=36'];
+  const hrefs = [
+    '/chat-msg.css?v=31ddbe0f',
+    '/voice-ui.css?v=95eee6cb',
+    '/exec-term.css?v=ffea5432',
+    '/exec-bubble.css?v=545d712a',
+  ];
   let left = hrefs.length;
   // One callback once BOTH have settled; a failed fetch still counts, so a CSS
   // 404 can never hang the panel.

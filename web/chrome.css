@@ -6,7 +6,7 @@
    immediately in the monospace fallback, no invisible-text stall on first load. */
 @font-face {
   font-family: 'Iosevka Mayukai Monolite';
-  src: url('/fonts/iosevka-500.woff2?v=1') format('woff2');
+  src: url('/fonts/iosevka-500.woff2?v=4672b394') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -14,7 +14,7 @@
 
 @font-face {
   font-family: 'Iosevka Mayukai Monolite';
-  src: url('/fonts/iosevka-700.woff2?v=1') format('woff2');
+  src: url('/fonts/iosevka-700.woff2?v=54c2e4c8') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;

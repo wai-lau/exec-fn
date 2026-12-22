@@ -43,7 +43,7 @@ const tarotMusic = (() => {
   function enablePlaybackSession() {
     if (!silentEl) {
       silentEl = document.createElement("audio");
-      silentEl.src = "/silence.wav?v=1";
+      silentEl.src = "/silence.wav?v=07e3adc4";
       silentEl.loop = true;
       silentEl.playsInline = true;
       silentEl.setAttribute("playsinline", "");

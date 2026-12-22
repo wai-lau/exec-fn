@@ -26,7 +26,7 @@
     if (el) return el;
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = "/voice-gate.css?v=1";
+    css.href = "/voice-gate.css?v=204782c9";
     document.head.appendChild(css);
     el = document.createElement("div");
     el.id = "voice-gate";
