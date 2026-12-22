@@ -1,4 +1,6 @@
 
+from datetime import date
+
 from card_schedule import _RESCHED_GUARD_MSG, apply_schedule, nudge_resched_blocked
 from helpers import (
     _load_rd, _save_rd, _find_card, _RD_LOCK,
@@ -256,6 +258,10 @@ def _tool_reschedule_after_consequences(input_: dict) -> dict:
         new_date = (input_.get("new_date") or "").strip()
         if not new_date:
             return {"error": "new_date required (ISO date)."}
+        try:        # before the reset below is saved: a bad date must leave the loop running
+            date.fromisoformat(new_date.split("T")[0])
+        except ValueError:
+            return {"error": f"Invalid date: {new_date}"}
         n["consequences"]["decision"] = "reschedule"
         # Reset loop timing for the new day; keep graph + metrics (cumulative).
         n["stage"] = "idle"

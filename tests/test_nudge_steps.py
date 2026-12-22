@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 for _k in ("API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"):
     os.environ.setdefault(_k, "test")  # read at import by auth
 
+import chat_tools  # noqa: E402
 import helpers  # noqa: E402
 import nudge  # noqa: E402
 import nudge_deadlines  # noqa: E402
@@ -125,3 +126,28 @@ def test_a_patch_without_a_tap_leaves_the_loop_alone(board):
     assert {k: n[k] for k in state} == state
     [card] = json.loads((helpers.DATA_DIR / "rd.json").read_text())["cards"]
     assert card["dir_start_min"] == 660
+
+
+def test_a_card_moved_after_the_consequences_talk_is_nudged_on_its_new_day(board):
+    board.at(f"{DAY}T10:05")
+    board.put(plan(stage="consequences", last_nudge_at=f"{DAY}T10:00:00",
+                   consequences={"asked_at": None, "answer": "a fee", "decision": None}))
+    out = chat_tools._tool_reschedule_after_consequences({"id": "c1", "new_date": NEXT_DAY})
+    assert out.get("ok"), out
+    board.at(f"{NEXT_DAY}T04:30")
+    rd = helpers._load_rd()
+    scheduler.layout_day(rd["cards"], today_iso=NEXT_DAY)
+    nudge_deadlines.morning_reconcile(rd["cards"], NEXT_DAY)
+    helpers._save_rd(rd)
+    assert nudge_loop._scan_due_nudges() == []
+    board.at(f"{NEXT_DAY}T10:00")
+    assert nudge_loop._scan_due_nudges() == ["c1"]
+
+
+def test_an_unreadable_new_date_leaves_the_loop_running(board):
+    board.put(plan(stage="consequences", last_nudge_at=f"{DAY}T10:00:00",
+                   consequences={"asked_at": None, "answer": "a fee", "decision": None}))
+    before = board.card()
+    out = chat_tools._tool_reschedule_after_consequences({"id": "c1", "new_date": "next tuesday"})
+    assert "error" in out
+    assert board.card() == before
