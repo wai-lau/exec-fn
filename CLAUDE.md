@@ -19,8 +19,10 @@ Executive-function scaffolding for Wai. Claude runs planning pipeline.
   `web/index.html` per request via `_index_pages()` (mtime-cached); `web/` served directly by
   FastAPI. No restart.
 - *Python* is live too — `./api` is volume-mounted to `/app` and uvicorn runs `--reload`, so editing
-  any `api/*.py` auto-reloads the worker (1–2s). No `docker cp`, no rebuild. (If `--reload` misses a
-  change: `docker compose restart api`.)
+  any `api/*.py` auto-reloads the worker. No `docker cp`, no rebuild. **The site does not answer
+  for about 9 s, 12 to 15 s under load (measured 2026-12-22): batch Python edits, and make none
+  while a commit runs, since its tests use the live site.** (If `--reload` misses a change:
+  `docker compose restart api`.)
 
 **EXEC-FN OWNS EVERY LINT, HOOK AND CHECK.** `apps/*` and `claude-box` carry only the shim
 `scripts/pre-commit` (= `scripts/subrepo-pre-commit`; `nightfall-incident/scripts/pre-commit` is its
