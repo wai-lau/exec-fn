@@ -200,6 +200,32 @@ def _prune_cron_logs(days: int = 30) -> None:
                 pass   # a file we cannot remove is not worth failing the morning over
 
 
+def _rotate_activity_log(log_path) -> None:
+    """Move the day's log to its dated archive and start an empty one.
+
+    A second run on the same day appends to that archive: renaming over it would
+    replace the day's entries with the few logged since the first run."""
+    archive = log_path.with_name(f"activity_log_{_now_et().strftime('%Y%m%d')}.json")
+    if log_path.exists():
+        if archive.exists():
+            merged = json.loads(archive.read_text()) + json.loads(log_path.read_text())
+            tmp = archive.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(merged))
+            tmp.replace(archive)
+        else:
+            log_path.rename(archive)
+    log_path.write_text("[]")
+
+
+def _dedupe_profile(profile_path) -> None:
+    if not profile_path.exists():
+        return
+    ctx = json.loads(profile_path.read_text())
+    if len(ctx.get("notes", [])) > 1:
+        ctx["notes"] = _dedupe_context(ctx["notes"])
+        profile_path.write_text(json.dumps(ctx, indent=2))
+
+
 def build_morning() -> dict:
     chat_path = DATA_DIR / "chat.json"
     profile_path = DATA_DIR / "profile.json"
@@ -220,10 +246,7 @@ def build_morning() -> dict:
     if overnight:
         errors["host_cron"] = "; ".join(overnight)
 
-    if _RD_LOG.exists():
-        archive_name = DATA_DIR / f"activity_log_{_now_et().strftime('%Y%m%d')}.json"
-        _RD_LOG.rename(archive_name)
-    _RD_LOG.write_text("[]")
+    _rotate_activity_log(_RD_LOG)
 
     heartbeat_path = DATA_DIR / "moltbook-heartbeat.log"
     if heartbeat_path.exists():
@@ -260,11 +283,7 @@ def build_morning() -> dict:
     if chat_path.exists():
         chat_path.unlink()
 
-    if profile_path.exists():
-        ctx = json.loads(profile_path.read_text())
-        if len(ctx.get("notes", [])) > 1:
-            ctx["notes"] = _dedupe_context(ctx["notes"])
-            profile_path.write_text(json.dumps(ctx, indent=2))
+    _run_step(errors, "dedupe_notes", lambda: _dedupe_profile(profile_path))
 
     result = {"generated_at": datetime.now(timezone.utc).isoformat()}
     if errors:
