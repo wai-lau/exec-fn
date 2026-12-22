@@ -81,8 +81,10 @@ body { overflow: hidden !important; background: transparent !important; }
 .hq-overdue { position: absolute; top: 4px; right: 6px; font-size: var(--fs-2xs); font-weight: var(--fw-bold); }
 .sortable-ghost { opacity: 0.4; }
 
+/* Lies exactly over the nav and above it (--z-max): under it, the nav took every
+   drop. Invisible and tap-through except while a card is being dragged. */
 .hq-unschedule {
-  position: fixed; bottom: 0; left: 0; right: 0; height: 58px; z-index: 25;
+  position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-h, 56px); z-index: var(--z-max);
   display: flex; align-items: center; justify-content: center;
   font-family: monospace; font-size: var(--fs-sm); letter-spacing: var(--tracking-mega); text-transform: uppercase;
   color: hsl(var(--orange-glow-hsl) / 0); border-top: 1px solid hsl(var(--orange-glow-hsl) / 0);
@@ -92,13 +94,16 @@ body { overflow: hidden !important; background: transparent !important; }
 
 body.hq-dragging .hq-unschedule {
   pointer-events: all;
-  color: hsl(var(--orange-glow-hsl) / 0.6); border-top-color: hsl(var(--orange-glow-hsl) / 0.25);
-  background: hsl(var(--orange-glow-hsl) / 0.25);
+  color: hsl(var(--orange-glow-hsl) / 0.8); border-top-color: hsl(var(--orange-glow-hsl) / 0.25);
+
+  /* the tint over an opaque page colour, or the nav's icons show through it */
+  background:
+    linear-gradient(hsl(var(--orange-glow-hsl) / 0.25), hsl(var(--orange-glow-hsl) / 0.25)),
+    hsl(var(--bg-hsl));
 }
 
 body.hq-dragging .hq-unschedule.drag-over {
   color: hsl(var(--orange-glow-hsl)); border-top-color: hsl(var(--orange-glow-hsl) / 0.8);
-  background: hsl(var(--orange-glow-hsl) / 0.25);
 }
 
 .hq-toast {

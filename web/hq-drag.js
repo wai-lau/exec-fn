@@ -161,9 +161,12 @@ function startTimelineDrag(c, track, opts, startClientX, startClientY, getX, get
     document.removeEventListener('touchmove', onMove);
     document.removeEventListener('touchend', onUp);
     _hqDragging = false;
-    document.body.classList.remove('hq-dragging');
-    tdFinish(ds);
-    reloadIfWanted();
+    // Finish BEFORE the class goes: the unschedule zone only takes a hit while
+    // hq-dragging is on, and tdFinish hit-tests the drop point.
+    try { tdFinish(ds); } finally {
+      document.body.classList.remove('hq-dragging');
+      reloadIfWanted();
+    }
   }
   document.addEventListener('mousemove', onMove);
   document.addEventListener('mouseup', onUp);
