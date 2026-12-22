@@ -1,4 +1,3 @@
-import hmac
 import json
 import re
 from pathlib import Path
@@ -6,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
-from auth import API_KEY, SESSION_TOKEN
+from auth import API_KEY, SESSION_TOKEN, same_secret
 from gamesave_store import (
     GUEST_COOKIE,
     VALID_SLOTS,
@@ -95,11 +94,10 @@ def save_identity(request: Request) -> tuple[str | None, bool]:
     require_guest_auth both accept API_KEY, so a bearer request is the owner by
     every other route's reckoning and must not be handed a guest bucket.
     """
-    session = request.cookies.get("session") or ""
-    if hmac.compare_digest(session, SESSION_TOKEN):
+    if same_secret(request.cookies.get("session"), SESSION_TOKEN):
         return None, False
     cred = request.headers.get("authorization", "")
-    if cred.startswith("Bearer ") and hmac.compare_digest(cred[7:], API_KEY):
+    if cred.startswith("Bearer ") and same_secret(cred[7:], API_KEY):
         return None, False
     return guest_id_or_new(request.cookies.get(GUEST_COOKIE))
 

@@ -8,12 +8,12 @@ sidecar holds must be assumed readable by it -- and this token reaches nothing
 but the card tools the agent can already call. An unset token refuses every
 call rather than matching "". See docs/plan-exec-cc-merge.md."""
 
-import hmac
 import os
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from auth import same_secret
 from chat import _chat_tools
 from exec_context import system_prompt
 from exec_tools import run_tool
@@ -24,7 +24,7 @@ _TOKEN = os.environ.get("CC_SIDECAR_TOKEN", "")
 
 
 def _authed(request: Request) -> bool:
-    return bool(_TOKEN) and hmac.compare_digest(request.headers.get("x-cc-token", ""), _TOKEN)
+    return bool(_TOKEN) and same_secret(request.headers.get("x-cc-token", ""), _TOKEN)
 
 
 @public.get("/api/exec/tools")

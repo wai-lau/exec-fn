@@ -24,8 +24,18 @@ SESSION_TOKEN = hashlib.sha256(f"session:{API_KEY}".encode()).hexdigest()
 RATE_EXEMPT_TOKEN = hashlib.sha256(f"ratelimit-exempt:{API_KEY}".encode()).hexdigest()
 
 
+def same_secret(given, secret: str) -> bool:
+    """Constant-time equality for text a caller sent. compare_digest on `str` raises
+    TypeError for any non-ASCII character, so one odd byte in a cookie or header was a
+    500 (and an error alert) instead of a 401. An uploaded file in a form field is not
+    text and never matches."""
+    if not isinstance(given, str):
+        return False
+    return hmac.compare_digest(given.encode("utf-8", "surrogatepass"), secret.encode())
+
+
 def rate_exempt(request) -> bool:
-    return hmac.compare_digest(request.headers.get("x-ratelimit-exempt", ""), RATE_EXEMPT_TOKEN)
+    return same_secret(request.headers.get("x-ratelimit-exempt", ""), RATE_EXEMPT_TOKEN)
 # How long a login sticks. The owner token above is DERIVED from server env and
 # the guest tokens below are stored, so both survive every restart — what was
 # ending the session was the cookie
@@ -120,9 +130,9 @@ def require_auth(
     session: Optional[str] = Cookie(default=None),
     credentials: Optional[HTTPAuthorizationCredentials] = Security(bearer),
 ):
-    if hmac.compare_digest(session or "", SESSION_TOKEN):
+    if same_secret(session, SESSION_TOKEN):
         return
-    if credentials and hmac.compare_digest(credentials.credentials, API_KEY):
+    if credentials and same_secret(credentials.credentials, API_KEY):
         return
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
 
@@ -132,10 +142,10 @@ def require_guest_auth(
     guest_session: Optional[str] = Cookie(default=None),
     credentials: Optional[HTTPAuthorizationCredentials] = Security(bearer),
 ):
-    if hmac.compare_digest(session or "", SESSION_TOKEN):
+    if same_secret(session, SESSION_TOKEN):
         return
     if is_guest_session(guest_session):
         return
-    if credentials and hmac.compare_digest(credentials.credentials, API_KEY):
+    if credentials and same_secret(credentials.credentials, API_KEY):
         return
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")

@@ -28,7 +28,6 @@ has a short connect timeout and degrades to 503 / a closed socket; the wrapper
 page polls /api/printer/health and only mounts the SPA while it answers."""
 
 import asyncio
-import hmac
 import os
 
 import httpx
@@ -36,7 +35,7 @@ import websockets
 from fastapi import Request, Response, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from auth import API_KEY, SESSION_TOKEN, is_guest_session
+from auth import API_KEY, SESSION_TOKEN, is_guest_session, same_secret
 from pages import _render_page, _tmpl
 from printer_camera import CONTENT_TYPE as CAMERA_CONTENT_TYPE, GUEST_FRAME_INTERVAL, camera
 from printer_status import public_status, status
@@ -68,10 +67,10 @@ _PROXY_METHODS = ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"]
 def _is_owner(request: Request) -> bool:
     """Full-session cookie or the admin bearer -- the tier that may drive the
     machine. Everyone else who got past the guest gate is a read-only viewer."""
-    if hmac.compare_digest(request.cookies.get("session") or "", SESSION_TOKEN):
+    if same_secret(request.cookies.get("session"), SESSION_TOKEN):
         return True
     auth = request.headers.get("authorization", "")
-    return auth.startswith("Bearer ") and hmac.compare_digest(auth[7:], API_KEY)
+    return auth.startswith("Bearer ") and same_secret(auth[7:], API_KEY)
 
 
 def _has_view_access(request: Request) -> bool:
@@ -237,7 +236,7 @@ async def ws_printer(ws: WebSocket):
     and a down printer surfaces as a clean 1011 close (the SPA retries).
     Printer->browser text frames pass through rewrite_ws_text so the camera
     URL lands on the same-origin MJPEG route."""
-    if not hmac.compare_digest(ws.cookies.get("session") or "", SESSION_TOKEN):
+    if not same_secret(ws.cookies.get("session"), SESSION_TOKEN):
         await ws.close(code=1008)
         return
     try:

@@ -21,7 +21,7 @@ from nudge_loop import _run_nudge_loop
 from routes_graph import run_graph_warm_loop
 from routes_nightfall import GameFiles
 from discord_bot import _run_discord_bot
-from phone_push import report_error, run_phone_push
+from phone_push import report_error, route_name, run_phone_push
 from tarot.openings_loop import run_openings_loop
 from routers import public, protected, guest_protected
 from security_headers import SecurityHeadersMiddleware
@@ -183,7 +183,7 @@ app.add_middleware(SecurityHeadersMiddleware)   # HSTS, framing, nosniff (securi
 @app.exception_handler(Exception)
 async def unhandled_error_handler(request: Request, exc: Exception):
     """A 500 for the browser as before, and a grouped, capped alert to Wai's phone."""
-    report_error(request.method, request.url.path, exc)
+    report_error(request.method, route_name(request.scope), exc)
     return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 
 
