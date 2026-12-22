@@ -96,7 +96,14 @@ Versioned static is `public, max-age=31536000, immutable`, so a stale `?v=` pins
 
 `VersionedAssetsMiddleware` (innermost, before GZip; pure ASGI) rewrites every `/<asset>?v=<anything>` — and this site's absolute URLs (the og:image) — in each **text/html** response to `?v=<first 8 hex of the served file's sha256>`, resolving files via `app_paths.web_dirs()` (parent `web/`, then each `apps/*/web`). **The number in the source is ignored: write `?v=1` on a new reference, never bump one.** Hashes are cached per `(path, mtime_ns, size)` (a stat per asset per page).
 
-Not covered: JS that loads other assets with its own `?v=` (e.g. `exec-bubble-assets.js` `loadStyles`; `tarot-music.js`'s `tarot-ambient.m4a?v=3`) — hand bump; `/printer/` and `/nightfall-game/` are skipped (nightfall stamps `?v=<mtime>`); a URL whose file isn't found is left as written. Pinned by `tests/test_asset_version.py`.
+**Scripts and stylesheets are not rewritten**, so a file named in one (`exec-bubble-assets.js`
+`loadStyles`, a font in `chrome.css`) carries its real hash by hand. A stale one
+keeps the old file in every browser that has it; one that differs from the page's own (`?v=1` in the
+stylesheet, the hash in the preload) is downloaded twice. `tests/test_asset_version.py` fails on a
+wrong one and names the right one. The tarot music (57 MB, not in the repo) is bumped by hand.
+
+Not covered: `/printer/` and `/nightfall-game/` are skipped (nightfall stamps `?v=<mtime>`); a URL
+whose file isn't found is left as written. Pinned by `tests/test_asset_version.py`.
 
 `CacheControlMiddleware` (`main.py`) stamps only successful responses whose route set no
 Cache-Control of its own: a 404 used to be cacheable for a year. Pinned by

@@ -32,7 +32,7 @@
   function enableSilentModePlayback(S) {
     if (!S.silentEl) {
       S.silentEl = document.createElement("audio");
-      S.silentEl.src = "/silence.wav?v=1";
+      S.silentEl.src = "/silence.wav?v=07e3adc4";
       S.silentEl.loop = true;
       S.silentEl.playsInline = true;
       S.silentEl.setAttribute("playsinline", "");

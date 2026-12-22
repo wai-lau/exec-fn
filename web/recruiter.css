@@ -8,7 +8,7 @@
    No other weight/italic is used on the page, so none of those faces download. */
 @font-face {
   font-family: 'Iosevka Mayukai Monolite';
-  src: url('/fonts/iosevka-cv-500.woff2?v=1') format('woff2');
+  src: url('/fonts/iosevka-cv-500.woff2?v=a559155e') format('woff2');
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -16,7 +16,7 @@
 
 @font-face {
   font-family: 'Iosevka Mayukai Monolite';
-  src: url('/fonts/iosevka-cv-700.woff2?v=1') format('woff2');
+  src: url('/fonts/iosevka-cv-700.woff2?v=fb3d757d') format('woff2');
   font-weight: 700;
   font-style: normal;
   font-display: swap;

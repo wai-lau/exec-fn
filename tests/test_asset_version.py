@@ -1,6 +1,7 @@
 """Serve-time cache-busting (api/asset_version.py): the `?v=` an HTML page
 carries is the served file's content hash, whatever the source wrote."""
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -68,3 +69,21 @@ def test_the_folder_list_is_read_once_not_per_asset(web, monkeypatch):
 def test_path_traversal_not_resolved(web):
     html = '"/../parent/a.css?v=1"'
     assert asset_version.rewrite(html) == html
+
+
+def test_files_named_in_scripts_and_stylesheets_carry_their_real_version():
+    """Only HTML is rewritten. Elsewhere a stale ?v= keeps the old file in every
+    browser that has it, and one that differs from the page's is downloaded twice.
+    On a failure, put the version the message asks for in the file it names."""
+    web = Path(__file__).resolve().parent.parent / "web"
+    ref = re.compile(r"""(['"])(/[\w./-]+\.\w+)\?v=([\w.-]+)\1""")
+    wrong, seen = [], 0
+    for f in [*web.glob("*.css"), *web.glob("*.js")]:
+        for _, url, v in ref.findall(f.read_text()):
+            if url == "/tarot-ambient.m4a":   # 57 MB, not in the repo: bumped by hand
+                continue
+            seen += 1
+            real = _h((web / url.lstrip("/")).read_bytes())
+            if v != real:
+                wrong.append(f"{f.name}: {url}?v={v} should be ?v={real}")
+    assert seen and not wrong, "\n".join(wrong)
