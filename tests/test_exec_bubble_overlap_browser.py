@@ -139,3 +139,28 @@ def test_every_choice_button_is_tappable(phone):
         });
         return out;
     }""") == []
+
+
+def test_choice_buttons_are_finger_sized_and_the_composer_is_not(phone):
+    """Archive and exile act at once, so they get height and a gap; the composer
+    row stays one text line tall and its extra tap area never reaches upward."""
+    _open(phone)
+    got = phone.evaluate("""() => {
+        const box = s => document.querySelector(s).getBoundingClientRect();
+        const btns = [...document.querySelectorAll('#exec-term .exec-choice')]
+            .map(b => b.getBoundingClientRect());
+        const [ex, ar] = ['.exec-act-exile', '.exec-act-archive'].map(box);
+        const x = box('#exec-ph-close'), at = (px, py) => document.elementFromPoint(px, py);
+        const mid = x.left + x.width / 2, close = document.getElementById('exec-ph-close');
+        return {
+            heights: btns.map(r => r.height),
+            gap: ex.top === ar.top ? Math.max(ar.left - ex.right, ex.left - ar.right) : 99,
+            row: box('#exec-iline').height,
+            line: parseFloat(getComputedStyle(document.getElementById('exec-minput')).lineHeight),
+            below: at(mid, x.bottom + 3) === close, above: at(mid, x.top - 3) === close,
+        };
+    }""")
+    assert min(got["heights"]) >= 36, got
+    assert got["gap"] >= 8, got
+    assert got["row"] <= got["line"] + 1, got
+    assert got["below"] and not got["above"], got
