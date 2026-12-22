@@ -215,3 +215,28 @@ def test_a_toast_clears_the_two_row_nav(board, path, say, sel):
     bottom, nav = pg.evaluate("""s => [document.querySelector(s).getBoundingClientRect().bottom,
         document.querySelector('.exec-nav').getBoundingClientRect().top]""", sel)
     assert bottom < nav, f"toast ends at {bottom}, nav starts at {nav}"
+
+
+@pytest.mark.parametrize("size", ["idea", "commitment", None])
+def test_the_dialog_labels_are_readable_and_its_checkboxes_tappable(board, size):
+    """On the short phone too, with the footer still inside the box."""
+    card = _group("card-a", "Parts order", 630, 30, 60, size=size or "plan",
+                  category="Interfacing" if size else None, notes="ask for a receipt",
+                  recur_type="week", is_reminder=size == "idea")
+    pg = board.open("/hq", [card], viewport={"width": 430, "height": 700})
+    pg.evaluate("() => { openCardDialog('card-a', null, 'hq'); }")
+    pg.wait_for_selector(".cd-ov.open")
+    got = pg.evaluate("""() => {
+        const seen = [...document.querySelectorAll('.cd-body label')].filter(l => l.offsetHeight);
+        const bottom = s => document.querySelector(s).getBoundingClientRect().bottom;
+        return {
+            font: Math.min(...seen.map(l => parseFloat(getComputedStyle(l).fontSize))),
+            tap: seen.filter(l => l.querySelector(':scope > input')).map(l => l.offsetHeight),
+            footer: bottom('.cd-actions'), box: bottom('.cd-box'),
+            nav: document.querySelector('.exec-nav').getBoundingClientRect().top,
+        };
+    }""")
+    assert got["font"] >= 13 and min(got["tap"]) >= 36, got
+    assert got["footer"] <= got["box"] <= got["nav"], got
+    if size:   # an uncategorized card keeps the page's own dim green
+        assert min(pg.evaluate(_CONTRAST, [".cd-body label", ".cd-box"])) >= 4.5
