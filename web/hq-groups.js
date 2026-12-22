@@ -178,6 +178,7 @@ function createGroup(c, track) {
   spineTitle.className = 'dir-spine-title';
   spineTitle.style.color = titleC;
   spineTitle.textContent = c.title;
+  spineTitle.style.maxHeight = (contH - 2) + 'px';   // inside the spine's 1px borders
   spine.appendChild(spineTitle);
   container.appendChild(spine);
 
