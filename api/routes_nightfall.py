@@ -10,6 +10,7 @@ from gamesave_store import (
     GUEST_COOKIE,
     VALID_SLOTS,
     guest_id_or_new,
+    guest_may_save,
     is_valid_slot,
     slot_path,
     sweep_stale_guest_saves,
@@ -180,6 +181,9 @@ async def api_gamesave_post(slot: str, request: Request, response: Response):
     except (json.JSONDecodeError, ValueError):
         raise HTTPException(status_code=400, detail="save is not valid JSON")
     gid, minted = save_identity(request)
+    if gid is not None and not guest_may_save(DATA_DIR, gid):
+        _maybe_sweep()  # refusals count too, or a full folder nobody writes to stays full
+        raise HTTPException(status_code=507, detail="no room for new guest saves right now")
     if minted:
         set_guest_cookie(response, gid)
     # Atomic replace (tmp + rename), like helpers._save_rd -- a truncated write
