@@ -155,3 +155,29 @@ def test_an_edited_step_is_saved_even_after_a_failed_try(open_dialog):
     _press(page, "save")
     page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
     assert board.by_id("c1")["nudge"]["graph"]["nodes"][0]["label"] == "renamed step"
+
+
+def test_an_impossible_date_is_not_saved(open_dialog):
+    page, board = open_dialog(due_date=day(40))
+    page.fill("#cd-due", "13/45")
+    _press(page, "save")
+    page.wait_for_selector(TOAST["rd"], timeout=4000)
+    assert board.patches() == []
+
+
+def test_a_card_that_does_not_open_says_so(open_dialog):
+    page, board = open_dialog()
+    page.evaluate("() => cdClose()")
+    board.fail["GET /api/rd"] = "drop"
+    page.click('[data-id="c1"]')
+    page.wait_for_selector(TOAST["rd"], timeout=4000)
+    assert "could not open the card" in page.text_content(TOAST["rd"])
+
+
+def test_a_failed_breakdown_says_so(open_dialog):
+    page, board = open_dialog()
+    board.fail["POST /api/rd/c1/recalc"] = 500
+    page.click("#cd-breakdown")
+    page.wait_for_selector(TOAST["rd"], timeout=4000)
+    assert "breakdown failed" in page.text_content(TOAST["rd"])
+    assert page.is_enabled("#cd-breakdown")
