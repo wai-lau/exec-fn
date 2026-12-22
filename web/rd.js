@@ -258,6 +258,9 @@ function buildBoard() {
   // preserve per-column scroll across innerHTML rebuild
   const scrollPos = {};
   COLS.forEach(col => { const el = document.getElementById('col-'+col); if (el) scrollPos[col] = el.scrollTop; });
+  // and what is typed in the search box, with its caret
+  const was = document.getElementById('rd-search');
+  const caret = was && was === document.activeElement ? was.selectionStart : null;
   const mainCol = col => renderCol(col).replace('<div class="col', '<div style="flex:4" class="col');
   const groupExpanded = !archivesCollapsed || !exileCollapsed;
   document.getElementById('board').innerHTML =
@@ -268,8 +271,18 @@ function buildBoard() {
     return Sortable.create(document.getElementById('col-'+col), {
       group:'rd', animation:120, ghostClass:'sortable-ghost',
       delay: 300, delayOnTouchOnly: true,
-      onStart: () => { dragging = true; document.getElementById('board').classList.add('drag-active'); document.body.classList.add('dragging-card'); },
-      onEnd: () => { document.getElementById('board').classList.remove('drag-active'); document.body.classList.remove('dragging-card'); setTimeout(() => { dragging = false; }, 50); save().then(flushCalDrop); }   // a calendar drop POSTs after this save, never beside it
+      onStart: () => {
+        dragging = true;
+        document.getElementById('board').classList.add('drag-active');
+        document.body.classList.add('dragging-card');
+      },
+      onEnd: () => {
+        document.getElementById('board').classList.remove('drag-active');
+        document.body.classList.remove('dragging-card');
+        dragEnded();
+        // a calendar drop POSTs after this save, never beside it
+        holdReload(() => save().then(flushCalDrop));
+      },
     });
   });
   document.querySelectorAll('.card').forEach(el => {
@@ -277,15 +290,19 @@ function buildBoard() {
   });
   initBarSortable();
   const srch = document.getElementById('rd-search');
-  if (srch) srch.addEventListener('input', function() {
-    const q = this.value.trim().toLowerCase();
-    document.querySelectorAll('#col-rd .card, #col-hq .card, #col-archives .card, #col-exile .card').forEach(el => {
-      const title = (el.dataset.title || '').toLowerCase();
-      const notes = (el.dataset.notes || '').toLowerCase();
-      el.classList.toggle('search-hide', !!q && !title.includes(q) && !notes.includes(q));
-    });
-  });
+  srch.addEventListener('input', () => filterCards(srch.value));
+  if (was && was.value) { srch.value = was.value; filterCards(srch.value); }
+  if (caret !== null) { srch.focus({preventScroll: true}); srch.setSelectionRange(caret, caret); }
   paintDueSoonDates();
+}
+
+function filterCards(typed) {
+  const q = typed.trim().toLowerCase();
+  document.querySelectorAll('#board .card').forEach(el => {
+    const title = (el.dataset.title || '').toLowerCase();
+    const notes = (el.dataset.notes || '').toLowerCase();
+    el.classList.toggle('search-hide', !!q && !title.includes(q) && !notes.includes(q));
+  });
 }
 
 function initBarSortable() {
@@ -297,32 +314,61 @@ function initBarSortable() {
     animation: 120,
     ghostClass: 'sortable-ghost',
     delay: 300, delayOnTouchOnly: true,
-    onAdd: async (evt) => {
+    onStart: () => { dragging = true; },
+    onEnd: dragEnded,
+    onAdd: (evt) => {
       const id = evt.item.dataset.id;
       evt.item.remove();
       const c = cards.find(x => x.id === id);
-      if (c) {
-        c.is_reminder = true;
+      if (!c) return;
+      c.is_reminder = true;
+      holdReload(async () => {
         await save();
         await patchReminderFlag(id, true);
         buildBoard();
-      }
+      });
     },
     onRemove: (evt) => {
       const id = evt.item.dataset.id;
       evt.item.remove();
       const c = cards.find(x => x.id === id);
-      if (c) {
-        c.is_reminder = false;
-        setTimeout(() => { save(); patchReminderFlag(id, false); buildBoard(); }, 80);
-      }
+      if (!c) return;
+      c.is_reminder = false;
+      holdReload(async () => {
+        await new Promise(done => setTimeout(done, 80));
+        const writes = [save(), patchReminderFlag(id, false)];
+        buildBoard();
+        await Promise.all(writes);
+      });
     }
   });
+}
+
+// A reload waits while a card is held or a save is on its way: the rebuild would
+// take the card out of the hand, or draw the board from before the save. load()
+// notes that it was wanted and runs once when the last of them ends.
+let _holds = 0;
+let _reloadWanted = false;
+
+async function holdReload(work) {
+  _holds++;
+  try { return await work(); } finally { _holds--; reloadIfWanted(); }
+}
+
+// the click that ends a drag still reads `dragging`, hence the 50ms
+function dragEnded() {
+  setTimeout(() => { dragging = false; reloadIfWanted(); }, 50);
+}
+
+function reloadIfWanted() {
+  if (_reloadWanted && !dragging && !_holds) load();
 }
 
 // no-store: the JSON carries no cache headers, and iOS Safari hands a woken tab
 // its own old copy. A failed reload leaves the board as it was and says so.
 async function load() {
+  _reloadWanted = dragging || _holds > 0;
+  if (_reloadWanted) return;
   let data;
   try {
     const r = await fetch('/api/rd', {cache: 'no-store'});
@@ -332,6 +378,9 @@ async function load() {
     calToast('could not load the board (' + e.message + ')');
     return;
   }
+  // picked up or saved while the GET was on its way: this answer is already old
+  _reloadWanted = dragging || _holds > 0;
+  if (_reloadWanted) return;
   cards = data.cards || [];
   buildBoard();
 }
@@ -363,10 +412,10 @@ window.addEventListener('exec:cards-changed', () => load());
 let _rdHiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { _rdHiddenAt = Date.now(); return; }
-  if (_rdHiddenAt && Date.now() - _rdHiddenAt > 30000 && !dragging) load();
+  if (_rdHiddenAt && Date.now() - _rdHiddenAt > 30000) load();
   _rdHiddenAt = 0;
 });
-window.addEventListener('pageshow', e => { if (e.persisted && !dragging) load(); });
+window.addEventListener('pageshow', e => { if (e.persisted) load(); });
 
 wireCalendarSwipe();
 load();
