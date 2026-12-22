@@ -31,6 +31,16 @@ Every cell OUTSIDE the 7 days from today (`.cal-d:not(.cw)`, blank out-of-month 
 
 `web/qc-holidays.js` — a computus for Easter, nth-weekday for Labour Day/Thanksgiving, "Monday strictly before May 25" for the Patriotes — answers for any year. It carries the eight that bind a Québec-regulated worker (LNT s. 60 + the Fête nationale's statute) and EXCLUDES Family Day, the August Civic Holiday, Boxing Day, Remembrance Day and Sep 30 (federal only). Victoria Day's Monday IS marked (Journée nationale des patriotes). **Good Friday is the Easter entry** (the employer may choose Good Friday or Easter Monday). Pinned in `tests/test_qc_holidays.py`.
 
+### 8d-ii. A drag saves only what it moved
+
+`save()` (`rd.js`) sends a card only when its place changed: `{id, order}` for one that moved inside
+its column, `{id, column, order}` for one that changed column, nothing when nothing moved. An open
+`/rd` can be hours old, so a column it did not change is never sent; sent, it would put back a card
+archived or scheduled elsewhere. The board also reloads when it comes back in front after 30 s, as
+`/hq` does (20b), since `PATCH /api/rd` and `PATCH /api/hq` push nothing to other open boards. The
+card's face (dates, note preview, markup) is `web/rd-card.js`, loaded before `rd.js`. Pinned by
+`tests/test_rd_board_browser.py`.
+
 ### 8e. Drag a card onto a day to schedule it
 
 `wireCalendarDrops`: every in-month cell carries a `data-day` and is a Sortable list in the board's own `rd` group. The dropped day becomes the card's date (an existing clock time survives; inside the window it is a `scheduled_day` + `scheduled_time` with no due date, §3b): `POST /api/rd/{card_id}/schedule {date}` → `card_schedule.drop_on_day`; inside the 7-day window the card also goes rd→hq via `schedule_to_day`; beyond it only the due date lands and the card waits in r&d (a toast says so). Reminders + books are dated but never scheduled; a card dragged out of archives/exile returns to rd first. 409 when an active nudge loop would be deferred (consequences first), 400 bad date, 404 unknown card. Pushes `{cards_changed}` so an open /hq refetches.
@@ -38,7 +48,8 @@ Every cell OUTSIDE the 7 days from today (`.cal-d:not(.cw)`, blank out-of-month 
 ![Calendar drop sequence](../arch/08-calendar-drop.svg)
 
 - Sortable inserts the dragged card into the hovered cell; a full card would grow the calendar mid-drag, so `#rd-calendar .cal-d > .card` is `display:none` and the cell answers with a `:has(> .card)` green `0.45` wash: **the lit cell IS the feedback**.
-- The POST fires only AFTER the board's `save()` resolves (`rd.js` chains `flushCalDrop`); concurrently the save (stale `column`) could land last and undo the hq promotion.
+- The POST fires only AFTER the board's `save()` resolves (`rd.js` chains `flushCalDrop`), so the
+  reload after it shows both writes.
 - The reminders bar is excluded from the drop group (`put:` accepts only `#col-*`): its `onRemove` reads any exit as "no longer a reminder".
 
 ### 8f. Paging months
