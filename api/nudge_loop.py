@@ -170,7 +170,12 @@ async def _fire_nudge(card_id: str) -> bool:
     # card_id rides along so the panel can offer this card's own done/exile
     # actions under the nudge (a monitor comment, which is about the whole
     # board rather than one card, sends none).
-    append_monitor_comment(text, card_id=card_id)
+    try:
+        append_monitor_comment(text, card_id=card_id)
+    except Exception as e:
+        # The card is already saved as awaiting a reply, so nothing retries this
+        # nudge: it must still reach the open page when it cannot be stored.
+        print(f"[nudge] could not store the nudge for {card_id}: {e}")
     await push_to_monitor({"comment": text, "card_id": card_id})
     await push_to_monitor({"cards_changed": True})  # advance/decompose changed the board
     return True
