@@ -87,6 +87,31 @@ def _parse_json(text: str) -> dict | list:
     raise ValueError(f"No JSON found in: {text[:200]}")
 
 
+def _read_json_or_set_aside(path: Path, empty):
+    """The JSON value in `path`; `empty` when the file is missing or damaged.
+
+    A damaged file (not JSON, or not the same type as `empty`) is renamed to
+    `<name>.unreadable-<timestamp>` first, so the next write starts clean and the
+    old bytes stay on disk. The suffix keeps it out of the `*.json` globs. Hold
+    the store's lock: a writer may be replacing the file."""
+    try:
+        data = json.loads(path.read_text())
+        if isinstance(data, type(empty)):
+            return data
+    except FileNotFoundError:
+        return empty
+    except ValueError:   # bad JSON or bad UTF-8
+        pass
+    aside = path.with_name(f"{path.name}.unreadable-{_ts()}")
+    n = 1
+    while aside.exists():   # never rename over an earlier one
+        n += 1
+        aside = path.with_name(f"{path.name}.unreadable-{_ts()}-{n}")
+    path.rename(aside)
+    print(f"[data] {path.name} was unreadable, kept as {aside.name}")
+    return empty
+
+
 _json_cache: dict[str, tuple[float, object]] = {}
 
 
@@ -198,6 +223,16 @@ def _merge_cards(disk_cards: list, incoming_cards: list) -> list:
 
 _ACTIVITY_LOG = DATA_DIR / "activity_log.json"
 _RD_LOG = _ACTIVITY_LOG  # alias kept for pipeline.py archival
+# Appends come from parallel threads, like the rd.json writes above: hold this
+# around every read or rewrite of the log. RLock so a locked section can append.
+_LOG_LOCK = threading.RLock()
+
+
+def read_activity_log(path: Path | None = None) -> list:
+    """Entries of the activity log, or of the archive at `path`. A damaged one is
+    set aside and reads as empty."""
+    with _LOG_LOCK:
+        return _read_json_or_set_aside(path or _ACTIVITY_LOG, [])
 
 
 # Who is making the change, when it is not Wai. Set by exec_tools.run_tool for
@@ -215,20 +250,19 @@ def _append_rd_log(action: str, title: str, source: str = "rd", **extra):
 def _append_rd_log_batch(entries: list[dict]):
     if not entries:
         return
-    log = json.loads(_ACTIVITY_LOG.read_text()) if _ACTIVITY_LOG.exists() else []
-    now = datetime.now(timezone.utc).isoformat()
     actor = LOG_ACTOR.get()
-    for e in entries:
-        log.append({"ts": now, **e, **({"actor": actor} if actor else {})})
-    tmp = _ACTIVITY_LOG.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(log[-500:]))
-    tmp.replace(_ACTIVITY_LOG)
+    with _LOG_LOCK:
+        log = read_activity_log()
+        now = datetime.now(timezone.utc).isoformat()
+        for e in entries:
+            log.append({"ts": now, **e, **({"actor": actor} if actor else {})})
+        tmp = _ACTIVITY_LOG.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(log[-500:]))
+        tmp.replace(_ACTIVITY_LOG)
 
 
 def get_rd_log(limit: int = 20, source: str | None = None) -> list:
-    if not _ACTIVITY_LOG.exists():
-        return []
-    log = json.loads(_ACTIVITY_LOG.read_text())
+    log = read_activity_log()
     if source:
         log = [e for e in log if e.get("source") == source]
     return log[-limit:][::-1]

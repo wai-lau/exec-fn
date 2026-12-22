@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from helpers import (
     DATA_DIR, _now_et,
-    _RD_LOG,
+    _LOG_LOCK, _RD_LOG, read_activity_log,
 )
 from chat import _dedupe_context
 
@@ -206,15 +206,16 @@ def _rotate_activity_log(log_path) -> None:
     A second run on the same day appends to that archive: renaming over it would
     replace the day's entries with the few logged since the first run."""
     archive = log_path.with_name(f"activity_log_{_now_et().strftime('%Y%m%d')}.json")
-    if log_path.exists():
-        if archive.exists():
-            merged = json.loads(archive.read_text()) + json.loads(log_path.read_text())
-            tmp = archive.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(merged))
-            tmp.replace(archive)
-        else:
-            log_path.rename(archive)
-    log_path.write_text("[]")
+    with _LOG_LOCK:   # an entry logged during the move must land in one of the two files
+        if log_path.exists():
+            if archive.exists():
+                merged = read_activity_log(archive) + read_activity_log(log_path)
+                tmp = archive.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps(merged))
+                tmp.replace(archive)
+            else:
+                log_path.rename(archive)
+        log_path.write_text("[]")
 
 
 def _dedupe_profile(profile_path) -> None:
@@ -233,7 +234,7 @@ def build_morning() -> dict:
     if old_ctx.exists() and not profile_path.exists():
         old_ctx.rename(profile_path)
 
-    log_entries = json.loads(_RD_LOG.read_text()) if _RD_LOG.exists() else []
+    log_entries = read_activity_log()
 
     errors: dict = {}
     _run_step(errors, "retrospective", lambda: _morning_retrospective(log_entries, profile_path))

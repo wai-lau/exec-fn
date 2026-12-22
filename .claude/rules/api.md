@@ -74,7 +74,8 @@ comments**. **ARCHITECTURE.md §20i**.
 **rd.json concurrency**: every read-modify-write holds `helpers._RD_LOCK` around the WHOLE
 load→mutate→save, never across an LLM/network call; `_load_rd()` returns a deep copy, `_save_rd()`
 is atomic and evicts the mtime cache. **Any new rd.json writer must follow this.** **ARCHITECTURE.md
-§3**.
+§3**. The activity log has its own lock; read it with `helpers.read_activity_log()`, which sets a
+damaged file aside.
 
 **`card["nudge"]`** (lazy; absent on most cards): loop state — `stage`, `graph` (a **strict linear
 chain**, never parallel — `_linearize_chain`; the event block `is_event_start` is the terminal sink

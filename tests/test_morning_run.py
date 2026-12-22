@@ -66,3 +66,12 @@ def test_second_run_the_same_day_appends_to_the_archive(data_dir):
     morning.build_morning()
     assert _archived(data_dir) == ["one", "two", "three"]
     assert json.loads(log.read_text()) == []
+
+
+def test_damaged_log_does_not_stop_the_run(data_dir):
+    log = data_dir / "activity_log.json"
+    log.write_text('[{"title": "one"}, {"titl')
+    result = morning.build_morning()
+    assert "errors" not in result
+    assert json.loads(log.read_text()) == []
+    assert len(list(data_dir.glob("activity_log.json.unreadable-*"))) == 1
