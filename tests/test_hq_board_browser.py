@@ -95,3 +95,27 @@ def test_a_reload_waits_for_the_held_card(hq):
     assert page.evaluate("() => window.held.isConnected")
     page.evaluate("() => Sortable.get(list).options.onEnd({item: held, from: list, to: list})")
     page.wait_for_selector(".hq-card >> text=renamed elsewhere", timeout=4000)
+
+
+def test_the_timeline_still_fits_the_window_after_a_rebuild(hq):
+    page, _ = hq
+    page.evaluate("() => { buildBoard(); }")
+    page.wait_for_timeout(200)
+    page.set_viewport_size({"width": 1280, "height": 600})
+    page.wait_for_function("""() => {
+        const h = document.getElementById("hq-tl-wrap").clientHeight;
+        return Math.abs(TL_PX * TL_VIEW_MIN - h) < 2;
+    }""", timeout=4000)
+
+
+def test_a_card_due_later_moves_to_today_without_a_warning(hq):
+    page, _ = hq
+    page.evaluate(f"""() => {{
+        const item = document.querySelector('.hq-card[data-id="a"]');
+        item.dataset.due = "{day(3)}";
+        const list = document.getElementById("hq-list-{day(1)}");
+        Sortable.get(list).options.onEnd(
+            {{item, from: list, to: document.getElementById("hq-tl-wrap")}});
+    }}""")
+    page.wait_for_timeout(300)
+    assert page.locator("#hq-toast.show").count() == 0

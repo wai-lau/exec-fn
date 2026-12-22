@@ -111,8 +111,11 @@ function buildSchedule(cards) {
 
   // rescale when the real column height is known (first layout / font settle) or
   // the viewport resizes. Observe the wrap (content-independent height) so this
-  // fires only on genuine size changes, not on our own track rebuilds.
-  if (!_tlResizeObs) {
+  // fires only on genuine size changes, not on our own track rebuilds. A board
+  // rebuild makes a new wrap, so the watch moves to it.
+  if (!wrap._sized) {
+    wrap._sized = true;
+    if (_tlResizeObs) _tlResizeObs.disconnect();
     _tlResizeObs = new ResizeObserver(() => {
       const h = wrap.clientHeight;
       if (h && Math.abs(h - _tlWrapH) > 1) buildSchedule(scheduleCards);
@@ -314,7 +317,7 @@ function initSortable(days) {
         document.body.classList.remove('hq-dragging');
         const cardId = evt.item.dataset.id;
         const cardDue = evt.item.dataset.due;
-        const toDay = evt.to.id.replace('hq-list-', '');
+        const toDay = evt.to.id === 'hq-tl-wrap' ? isoToday() : evt.to.id.replace('hq-list-', '');
 
         if (evt.to === unscheduleEl) return;
 
