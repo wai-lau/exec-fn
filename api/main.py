@@ -19,6 +19,7 @@ from starlette.datastructures import MutableHeaders
 import app_paths  # FIRST: puts apps/*/api on sys.path (submodule apps)
 from nudge_loop import _run_nudge_loop
 from routes_graph import run_graph_warm_loop
+from routes_nightfall import GameFiles
 from discord_bot import _run_discord_bot
 from phone_push import report_error, run_phone_push
 from tarot.openings_loop import run_openings_loop
@@ -201,7 +202,7 @@ async def unauthorized_handler(request: Request, exc: HTTPException):
 app.include_router(public)
 app.include_router(protected)
 app.include_router(guest_protected)
-app.mount("/nightfall-game", StaticFiles(directory="/app/nightfall"), name="nightfall")
+app.mount("/nightfall-game", GameFiles(directory="/app/nightfall"), name="nightfall")
 # One "/" mount over the parent's web/ AND every app submodule's web/: Starlette
 # walks `all_directories` in order, so asset URLs stay flat (/aspira-game.js)
 # wherever the file lives, and the parent wins a name clash (pinned unique by
