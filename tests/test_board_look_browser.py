@@ -263,3 +263,26 @@ def test_a_note_preview_drops_stamps_and_tags(board, path, sel):
     pg.wait_for_selector(sel)
     got = [t.strip() for t in pg.locator(sel).all_text_contents()]
     assert sorted(got) == ["2 < 3  & 5 > 4", "x"], "no line at all for a note of only markup"
+
+
+def test_counts_and_message_times_are_dim_not_hidden(board):
+    pg = board.open("/rd", [_card("card-a", column="rd")])
+    pg.wait_for_selector(".col-hdr-label > span")
+    assert min(pg.evaluate(_CONTRAST, [".col-hdr-label > span", ""])) >= 4.5
+    pg.evaluate("""() => document.body.insertAdjacentHTML('beforeend',
+        '<b class="msg-ts">10:00</b><b class="msg-ref">re: it</b>')""")
+    assert min(pg.evaluate(_CONTRAST, [".msg-ts, .msg-ref", ""])) >= 3
+
+
+def test_the_step_controls_take_a_near_miss(board):
+    """5px off the delete and insert circles still hits them, and each keeps its own side."""
+    pg = board.open("/hq", [_group("card-a", "Parts order", 630, 30, 60, 60)])
+    pg.evaluate("() => { openCardDialog('card-a', null, 'hq'); }")
+    pg.wait_for_selector(".cg-ctl")
+    assert pg.evaluate("""() => [...document.querySelector('.cg-ctl').children].every(b => {
+        b.scrollIntoView({block: 'center'});
+        const r = b.getBoundingClientRect(), y = r.top + r.height / 2;
+        return document.elementFromPoint(r.left - 5, y) === b
+            && document.elementFromPoint(r.left + 9, r.top - 3) === b
+            && document.elementFromPoint(r.left + 9, r.bottom + 3) === b;
+    })""")

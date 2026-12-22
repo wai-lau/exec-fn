@@ -37,6 +37,10 @@
 .cg-node.active .cg-meta { opacity:0.95; }
 .cg-ctl { position:absolute; top:50%; right:100%; margin-right:6px; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; line-height:1; z-index:2; }
 .cg-circ { width:18px; height:18px; padding:0; border-radius:50%; border:1px solid color-mix(in srgb, currentColor 50%, transparent); background:color-mix(in srgb, currentColor 20%, transparent); color:inherit; font-family:inherit; font-size:13px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:0.5; }
+/* a bigger tap area on the step controls: half the gap between the two, and up to
+   the node beside (each inset is 1px more, it counts from inside the border) */
+.cg-ctl .cg-circ { position:relative; }
+.cg-ctl .cg-circ::after { content:''; position:absolute; inset:-5px -7px -5px -9px; }
 .cg-circ:hover { opacity:1; border-color:currentColor; }
 .cg-edge { stroke:currentColor; stroke-opacity:0.32; fill:none; stroke-width:1.3; }
 .cg-arrow { fill:currentColor; fill-opacity:0.32; }

@@ -65,12 +65,13 @@ function renderCol(col) {
   const collapsed = (isArchives && archivesCollapsed) || (isExile && exileCollapsed);
   const toggle = isArchives ? 'toggleArchives' : (isExile ? 'toggleExile' : null);
   const label = COL_LABELS[col] || col;
+  const n = `<span>(${count})</span>`;
   const hdr = toggle
-    ? `<span class="col-hdr-label">${collapsed ? `▶ <span style="opacity:0.35">${count}</span>` : `${label} <span style="opacity:0.35">(${count})</span>`}</span>
+    ? `<span class="col-hdr-label">${collapsed ? `▶ <span>${count}</span>` : `${label} ${n}`}</span>
        ${!collapsed ? `<button class="done-toggle" onclick="${toggle}(event)">▼</button>` : ''}`
-    : col === 'rd'
-      ? `<span class="col-hdr-label">${label} <span style="opacity:0.35">(${count})</span></span><input id="rd-search" type="text" placeholder="search" autocomplete="off" spellcheck="false">`
-      : `<span class="col-hdr-label">${label} <span style="opacity:0.35">(${count})</span></span>`;
+    : `<span class="col-hdr-label">${label} ${n}</span>` + (col !== 'rd' ? ''
+      : '<input id="rd-search" type="text" placeholder="search" autocomplete="off"'
+        + ' spellcheck="false">');
   const hideFromMain = col === 'rd' || col === 'hq';
   const floatSoon = col === 'rd' || col === 'hq';
   const colCards = collapsed ? '' : cards.filter(c=>c.column===col && !(hideFromMain && (c.is_reminder || c.is_book))).sort((a,b)=>{
