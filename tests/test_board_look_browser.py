@@ -131,3 +131,16 @@ def test_a_breakdown_title_stays_inside_its_spine(board):
                 inside(first.getBoundingClientRect(), box)];
     })""")
     assert out == [[True, True], [True, True]], "[title in spine, first letter in title]"
+
+
+def test_overlapping_breakdowns_leave_the_step_readable(board):
+    """Side by side on a phone, the step keeps most of the card's width."""
+    pg = board.open("/hq", [_group("one", "Parts order", 630, 60, 90),
+                            _group("two", "Repot the plants", 660, 60, 90),
+                            _group("alone", "Call the shop", 900, 60, 60)])
+    pg.wait_for_selector(".dir-task")
+    w = pg.evaluate("""() => Object.fromEntries(
+        [...document.querySelectorAll('.dir-group')].map(g => [g.dataset.id,
+            ['.dir-task', '.dir-spine'].map(s => g.querySelector(s).offsetWidth)]))""")
+    assert w["one"][0] >= 48 and w["two"][0] >= 48, w
+    assert w["alone"][1] == 40, "a card with the column to itself keeps its wide spine"

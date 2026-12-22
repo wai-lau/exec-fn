@@ -188,7 +188,10 @@ body.hq-dragging .hq-unschedule.drag-over {
    vertical) + its sub-steps as their own draggable blocks to the right,
    slightly overlapping the spine. Sub starts are offsets from the master start,
    so dragging the spine carries the whole group. */
-.dir-group { position: absolute; left: 3px; right: 3px; box-sizing: border-box; z-index: 3; }
+.dir-group {
+  position: absolute; left: 3px; right: 3px; box-sizing: border-box; z-index: 3;
+  container-type: inline-size;
+}
 
 .dir-spine {
   position: absolute; left: 0; top: 0; bottom: 0; width: 40px; box-sizing: border-box;
@@ -218,6 +221,14 @@ body.hq-dragging .hq-unschedule.drag-over {
      createGroup: on rotated text a percentage resolves against the window, so
      100% let a long title run out of both ends of a short card */
   white-space: normal; overflow: hidden;
+}
+
+/* Two cards at the same hour on a phone leave each group ~75px: at the full
+   spine the step text was two letters wide. The spine gives up its second title
+   column. !important beats the inline left (SUB_X, hq-groups.js). */
+@container (width < 100px) {
+  .dir-spine { width: 20px; }
+  .dir-group > .dir-task { left: 22px !important; }
 }
 
 /* the current task stretches to fill the card's whole time; it's click-only
