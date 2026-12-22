@@ -119,7 +119,9 @@ body.hq-dragging .hq-unschedule.drag-over {
 }
 
 .hq-toast {
-  position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
+  /* off the live nav height: the home-screen nav has two rows and hid it at a fixed 68px */
+  position: fixed; bottom: calc(var(--nav-h, 56px) + var(--space-4));
+  left: 50%; transform: translateX(-50%);
   background: rgba(0,0,0,0.9); border: 1px solid hsl(var(--orange-hsl) / 0.45);
   color: hsl(var(--orange-hsl) / 1); font-family: monospace; font-size: var(--fs-sm);
   padding: var(--space-2-5) var(--space-7); z-index: var(--z-overlay); pointer-events: none;
