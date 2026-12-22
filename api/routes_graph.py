@@ -15,6 +15,7 @@ memoised against its mtime+size — see `_cached`.
 import re
 import json
 import asyncio
+import ctypes
 import hashlib
 from pathlib import Path
 
@@ -341,9 +342,17 @@ def _render(page: str, relayout: bool = False, lite: bool = False) -> str:
     # load, while the payload is immutable-cached against its own content hash.
     page, _ = _externalise_boot(page, tall_js)
     page = page.replace("</head>", _VIEWPORT_META + _APPLE_WEBAPP_META + _FAVICON + _FONT_PRELOAD + _CHROME_LINK + _GRAPH_OVERLAY_CSS + "</head>", 1)
-    page = page.replace(
-        "</body>", _CRT_FX + _NAV_SLOT + _GRAPH_OVERLAY_JS + "</body>", 1)
+    page = page.replace("</body>", _CRT_FX + _NAV_SLOT + _GRAPH_OVERLAY_JS + "</body>", 1)
     return _defer_scripts(page)
+
+
+def _release_memory() -> None:
+    """Hand a render's freed strings back to the system: glibc keeps about 45MB
+    of them. No-op where malloc_trim is missing."""
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 async def run_graph_warm_loop():
@@ -366,6 +375,7 @@ async def run_graph_warm_loop():
                     for lite in (False, True):
                         await _cached(False, lite)   # fills the guest page too
                     seen = key
+                    await asyncio.to_thread(_release_memory)
         except Exception:
             pass
         await asyncio.sleep(600)

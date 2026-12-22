@@ -3,6 +3,7 @@
 A small made-up graph.html stands in for graphify's. The live app is not touched.
 """
 import asyncio
+import ctypes
 import json
 import os
 import sys
@@ -134,3 +135,41 @@ def test_the_warm_loop_renders_again_when_only_the_layout_changes(artifact, call
           lambda: renders.append(calls["render"]))
     first, after_bake, unchanged = renders
     assert after_bake == 2 * first and unchanged == after_bake
+
+
+class _Libc:
+    """A C library that has malloc_trim, and counts its calls."""
+
+    def __init__(self):
+        self.trims = []
+
+    def malloc_trim(self, pad):
+        self.trims.append(pad)
+        return 1
+
+
+def test_a_render_pass_returns_its_memory_once(artifact, monkeypatch):
+    libc, seen = _Libc(), []
+    monkeypatch.setattr(ctypes, "CDLL", lambda _name: libc)
+
+    def look():
+        seen.append(len(libc.trims))
+
+    def rebuild():
+        look()
+        artifact.write_text(artifact.read_text() + "\n")
+    _warm(monkeypatch, rebuild, look, look)
+    assert seen == [1, 2, 2], "one per pass that rendered, none on an unchanged graph"
+
+
+@pytest.mark.parametrize("libc", [OSError("no libc.so.6"), object()])
+def test_a_system_without_malloc_trim_still_warms(artifact, calls, monkeypatch, libc):
+    def load(_name):
+        if isinstance(libc, OSError):
+            raise libc
+        return libc
+    monkeypatch.setattr(ctypes, "CDLL", load)
+    renders = []
+    _warm(monkeypatch, lambda: renders.append(calls["render"]),
+          lambda: renders.append(calls["render"]))
+    assert renders == [2, 2], "a failed trim must not make the loop render again"
