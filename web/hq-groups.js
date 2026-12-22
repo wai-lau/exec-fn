@@ -1,6 +1,7 @@
 // ── breakdown groups (master spine + draggable sub-step blocks) ────────────────
 const SUB_X = 42;        // px from group-left where sub-cards start: just right of
                          // the 40px master spine (2px gap), not overlapping it
+                         // (a narrow group's spine is thinner: hq.css @container)
 const SUBGAP = 2;        // px gap between side-by-side overlapping sub-lanes
 const DEFAULT_SUB = 15;  // fallback minutes for a step with no est_min
 
