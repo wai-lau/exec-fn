@@ -203,3 +203,15 @@ def test_a_failed_first_load_says_so_and_a_tap_retries(board, path, drawn):
     line.click()
     pg.wait_for_selector(drawn, timeout=5000)
     assert pg.locator('[data-id="card-a"]').first.is_visible()
+
+
+@pytest.mark.parametrize("path, say, sel", [("/hq", "showToast", "#hq-toast"),
+                                            ("/rd", "calToast", "#rd-toast")])
+def test_a_toast_clears_the_two_row_nav(board, path, say, sel):
+    """Launched from the home screen the nav is two rows tall; the toast sits above it."""
+    pg = board.open(path, [], init="""Object.defineProperty(
+        navigator, 'standalone', {get: () => true});""")
+    pg.evaluate(f"() => {say}('save failed')")
+    bottom, nav = pg.evaluate("""s => [document.querySelector(s).getBoundingClientRect().bottom,
+        document.querySelector('.exec-nav').getBoundingClientRect().top]""", sel)
+    assert bottom < nav, f"toast ends at {bottom}, nav starts at {nav}"
