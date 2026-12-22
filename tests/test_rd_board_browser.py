@@ -76,3 +76,41 @@ def test_board_reloads_when_it_comes_back_in_front(rd):
 def test_rebuilds_do_not_pile_up_sortables(rd):
     page, _ = rd
     assert page.evaluate(COUNT_SORTABLES) == 0
+
+
+_CHANGED = "() => window.dispatchEvent(new Event('exec:cards-changed'))"
+_COLUMN = "Sortable.get(document.getElementById('col-rd')).options"
+
+
+def test_live_update_keeps_the_search(rd):
+    page, board = rd
+    page.click("#rd-search")
+    page.keyboard.type("card a")
+    board.by_id("a")["title"] = "card a, renamed"
+    page.evaluate(_CHANGED)
+    page.wait_for_selector("#col-rd >> text=card a, renamed", timeout=4000)
+    page.keyboard.type(",")      # still focused, caret still at the end
+    assert page.input_value("#rd-search") == "card a,"
+    assert page.locator("#board .card:visible").count() == 1
+
+
+@pytest.mark.parametrize("asked", ["while held", "just before"])
+def test_live_update_waits_for_the_held_card(rd, asked):
+    """`just before`: the reload was already fetching when the card was picked up."""
+    page, board = rd
+    board.by_id("b")["title"] = "renamed elsewhere"
+    if asked == "just before":
+        board.hold.add("GET /api/rd")
+        page.evaluate(_CHANGED)
+        while not board.held:
+            page.wait_for_timeout(20)
+    page.evaluate(f"() => {{ window.held = document.querySelector('#col-rd .card');"
+                  f" {_COLUMN}.onStart(); }}")
+    if asked == "just before":
+        board.release()
+    else:
+        page.evaluate(_CHANGED)
+    page.wait_for_timeout(600)
+    assert page.evaluate("() => window.held.isConnected")
+    page.evaluate(f"() => {_COLUMN}.onEnd()")
+    page.wait_for_selector("#col-rd >> text=renamed elsewhere", timeout=4000)
