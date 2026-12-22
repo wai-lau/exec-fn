@@ -138,8 +138,14 @@ body:has(#exec-panel.open) #exec-bubble { display: none; }
 }
 
 .exec-todo-box {
-  flex-shrink: 0; cursor: pointer; user-select: none;
+  position: relative; flex-shrink: 0; cursor: pointer; user-select: none;
   color: hsl(var(--green-hsl) / 0.45); transition: color 0.15s;
+}
+
+/* the box is one character wide: a tap area out to its neighbours, no layout change */
+.exec-todo-box::after {
+  content: ''; position: absolute;
+  inset: calc(var(--space-0-5) * -1) calc(var(--space-2) * -1);
 }
 .exec-todo-box:hover { color: hsl(var(--green-hsl) / 1); }
 .exec-todo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: text; }
