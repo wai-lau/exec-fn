@@ -1,11 +1,10 @@
-import json
 import time
 import asyncio
 from datetime import datetime, timezone
 
 import anthropic
 
-from helpers import _load_json, _load_rd, _now_et, _ACTIVITY_LOG
+from helpers import _load_json, _load_rd, _now_et, read_activity_log
 from monitor_sse import push_to_monitor
 from chat import EXEC_VOICE
 from owner_note import identity_line
@@ -46,7 +45,7 @@ def _drop_undone_advanced(entries: list) -> list:
 
 def _recent_entries(batch_start_ts: float) -> list:
     cutoff = datetime.fromtimestamp(batch_start_ts, tz=timezone.utc)
-    log = json.loads(_ACTIVITY_LOG.read_text()) if _ACTIVITY_LOG.exists() else []
+    log = read_activity_log()
     out = []
     for e in log:
         try:
@@ -195,10 +194,8 @@ _SIGNIFICANT_TO_COLS = {"archives", "exile"}
 
 
 def _init_monitor_ts() -> float:
-    if not _ACTIVITY_LOG.exists():
-        return time.time()
     try:
-        log = json.loads(_ACTIVITY_LOG.read_text())
+        log = read_activity_log()
         if log:
             ts = datetime.fromisoformat(log[-1].get("ts", ""))
             if ts.tzinfo is None:
@@ -275,7 +272,7 @@ async def flush_monitor() -> dict:
     comment (bypasses the 60s debounce). Returns {ok, fired}."""
     global _monitor_task
     cutoff = datetime.fromtimestamp(_monitor_last_comment_ts or 0, tz=timezone.utc)
-    log = json.loads(_ACTIVITY_LOG.read_text()) if _ACTIVITY_LOG.exists() else []
+    log = read_activity_log()
     has_new = False
     for e in log:
         try:
