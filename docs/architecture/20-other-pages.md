@@ -81,6 +81,10 @@ and three named files. The folder is the submodule's whole checkout, and until 2
 
 **The dialog NEVER scrolls itself** (`web/card-dialog.js`, loaded by rd.html + hq.html): `.cd-box` flex column `overflow:hidden`, `.cd-body` the only scroller, `.cd-actions` a pinned footer. Footer stays on screen via: overlay sized `dvh` with `vh` fallback (iOS `vh` = LARGE viewport; check **430x700** too); overlay pads by `var(--nav-h, 56px)` (nav is at `--z-top` over z-index 50); `body:has(.cd-ov.open) #exec-bubble` hidden. **Scrollbars are SILVER** (`--gray-hsl / 0.45` on `.cd-body`, notes `textarea`, card-graph `.cg-scroll`) because the dialog is tinted to the card colour; Firefox needs `.cd-box, .cd-box *` inside the same `@supports not selector(::-webkit-scrollbar)` guard chrome.css uses. CSS lives in a JS template literal — **no backticks in its comments**.
 
+- **A save that fails keeps the dialog open** with the text in it and says so in the page's toast
+  (`calToast` on `/rd`, `showToast` on `/hq`): save, chat, done and exile all go through `_saving`.
+  Pinned by `tests/test_card_dialog_browser.py`.
+
 ---
 
 
