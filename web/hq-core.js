@@ -58,13 +58,21 @@ function hqEsc(s) {
   return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+// The secondary text (times, repeat mark, notes): the pair /rd uses (rd.js tc).
+// This is the ONLY dimmer on it -- an opacity stacked on top left the time of an
+// appointment at 1.7 to 1 on a bright card.
+function hqMetaColor(bg, dark) {
+  if (!bg) return 'hsl(var(--green-hsl) / 0.45)';
+  return dark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.8)';
+}
+
 function renderCard(c, dayIso) {
   const {bg, border, dark} = cardStyle(c);
   const titleC = bg ? (dark ? 'inherit' : 'rgba(0,0,0,0.85)') : 'hsl(var(--green-hsl) / 0.8)';
-  const metaC  = bg ? (dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.5)') : 'hsl(var(--green-hsl) / 0.45)';
+  const metaC  = hqMetaColor(bg, dark);
 
   const over = (dayIso && isOverdue(c, dayIso)) ? '<span class="hq-overdue" title="overdue">!</span>' : '';
-  const recur = c.recur_type ? `<span style="opacity:0.45">${RECUR_LABEL[c.recur_type]||'↺'}</span>` : '';
+  const recur = c.recur_type ? `<span>${RECUR_LABEL[c.recur_type]||'↺'}</span>` : '';
   const late = !!(dayIso && isOverdue(c, dayIso));
   // on its own day the date is the row's label already: show the time alone
   // a scheduled card carries its clock as scheduled_time (no due date)
@@ -99,7 +107,7 @@ function createBlock(c, track) {
   const topPx = Math.max(0, (c._startMin - TL_START) * TL_PX);
   const heightPx = Math.max(15, durMin * TL_PX);
   const titleC = bg ? (dark ? 'inherit' : 'rgba(0,0,0,0.85)') : 'hsl(var(--green-hsl) / 0.8)';
-  const metaC  = bg ? (dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.5)') : 'hsl(var(--green-hsl) / 0.45)';
+  const metaC  = hqMetaColor(bg, dark);
 
   const block = document.createElement('div');
   block.className = 'dir-block' + (bg ? '' : ' plain');
