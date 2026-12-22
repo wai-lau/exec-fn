@@ -1,43 +1,9 @@
-"""Card-creation LLM helpers: classify a new card's category + importance, and
-parse a natural-language due date into ISO. Used by the card API endpoints —
-kept out of chat.py because they're one-shot card utilities, not part of the
-exec-chat conversation."""
+"""Card-creation LLM helper: parse a natural-language due date into ISO. Used by
+`POST /api/parse_date` — kept out of chat.py because it's a one-shot card utility,
+not part of the exec-chat conversation."""
 from datetime import datetime
 
-from helpers import _parse_json, ET
-
-
-def classify_card(title: str) -> dict:
-    import anthropic
-
-    client = anthropic.Anthropic()
-    msg = client.messages.create(
-        model="claude-opus-4-8",
-        max_tokens=256,
-        messages=[{"role": "user", "content": (
-            "Categorize this personal task for Wai: "
-            f'"{title}"\n\n'
-            "Categories (pick one):\n"
-            "- Interfacing: personal admin, organization, home improvement, taking care of parents or partner, work, productivity systems, tech tools\n"
-            "- Hobby: crafts, creative projects, making things, cosplay, gaming, art\n"
-            "- Social: events, social plans, gatherings, helping friends\n"
-            "- Self: self-care, self-improvement, personal wellness, mental health, reading, studying, long-form learning, research\n\n"
-            "Importance (pick one):\n"
-            "- wisp: trivial, quick, low-stakes\n"
-            "- idea: ordinary, moderate importance\n"
-            "- plan: significant, matters\n"
-            "- commitment: critical, high-stakes\n\n"
-            'JSON only: {"category": "...", "size": "..."}'
-        )}],
-    )
-    try:
-        parsed = _parse_json(msg.content[0].text)
-    except Exception:
-        parsed = {}
-    return {
-        "category": parsed.get("category", "Self"),
-        "size": parsed.get("size", "idea"),
-    }
+from helpers import ET
 
 
 def parse_date_natural(text: str, size: str | None = None, estimated_minutes: int | None = None) -> str | None:
@@ -47,7 +13,8 @@ def parse_date_natural(text: str, size: str | None = None, estimated_minutes: in
     duration_hint = ""
     if estimated_minutes:
         duration_hint = f" The task takes ~{estimated_minutes} minutes."
-    client = anthropic.Anthropic()
+    # The card dialog's save waits on this; the SDK's default read timeout is 10 minutes.
+    client = anthropic.Anthropic(timeout=20)
     msg = client.messages.create(
         model="claude-haiku-4-5",
         max_tokens=64,
