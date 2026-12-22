@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.staticfiles import StaticFiles
 
 from auth import API_KEY, SESSION_TOKEN
 from gamesave_store import (
@@ -27,6 +28,23 @@ _SW_UNREGISTER = "<script>if('serviceWorker'in navigator){navigator.serviceWorke
 # 2026-09-01; see gamesave_store's module docstring for what that cost.
 # Mounted in routers.py.
 game_router = APIRouter()
+
+
+class GameFiles(StaticFiles):
+    """The /nightfall-game mount, limited to what the game loads.
+
+    The mounted folder is the submodule's whole checkout, so a plain StaticFiles
+    also served its .git, save files and node_modules to anyone, with no login
+    (closed 2026-12-22). A new top-level asset has to be added here."""
+
+    DIRS = frozenset({"static", "audio"})
+    FILES = frozenset({"hack.png", "favicon.ico", "manifest.json"})
+
+    def lookup_path(self, path: str):
+        # get_path() has already normalised away any "..", so the first part is the real one.
+        if path in self.FILES or path.split("/", 1)[0] in self.DIRS:
+            return super().lookup_path(path)
+        return "", None
 
 
 def build_nightfall_html() -> str:
