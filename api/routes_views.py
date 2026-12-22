@@ -259,7 +259,7 @@ async def ui_page(request: Request):
 
 
 @public.get("/api/ui/usage")
-async def ui_usage():
+def ui_usage():  # not async: it reads every template and script, so it runs in a thread
     """var(--X) occurrence counts + actually-used alphas per -hsl token +
     usage sites (per-(token, alpha) for -hsl colours; per-token under a flat
     "*" bucket for scale tokens), across templates + web assets, for the
