@@ -45,13 +45,11 @@ function fmtClock(min) {
 }
 
 // Persist a single field on one card without clobbering the rest: refetch the
-// authoritative rd.json, mutate, PATCH. Used for sub-step time/size/done.
+// card as the server has it, mutate, PATCH. Used for sub-step time/size/done.
 // A failure reaches the toast via saveOk/saveFailed (hq-save.js, same scope).
 async function patchCard(cid, mutate) {
   try {
-    const rd = await (await saveOk(await fetch('/api/rd'))).json();
-    const cards = rd.cards || [];
-    const card = cards.find(x => x.id === cid);
+    const card = await fetchCard(cid);   // hq-save.js
     if (!card) return;
     mutate(card);
     // Merge-patch contract: send only the one card we touched, not the whole

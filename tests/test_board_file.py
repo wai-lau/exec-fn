@@ -38,7 +38,7 @@ def board(monkeypatch):
     app = FastAPI()
     app.include_router(routes_api.protected)
     client = TestClient(app)
-    return lambda **headers: client.get("/api/rd", headers=headers)
+    return lambda path="/api/rd", **headers: client.get(path, headers=headers)
 
 
 def _owner() -> dict:
@@ -54,6 +54,13 @@ def test_board_is_served_without_the_encoder(data_dir, board):
 
 def test_missing_board_is_served_empty(data_dir, board):
     assert board(**_owner()).json() == {"columns": ["rd", "hq", "archives", "exile"], "cards": []}
+
+
+def test_one_card_comes_alone(data_dir, board):
+    helpers._save_rd({"columns": ["rd"], "cards": BOARD["cards"] + [{"id": "c2"}]})
+    assert board("/api/rd?id=c1", **_owner()).json() == BOARD
+    assert board("/api/rd?id=gone", **_owner()).json() == {"columns": ["rd"], "cards": []}
+    assert board("/api/rd?id=c1").status_code == 401
 
 
 def test_board_still_needs_the_owner(data_dir, board):
