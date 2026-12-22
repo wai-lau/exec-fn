@@ -251,3 +251,15 @@ def test_a_due_soon_date_is_dark_on_a_bright_card_and_light_on_a_dark_one(board)
         c => [c.dataset.id, getComputedStyle(c.querySelector('.card-due')).color]))""")
     assert got == {f"{c}-{s}": "rgb(0, 0, 0)" if s == "plan" else "rgb(255, 255, 255)"
                    for c in ("Self", "Social") for s in ("plan", "wisp")}
+
+
+@pytest.mark.parametrize("path, sel", [("/hq", ".hq-card-notes, .dir-block-notes"),
+                                       ("/rd", ".card-desc")])
+def test_a_note_preview_drops_stamps_and_tags(board, path, sel):
+    pg = board.open(path, [
+        _card("a", scheduled_day=_day(1), notes="[2026-01-01 10:00] <div>x</div>"),
+        _card("b", scheduled_day=TODAY, dir_start_min=630, notes="<b>2 < 3</b> & 5 > 4"),
+        _card("c", scheduled_day=_day(2), notes="[2026-01-01 10:00] <br>")])
+    pg.wait_for_selector(sel)
+    got = [t.strip() for t in pg.locator(sel).all_text_contents()]
+    assert sorted(got) == ["2 < 3  & 5 > 4", "x"], "no line at all for a note of only markup"

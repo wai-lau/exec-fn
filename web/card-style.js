@@ -142,3 +142,13 @@ function boardLoadFailed(boardId, retry) {
   line.onclick = () => { line.textContent = 'loading...'; retry(); };
   return true;
 }
+
+/* A card's short preview of its notes (/rd, /hq), minus the "[2026-10-19 11:41] "
+   stamps Exec prefixes onto a note and the HTML tags a calendar import brings:
+   either one filled the line with something nobody needs on the board. The full
+   note is in the dialog. Returns plain text -- escape it before it goes in markup. */
+function notePreview(c) {
+  return String(c.notes || c.description || '')
+    .replace(/\[\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}\]\s*/g, '')
+    .replace(/<\/?[a-z][^>]*>/gi, ' ').trim();
+}

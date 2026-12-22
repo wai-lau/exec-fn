@@ -38,7 +38,7 @@ its column, `{id, column, order}` for one that changed column, nothing when noth
 `/rd` can be hours old, so a column it did not change is never sent; sent, it would put back a card
 archived or scheduled elsewhere. The board also reloads when it comes back in front after 30 s, as
 `/hq` does (20b), since `PATCH /api/rd` and `PATCH /api/hq` push nothing to other open boards. The
-card's face (dates, note preview, markup) is `web/rd-card.js`, loaded before `rd.js`. Pinned by
+card's face (dates, markup) is `web/rd-card.js`, loaded before `rd.js`. Pinned by
 `tests/test_rd_board_browser.py`.
 
 **A reload never interrupts.** `load()` waits while a card is held or a write is on its way
