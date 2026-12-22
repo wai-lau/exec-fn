@@ -108,7 +108,8 @@ app = FastAPI(lifespan=_lifespan, docs_url=None, redoc_url=None, openapi_url=Non
 # (and /printer/video's MJPEG frames would be gzipped). Pass the list
 # explicitly wherever the signature accepts it; older starlette (no kwarg)
 # keeps reading the patched module global.
-_gzip_kwargs = {"minimum_size": 1000}
+# Level 5, not the default 9: a third of the CPU on the board's JSON for 8% more bytes.
+_gzip_kwargs = {"minimum_size": 1000, "compresslevel": 5}
 if "exclude_content_types" in inspect.signature(GZipMiddleware.__init__).parameters:
     _gzip_kwargs["exclude_content_types"] = _gzip.DEFAULT_EXCLUDED_CONTENT_TYPES
 # Innermost (registered first): rewrites every /<asset>?v= in an HTML body to
