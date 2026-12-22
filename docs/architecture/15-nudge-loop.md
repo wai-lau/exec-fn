@@ -73,7 +73,10 @@ A step nudges **exactly once**, at its start (`_due_nudge`). No reply -> `awaiti
   by `tests/test_nudge_steps.py`.
 - A reply **without** advance (any exec-chat turn) re-arms the *same* step one window out (`clear_awaiting_focused`, focused = most recently nudged awaiting card).
 - **`window_for`** = `clamp(round(_lead * 2.6), 45, 240)` min (`NUDGE_WINDOW_MULT/MIN/MAX`); `_lead` = `estimated_time` (default 90) x category factor.
-- `record_consequences` -> `stage=consequences` (from any stage); `reschedule_after_consequences` -> `stage=idle` (keeps graph); `archive_card` -> `resolved`; `exile_card` leaves `stage` alone. The 4:30 reconcile (§15f) moves any live stage to `nudging` or `idle`.
+- `record_consequences` -> `stage=consequences` (from any stage); `reschedule_after_consequences` ->
+  `stage=idle` (keeps graph; leaving `idle` clears `last_nudge_at`, so the card is nudged on its new
+  day); `archive_card` -> `resolved`; `exile_card` leaves `stage` alone. The 4:30 reconcile (§15f)
+  moves any live stage to `nudging` or `idle`.
 
 ### 15e. A nudge ASKS whether the step is done; it never asserts that it isn't
 

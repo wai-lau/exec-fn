@@ -30,6 +30,10 @@ def _arm_nudge(c: dict, anchor) -> bool:
     if n["stage"] == "idle":
         n["stage"] = "nudging"
         n["first_nudge_at"] = anchor_s
+        # A new cycle. A time left over from the day the card was moved off would read as
+        # "already nudged" below, and the card would stay silent on its new day.
+        n["last_nudge_at"] = None
+        n["last_nudge_text"] = ""
         dirty = True
     if n["stage"] == "nudging" and not n["last_nudge_at"]:
         # First nudge not sent yet: keep tracking the anchor.
