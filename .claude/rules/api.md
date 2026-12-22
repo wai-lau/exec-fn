@@ -140,7 +140,8 @@ Loop internals, the breakdown UI, the tone rules and the recalibration design: *
 
 ## Morning pipeline (`POST /api/morning`) — 4:30 AM ET
 
-1. Read today's `activity_log.json`
+1. **Backup**: gzip `rd.json` + `profile.json` to `data/backups/` (30 days kept), then read today's
+   `activity_log.json`
 2. **Retrospective** — extract durable facts only (preferences, relationships, recurring habits)
    from the day's activity, append to `profile.json`. Never writes time-bound, event-specific, or
    task-status entries.

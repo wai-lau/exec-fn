@@ -10,6 +10,7 @@ sequenceDiagram
 
   cron->>API: POST /api/morning (Bearer API_KEY)
   API->>P: to_thread(build_morning)
+  P->>FS: back up rd.json and profile.json
   P->>FS: read activity_log.json
   P->>LLM: _morning_retrospective
   P->>FS: append durable facts to profile.json

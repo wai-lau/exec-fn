@@ -7,8 +7,12 @@
 ![Morning pipeline sequence](../arch/03-morning.svg)
 
 - **Each step is isolated** (`_run_step`): a failure lands in `errors[<step>]`, the rest still run.
-  Steps: `retrospective`, `recalibrate`, `purge_stale`, `gcal_import`, `prune_cron` (drops
+  Steps: `backup`, `retrospective`, `recalibrate`, `purge_stale`, `gcal_import`, `prune_cron` (drops
   `data/cron/*.log` older than 30 days), `purge_done_todos`, `host_cron`, `dedupe_notes`.
+- **`backup` runs first** (`_backup_board`): `rd.json` and `profile.json` are gzipped to
+  `data/backups/YYYY-MM-DD__<name>.json.gz`, before the run edits either. A repeat run keeps the
+  day's first copy, and copies older than 30 days are dropped. To restore one, `gunzip -c` it over
+  the live file. The copies sit on the same disk, so they cover a bad write, not a lost disk.
 - **The run can be repeated the same day**: the second one appends the log to the day's
   `activity_log_YYYYMMDD.json` (`_rotate_activity_log`). A rename there would replace the day's
   entries, which Exec's 7-day list of finished cards reads.

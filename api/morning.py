@@ -1,3 +1,4 @@
+import gzip
 import json
 from datetime import date, datetime, timedelta, timezone
 
@@ -17,6 +18,31 @@ def _run_step(errors: dict, key: str, fn):
     except Exception as e:
         errors[key] = str(e)
         return None
+
+
+def _backup_board(days: int = 30) -> None:
+    """Keep a dated copy of the board and the profile, from before this run edits them.
+
+    Both files are outside git and a bad save replaces them whole. The first copy
+    of a day stays: a repeat run would copy what the first one already changed.
+    Old copies go only once today's is in place, so a backup that keeps failing
+    never eats the last good ones."""
+    folder = DATA_DIR / "backups"
+    folder.mkdir(exist_ok=True)
+    today = _now_et().date()
+    cutoff = (today - timedelta(days=days)).isoformat()
+    for name in ("rd.json", "profile.json"):
+        source = DATA_DIR / name
+        if not source.exists():
+            continue
+        copy = folder / f"{today.isoformat()}__{name}.gz"
+        if not copy.exists():
+            tmp = copy.with_suffix(".gz.tmp")
+            tmp.write_bytes(gzip.compress(source.read_bytes()))
+            tmp.replace(copy)
+        for old in folder.glob(f"????-??-??__{name}.gz"):
+            if old.name[:10] < cutoff:
+                old.unlink()
 
 
 def _morning_retrospective(log_entries: list, profile_path) -> None:
@@ -234,9 +260,10 @@ def build_morning() -> dict:
     if old_ctx.exists() and not profile_path.exists():
         old_ctx.rename(profile_path)
 
+    errors: dict = {}
+    _run_step(errors, "backup", _backup_board)
     log_entries = read_activity_log()
 
-    errors: dict = {}
     _run_step(errors, "retrospective", lambda: _morning_retrospective(log_entries, profile_path))
     _run_step(errors, "recalibrate", lambda: __import__("recalibration").recalibrate(log_entries))
     _run_step(errors, "purge_stale", lambda: _purge_stale_notes(profile_path))
