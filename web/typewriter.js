@@ -236,10 +236,28 @@ function twAudio(state, render, ctl, opts) {
   return { start: tick };
 }
 
+/* A page that stalls longer than this does not type out what it missed in one go. */
+const TW_CATCH_UP_MS = 200;
+/* A page that is shown but gets no animation frames still paints this often. */
+const TW_PAINT_MS = 100;
+
 /** Reveal `state.buffered` one character at a time.
  *
+ * The clock and the paint are separate. Each character is due its own weight
+ * after the last, but `render` (markdown, sanitise, layout of the whole reply)
+ * runs at most once a frame, with everything due by then: once per character it
+ * took longer than a character lasts, and a long reply fell further behind the
+ * longer it got.
+ *
+ * `state.displayed` is what has been PAINTED, never ahead of the screen: /tarot
+ * waits on it and then settles the bubble itself, so a paint still to come would
+ * land on top of that.
+ *
+ * A hidden tab gets no animation frames, so there it paints as it types, one
+ * step per timer.
+ *
  * @param state  {buffered, displayed, serverDone, cancelled} -- shared, mutable
- * @param render called after each character with the revealed text
+ * @param render called with the revealed text, at most once a frame
  * @param opts   {speed, baseMs, onDone}
  */
 function twGuess(state, render, opts) {
@@ -247,28 +265,49 @@ function twGuess(state, render, opts) {
   const speed = o.speed || 1.25;
   const baseMs = o.baseMs || TW_BASE_MS;
   let done = false;
+  let shown = state.displayed.length;   // revealed so far; painted up to `displayed`
+  let due = 0;                          // when the next character may appear
+  let frame = 0, timer = 0;
+
+  function paint() {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    frame = timer = 0;
+    if (state.cancelled || shown <= state.displayed.length) return;
+    state.displayed = state.buffered.slice(0, shown);
+    render(state.displayed);
+  }
+
+  function queuePaint() {
+    if (document.hidden) { paint(); return; }
+    if (timer) return;
+    frame = requestAnimationFrame(paint);
+    timer = setTimeout(paint, TW_PAINT_MS);
+  }
+
+  /** Reveal the next character, or the whole of any syntax that starts here. */
+  function advance() {
+    const jump = twJump(state.buffered, shown);
+    if (jump > shown) { shown = jump; return; }
+    due += twCharWeight(state.buffered[shown], baseMs) / speed;
+    shown += 1;
+  }
 
   function step() {
     if (state.cancelled) return;
-    if (state.displayed.length < state.buffered.length) {
-      const i = state.displayed.length;
-      const jump = twJump(state.buffered, i);
-      if (jump > i) {
-        state.displayed = state.buffered.slice(0, jump);
-        render(state.displayed);
-        setTimeout(step, 0);
-        return;
-      }
-      state.displayed = state.buffered.slice(0, i + 1);
-      render(state.displayed);
-      const last = state.displayed[state.displayed.length - 1];
-      setTimeout(step, twCharWeight(last, baseMs) / speed);
+    const now = performance.now();
+    if (document.hidden || now - due > TW_CATCH_UP_MS) due = now;
+    if (shown < state.buffered.length) {
+      do advance(); while (!document.hidden && due <= now && shown < state.buffered.length);
+      queuePaint();
+      setTimeout(step, Math.max(0, due - now));
       return;
     }
     // Caught up. If the stream is still open the next chunk is coming, so idle
     // rather than finish -- finishing early is what would make a reply arrive
     // in two halves with a settled render between them.
-    if (!state.serverDone) { setTimeout(step, 50); return; }
+    if (!state.serverDone) { due = now; setTimeout(step, 50); return; }
+    paint();
     if (!done) { done = true; if (o.onDone) o.onDone(); }
   }
 

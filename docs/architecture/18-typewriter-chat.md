@@ -13,6 +13,13 @@ Shared across `/mtg`, `/tarot` and the Exec panel (`/cc` folded into the panel):
 | `/tarot` (`tarot-stream.js`, `SPEED`) | 1.25 | a reading is paced to be listened to |
 | `/mtg` (`MTG_TYPE_SPEED`), Exec panel (`EXEC_TYPE_SPEED`, `exec-stream.js`) | 5 | read for an answer; a typewriter that lags the eye is latency with a costume on (65ms char -> 13ms) |
 
+**The clock and the paint are separate** (`twGuess`): characters come due on the pace above,
+`render` runs at most once a frame with all that is due by then. A render parses the whole reply, so
+one per character cost more than a character lasts, and a 1,500-character reply took 51 s against 28
+s intended. `state.displayed` is what has been painted. A hidden tab gets no frames and paints as it
+types; a shown page that gets none paints every 100 ms. Pinned by
+`tests/test_typewriter_browser.py`.
+
 ### 18a-ii. With the voice on, the narrator sets the pace
 
 Those speeds are the SILENT pace (`twGuess`). When narrating, **`twAudio`** keeps the per-character weights for shape but rescales the total to the measured utterance. Only the two surfaces that speak call it, `/tarot` and the Exec panel (`/mtg` has no voice and is `twGuess` only); they differ only in render target and fallback speed (`tarot-stream.js` binds it with `leadMs: 350`).
