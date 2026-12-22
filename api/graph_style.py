@@ -339,7 +339,7 @@ _NODE_FONT = {"size": 12, "color": "#ffffff", "face": "Iosevka Mayukai Monolite"
 
 def _label_graph_nodes(page: str) -> str:
     """Give every node the site label font. Long labels never reach here --
-    `_drop_graph_redacted_nodes` already cut them. No-op if RAW_NODES is
+    `_drop_graph_unwanted_nodes` already cut them. No-op if RAW_NODES is
     absent."""
     def _relabel(nodes):
         for n in nodes:

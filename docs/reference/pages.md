@@ -20,7 +20,7 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
 - `/debug`: Profile notes + cron archive + activity logs + mtg log + saved tarot readings, on the
   shared **document theme** (`.doc-card`/`.doc-h2`/`.doc-chip` in chrome.css, raw palette tokens, no
   `--doc-*` layer). Moltbook plumbing outside the page (`morning.py` log rotation,
-  `graph_scrub._drop_graph_moltbook_nodes`) is deliberately kept — not dead code. **ARCHITECTURE.md
+  `graph_scrub._is_graph_moltbook`) is deliberately kept — not dead code. **ARCHITECTURE.md
   §20c**.
 - `/security`: **Guest-gated.** Bot/scanner traffic page (`security.py` `render_security()`) from
   `data/security.json`, written out-of-band by the HOST cron `api/scripts/security/refresh.py`.

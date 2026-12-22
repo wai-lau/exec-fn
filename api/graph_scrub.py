@@ -6,13 +6,16 @@ request against its embedded RAW_NODES / RAW_EDGES / LEGEND arrays (same
 survives-rebuild rationale as the improvedLayout patch in routes_views). These
 transforms live here:
 
-- `_drop_graph_redacted_nodes`: cut the nodes whose label would only ever read
-  "[redacted]" -- a few leaky summaries and every label over `_LABEL_MAX`.
-- `_drop_graph_prefixed_nodes`: cut whole source trees (the Pollack tarot
-  reference book, vendored libs, the nightfall game's own React source).
-- `_drop_graph_moltbook_nodes`: cut the moltbook heartbeat plumbing.
-- `_drop_graph_noise_nodes`: cut tests, scripts, data/docs files and built
-  bundles -- true structure, not worth the frame time.
+- `_drop_graph_unwanted_nodes`: one pass that cuts every node any of these says
+  yes to:
+  - `_is_graph_redacted`: the label would only ever read "[redacted]" -- a few
+    leaky summaries and every label over `_LABEL_MAX`.
+  - `_is_graph_prefixed`: whole source trees (the Pollack tarot reference book,
+    vendored libs, the nightfall game's own React source).
+  - `_is_graph_moltbook`: the moltbook heartbeat plumbing.
+  - `_is_graph_noise`: tests, scripts, data/docs files and built bundles --
+    true structure, not worth the frame time.
+  - `_is_graph_library`: imported library/framework symbols, not our code.
 - `_drop_graph_inferred_edges`: cut the dashed low-confidence edges (and
   recompute the baked per-node degree against what survives).
 - `_drop_graph_small_islands`: cut components under `min_size` nodes.
@@ -149,26 +152,72 @@ def _sub_json_array(page: str, name: str, transform) -> str:
     )
 
 
-def _drop_graph_redacted_nodes(page: str) -> str:
-    """Drop every node in `_GRAPH_REDACT_IDS` and every node whose label runs
-    over `_LABEL_MAX`, with their dangling references.
+def _is_graph_redacted(node: dict) -> bool:
+    """A node in `_GRAPH_REDACT_IDS`, or whose label runs over `_LABEL_MAX`.
 
     These used to be KEPT with the label blanked to "[redacted]". Once spire and
     noodle came in as submodules (2026-10-14) that was 1,838 of 6,082 served
     nodes and 2,876 edges -- 30% of the graph drawn, simulated and walked every
-    frame to show the word "redacted". Must run BEFORE
-    `_drop_graph_inferred_edges` (which recomputes degree) and the orphan/island
-    passes (which sweep up whatever this strands). No-op if RAW_NODES is absent."""
+    frame to show the word "redacted"."""
+    return (node.get("id") in _GRAPH_REDACT_IDS
+            or len(str(node.get("label") or "")) > _LABEL_MAX)
+
+
+def _is_graph_prefixed(node: dict) -> bool:
+    """A node whose source_file sits under one of `_GRAPH_DROP_PREFIXES`."""
+    return str(node.get("source_file") or "").startswith(_GRAPH_DROP_PREFIXES)
+
+
+def _is_graph_moltbook(node: dict) -> bool:
+    """A node whose id/label/source mentions moltbook."""
+    return _GRAPH_DROP_NAME_SUBSTR in (
+        str(node.get("id") or "")
+        + str(node.get("label") or "")
+        + str(node.get("source_file") or "")
+    ).lower()
+
+
+def _is_graph_noise(node: dict) -> bool:
+    """True when the node's source_file is a test, script, data/doc file, built
+    bundle or anything else under `_GRAPH_NOISE_*`."""
+    src = str(node.get("source_file") or "")
+    parts = src.split("/")
+    return (
+        src.startswith(_GRAPH_NOISE_ROOTS)
+        or src.endswith(_GRAPH_NOISE_SUFFIXES)
+        or parts[-1].startswith(_GRAPH_NOISE_NAME_PREFIX)
+        or any(p in _GRAPH_NOISE_SEGMENTS for p in parts[:-1])
+    )
+
+
+def _is_graph_library(node: dict) -> bool:
+    """An external library/framework symbol — an imported name like BaseModel /
+    Request / WebSocket / FastAPI, not exec-fn code. Signal: a code node with no
+    source_file (no in-repo definition) OR a known library label."""
+    return node.get("file_type") == "code" and (
+        not str(node.get("source_file") or "").strip()
+        or node.get("label") in _GRAPH_LIB_LABELS
+    )
+
+
+_UNWANTED = (_is_graph_redacted, _is_graph_prefixed, _is_graph_moltbook,
+             _is_graph_noise, _is_graph_library)
+
+
+def _drop_graph_unwanted_nodes(page: str) -> str:
+    """Drop every node an `_UNWANTED` test says yes to, with its dangling
+    references. ONE pass: each test reads only the node's own fields, so their
+    order cannot matter, and a pass per test parsed and rewrote the whole
+    multi-MB JSON each time (about 40% of a render).
+
+    Must run BEFORE `_drop_graph_inferred_edges` (which recomputes degree) and
+    the orphan/island passes (which sweep up whatever this strands). No-op if
+    RAW_NODES is absent."""
     nodes = _read_array(page, "RAW_NODES")
     if not nodes:
         return page
-    drop_ids = {
-        n.get("id")
-        for n in nodes
-        if n.get("id") in _GRAPH_REDACT_IDS
-        or len(str(n.get("label") or "")) > _LABEL_MAX
-    }
-    return _prune_graph_nodes(page, drop_ids)
+    return _prune_graph_nodes(
+        page, {n.get("id") for n in nodes if any(test(n) for test in _UNWANTED)})
 
 
 def _prune_graph_nodes(page: str, drop_ids) -> str:
@@ -212,41 +261,6 @@ def _prune_graph_nodes(page: str, drop_ids) -> str:
     return page
 
 
-def _drop_graph_prefixed_nodes(page: str) -> str:
-    """Remove every RAW_NODES entry whose source_file sits under one of
-    `_GRAPH_DROP_PREFIXES`, along with its dangling edges/legend/hyperedges.
-    No-op if RAW_NODES is absent/unparseable or nothing matched."""
-    nodes = _read_array(page, "RAW_NODES")
-    if not nodes:
-        return page
-    drop_ids = {
-        n.get("id")
-        for n in nodes
-        if str(n.get("source_file") or "").startswith(_GRAPH_DROP_PREFIXES)
-    }
-    return _prune_graph_nodes(page, drop_ids)
-
-
-def _drop_graph_library_nodes(page: str) -> str:
-    """Drop external library/framework symbols from the viz — imported names like
-    BaseModel / Request / WebSocket / FastAPI, not exec-fn code. Signal: a code
-    node with no source_file (no in-repo definition) OR a known library label.
-    Prunes their dangling edges too. No-op if RAW_NODES is absent."""
-    nodes = _read_array(page, "RAW_NODES")
-    if not nodes:
-        return page
-    drop_ids = {
-        n.get("id")
-        for n in nodes
-        if n.get("file_type") == "code"
-        and (
-            not str(n.get("source_file") or "").strip()
-            or n.get("label") in _GRAPH_LIB_LABELS
-        )
-    }
-    return _prune_graph_nodes(page, drop_ids)
-
-
 def _drop_graph_inferred_edges(page: str) -> str:
     """Drop the dashed (INFERRED, low-confidence) edges from RAW_EDGES — ~16% of
     edges, drawn at opacity 0.35. Removing them thins the edge set the physics
@@ -255,10 +269,9 @@ def _drop_graph_inferred_edges(page: str) -> str:
 
     Also recomputes each surviving node's baked `degree` against the final
     edge set: graphify bakes degree pre-scrub, and by the time this runs the
-    earlier node-drop passes (book/vendor/library/moltbook) have already
-    pruned their own dangling edges too, so a stale degree would misreport the
-    node-info sidebar's "Degree: N" and skew graph-overlay.js's
-    highest-degree-node tour pick. No-op if RAW_EDGES/RAW_NODES is absent."""
+    node drop before it has already pruned its own dangling edges too, so a
+    stale degree would misreport the node-info sidebar's "Degree: N" and skew
+    graph-overlay.js's highest-degree-node tour pick. No-op if RAW_EDGES/RAW_NODES is absent."""
     edges = _read_array(page, "RAW_EDGES")
     if edges is None:
         return page
@@ -277,49 +290,6 @@ def _drop_graph_inferred_edges(page: str) -> str:
         "RAW_NODES",
         lambda nodes: [{**n, "degree": degree.get(n.get("id"), 0)} for n in nodes],
     )
-
-
-def _drop_graph_moltbook_nodes(page: str) -> str:
-    """Remove every RAW_NODES entry whose id/label/source mentions moltbook (and
-    its dangling references). No-op if RAW_NODES is absent or nothing matched."""
-    nodes = _read_array(page, "RAW_NODES")
-    if not nodes:
-        return page
-    drop_ids = {
-        n.get("id")
-        for n in nodes
-        if _GRAPH_DROP_NAME_SUBSTR in (
-            str(n.get("id") or "")
-            + str(n.get("label") or "")
-            + str(n.get("source_file") or "")
-        ).lower()
-    }
-    return _prune_graph_nodes(page, drop_ids)
-
-
-def _is_graph_noise(src: str) -> bool:
-    """True when `src` (a node's source_file) is a test, script, data/doc file,
-    built bundle or anything else under `_GRAPH_NOISE_*`."""
-    parts = src.split("/")
-    return (
-        src.startswith(_GRAPH_NOISE_ROOTS)
-        or src.endswith(_GRAPH_NOISE_SUFFIXES)
-        or parts[-1].startswith(_GRAPH_NOISE_NAME_PREFIX)
-        or any(p in _GRAPH_NOISE_SEGMENTS for p in parts[:-1])
-    )
-
-
-def _drop_graph_noise_nodes(page: str) -> str:
-    """Drop every node whose source_file `_is_graph_noise`, with its dangling
-    references. Must run BEFORE `_drop_graph_inferred_edges` (degree) and the
-    orphan/island passes. No-op if RAW_NODES is absent."""
-    nodes = _read_array(page, "RAW_NODES")
-    if not nodes:
-        return page
-    return _prune_graph_nodes(page, {
-        n.get("id") for n in nodes
-        if _is_graph_noise(str(n.get("source_file") or ""))
-    })
 
 
 def _drop_graph_small_islands(page: str, min_size: int = 5) -> str:

@@ -8,9 +8,9 @@ chrome (css, cyber fx, nav) injected here. Split out of routes_views.py so
 both stay under the 500-line cap.
 
 Applied per request, but not COMPUTED per request: the whole pipeline chews a
-3.6MB string through ten json round-trips and measured 2.5-2.9s of CPU on every
-single load. The artifact it reads changes once a day (the 05:00 graphify cron),
-so the rendered bytes are memoised against its mtime+size — see `_cached`.
+multi-MB string through json round-trips and costs seconds of CPU. The artifact it
+reads changes once a day (the 05:00 graphify cron), so the rendered bytes are
+memoised against its mtime+size — see `_cached`.
 """
 import re
 import json
@@ -27,8 +27,7 @@ from pages import (
 )
 from auth import SESSION_TOKEN
 from graph_scrub import (
-    _drop_graph_redacted_nodes, _drop_graph_noise_nodes, _drop_graph_prefixed_nodes, _drop_graph_moltbook_nodes,
-    _drop_graph_library_nodes, _drop_graph_inferred_edges, _drop_graph_orphan_nodes,
+    _drop_graph_unwanted_nodes, _drop_graph_inferred_edges, _drop_graph_orphan_nodes,
     _drop_graph_small_islands,
     _read_array, _prune_graph_nodes,
 )
@@ -141,13 +140,13 @@ def _prune_for_lite(page: str) -> str:
     keep = {n.get("id") for n in ranked[:_LITE_NODES]}
     return _prune_graph_nodes(page, [n.get("id") for n in nodes if n.get("id") not in keep])
 
-# Rendered pages by (artifact identity, guest) -> (html, etag). Two entries live
-# at a time, ~7MB; the whole dict is dropped the moment graphify writes a new
+# Rendered pages by (guest, lite) -> (html, etag). Four small shells (the data is
+# in _PAYLOADS); the whole dict is dropped the moment graphify writes a new
 # graph.html, so a stale render cannot outlive its source. Module-level rather
 # than an lru_cache so the invalidation is the artifact's mtime, not a call count.
 _CACHE: dict = {}
 _CACHE_KEY = None
-# The cold render is ~3s of straight CPU, so it runs off the event loop (a
+# The cold render is seconds of straight CPU, so it runs off the event loop (a
 # blocking route body would stall every SSE stream and nudge tick on the box for
 # its duration) and under a lock, so a reload that lands two requests at once
 # pays for one render rather than two.
@@ -231,11 +230,16 @@ def _defer_scripts(page: str) -> str:
                         '<script src="/graph-cover.js')
 
 
-def _render(page: str, guest: bool, relayout: bool = False, lite: bool = False) -> str:
-    """The whole serve-time pipeline: scrub, drop, restyle, inject chrome. Pure —
-    same artifact bytes in, same page bytes out — which is what makes the memo
-    above sound, and what lets the content-hash ETag stay stable across a
-    restart."""
+# Where the nav goes. It is the ONLY difference between the guest page and the
+# owner's, so `_render` leaves this mark and `_build` fills it once per tier.
+_NAV_SLOT = "<!--graph-nav-->"
+
+
+def _render(page: str, relayout: bool = False, lite: bool = False) -> str:
+    """The whole serve-time pipeline but the nav: scrub, drop, restyle, inject
+    chrome. Pure — same artifact bytes in, same page bytes out — which is what
+    makes the memo above sound, and what lets the content-hash ETag stay stable
+    across a restart."""
     # Serve vis-network from our own origin (immutable-cached, no third-party
     # RTT) and unify with /emet's 9.1.9 so both share one cached copy. Replace
     # the whole CDN tag (its SRI integrity hash is pinned to graphify's 9.1.6,
@@ -246,17 +250,9 @@ def _render(page: str, guest: bool, relayout: bool = False, lite: bool = False) 
         '<script src="/vendor/vis-network-9.1.9.min.js?v=1"></script>',
         page, count=1, flags=re.DOTALL,
     )
-    # Nodes that would only ever read "[redacted]" -- not worth drawing.
-    page = _drop_graph_redacted_nodes(page)
-    # Whole trees that aren't this codebase's structure: the tarot reference
-    # book, vendored libs, and the nightfall game's own React source.
-    page = _drop_graph_prefixed_nodes(page)
-    page = _drop_graph_moltbook_nodes(page)
-    # Tests, scripts, data/doc files, built bundles: real, but not the picture.
-    page = _drop_graph_noise_nodes(page)
-    # Drop imported library/framework symbols (BaseModel, Request, ...) — not our
-    # code, just clutter.
-    page = _drop_graph_library_nodes(page)
+    # Every node that is not this codebase's structure, or may not be shown:
+    # redacted labels, the tarot book, vendored libs, tests, imported symbols.
+    page = _drop_graph_unwanted_nodes(page)
     # Drop dashed (INFERRED, low-confidence) edges before the stats rewrite so the
     # edge count reflects reality — thins the physics/canvas load for a faster render.
     page = _drop_graph_inferred_edges(page)
@@ -345,45 +341,39 @@ def _render(page: str, guest: bool, relayout: bool = False, lite: bool = False) 
     # load, while the payload is immutable-cached against its own content hash.
     page, _ = _externalise_boot(page, tall_js)
     page = page.replace("</head>", _VIEWPORT_META + _APPLE_WEBAPP_META + _FAVICON + _FONT_PRELOAD + _CHROME_LINK + _GRAPH_OVERLAY_CSS + "</head>", 1)
-    page = page.replace("</body>", _CRT_FX + _build_nav("graph", guest=guest) + _GRAPH_OVERLAY_JS + "</body>", 1)
+    page = page.replace(
+        "</body>", _CRT_FX + _NAV_SLOT + _GRAPH_OVERLAY_JS + "</body>", 1)
     return _defer_scripts(page)
 
 
 async def run_graph_warm_loop():
     """Keep both tiers rendered, so no visitor ever pays the cold pipeline.
 
-    The render is 1.7-2.9s of CPU and the cache is per-PROCESS, so every restart
+    The render is seconds of CPU and the cache is per-PROCESS, so every restart
     -- and `--reload` makes those routine -- parked that cost in front of
     whoever opened /graph next. Reported as lag between tapping GPH and anything
     happening at all, which is what it was: not the page, the response.
 
-    The same loop covers the 05:00 graphify rebuild, since it re-warms whenever
-    the artifact's (mtime_ns, size) changes rather than on a schedule of its
-    own. A failure here is never fatal: the route still renders on demand."""
+    The same loop covers the 05:00 graphify rebuild and the layout bake after it,
+    since it re-warms whenever `_artifact_key` changes rather than on a schedule
+    of its own. A failure here is never fatal: the route still renders on demand."""
     seen = None
     while True:
         try:
             if _GRAPH_HTML.exists():
-                st = _GRAPH_HTML.stat()
-                key = (st.st_mtime_ns, st.st_size)
+                key = _artifact_key()
                 if key != seen:
-                    for guest in (False, True):
-                        for lite in (False, True):
-                            await _cached(guest, lite)
+                    for lite in (False, True):
+                        await _cached(False, lite)   # fills the guest page too
                     seen = key
         except Exception:
             pass
         await asyncio.sleep(600)
 
 
-async def _cached(guest: bool, lite: bool = False):
-    """The rendered page + its ETag for this VARIANT, rendering only when the
-    artifact on disk is not the one already in the cache. Keyed on mtime_ns+size
-    rather than a content hash so the check costs one stat, not a 3.6MB read.
-
-    The variant is (tier, lite): four entries at most, and a phone and a laptop
-    are served different graphs, so they cannot share one."""
-    global _CACHE_KEY
+def _artifact_key():
+    """What a render is made from: mtime_ns+size rather than a content hash, so
+    the check costs two stats, not a multi-MB read."""
     st = _GRAPH_HTML.stat()
     # The BAKED LAYOUT counts as part of the artifact, not just graph.html.
     # Keying on graph.html alone had a day-long failure in it: the 05:00 cron
@@ -397,20 +387,36 @@ async def _cached(guest: bool, lite: bool = False):
         layout = (lst.st_mtime_ns, lst.st_size)
     except OSError:
         layout = None
-    key = (st.st_mtime_ns, st.st_size, layout)
+    return (st.st_mtime_ns, st.st_size, layout)
+
+
+async def _cached(guest: bool, lite: bool = False):
+    """The rendered page + its ETag for this VARIANT, rendering only when the
+    artifact on disk is not the one already in the cache.
+
+    The variant is (tier, lite): four entries at most. Full and lite are
+    different graphs, so each is its own render; the two tiers share one."""
+    global _CACHE_KEY
+    key = _artifact_key()
     async with _CACHE_LOCK:
         if key != _CACHE_KEY:
             _CACHE.clear()
             _CACHE_KEY = key
         if (guest, lite) not in _CACHE:
-            _CACHE[(guest, lite)] = await asyncio.to_thread(_build, guest, False, lite)
+            built = await asyncio.to_thread(_build, False, lite)
+            _CACHE.update({(tier, lite): page for tier, page in built.items()})
         return _CACHE[(guest, lite)]
 
 
-def _build(guest: bool, relayout: bool = False, lite: bool = False):
-    """Render + hash, off the event loop."""
-    page = _render(_GRAPH_HTML.read_text(), guest, relayout, lite)
-    return page, '"%s"' % hashlib.md5(page.encode()).hexdigest()
+def _build(relayout: bool = False, lite: bool = False) -> dict:
+    """One render, as {guest: (page, etag)} for both tiers, off the event loop."""
+    shell = _render(_GRAPH_HTML.read_text(), relayout, lite)
+    built = {}
+    for guest in (False, True):
+        nav = _defer_scripts(_build_nav("graph", guest=guest))
+        page = shell.replace(_NAV_SLOT, nav, 1)
+        built[guest] = page, '"%s"' % hashlib.md5(page.encode()).hexdigest()
+    return built
 
 
 @guest_protected.get("/graph/boot.js")
@@ -448,7 +454,7 @@ async def graph_boot(request: Request):
 async def graph_page(request: Request):
     # Self-contained graphify viz from the ./graphify-out volume (regenerated by
     # /graphify). Guest-gated (Turnstile): the graph is just codebase structure;
-    # sensitive node summaries are dropped by _drop_graph_redacted_nodes. chrome.css +
+    # sensitive node summaries are dropped by _drop_graph_unwanted_nodes. chrome.css +
     # the overlay css/js + the nav are all injected here so they survive
     # rebuilds; non-admins get the guest nav.
     if not _GRAPH_HTML.exists():
@@ -471,7 +477,7 @@ async def graph_page(request: Request):
     # ?relayout=1 renders WITHOUT the baked layout, so the nightly generator can
     # stabilise a fresh one. Never cached: it exists to be run once a night.
     if request.query_params.get("relayout") == "1":
-        page, etag = await asyncio.to_thread(_build, guest, True)
+        page, etag = (await asyncio.to_thread(_build, True))[guest]
     else:
         page, etag = await _cached(guest, lite)
     # /graph has no extension so the no-cache middleware skips it, and the route

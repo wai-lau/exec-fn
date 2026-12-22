@@ -1,6 +1,6 @@
 flowchart TD
   A["graph.html<br/>(graphify-out, read-only)"] --> V["swap vis CDN tag for<br/>/vendor/vis-network-9.1.9"]
-  V --> S["scrub: _redact, _drop_prefixed,<br/>_drop_moltbook, _drop_library"]
+  V --> S["_drop_graph_unwanted_nodes<br/>(five node tests, one pass)"]
   S --> E["_drop_inferred_edges<br/>(recomputes degree)"]
   E --> O["_drop_orphan_nodes"]
   O --> I["_drop_small_islands (under 5)"]
@@ -22,4 +22,5 @@ flowchart TD
   PR --> R["_restyle_graph_nodes<br/>(shapes by type)<br/>_drop_graph_tooltips"]
   R --> BO["cover markup in body"]
   BO --> X["_externalise_boot<br/>after every node-JSON edit<br/>(tall bake appended)"]
-  X --> J["inject chrome, nav, overlay JS/CSS<br/>_defer_scripts (cover stays sync)"]
+  X --> J["inject chrome, overlay JS/CSS<br/>_defer_scripts (cover stays sync)"]
+  J --> NV["_build: nav per tier<br/>(guest, owner)"]

@@ -21,9 +21,14 @@ chrome.css, the cyber-fx bg, the nav (guest nav for non-admins, full nav for adm
 ![/graph render cache and warm loop](../arch/11-serve-cache.svg)
 
 - **`_cached()`** memoises rendered bytes against `(graph.html st_mtime_ns, st_size, graph-layout.json (mtime_ns, size) or None)` — a re-bake invalidates too. One entry per `(guest, lite)`; the whole dict clears when the key changes. Warm TTFB 0.13s vs 2.5–2.9s of CPU per cold render.
+- **One render serves both tiers**: the guest and owner pages differ only by the
+  nav, so `_render()` leaves `_NAV_SLOT` and `_build()` fills it per tier; four variants cost two
+  renders.
 - **`_render()` is pure** (same bytes in, same bytes out): the community cap breaks ties by NAME (`_ranked`) so the ETag survives a restart.
 - **Cold render runs off the event loop** (`asyncio.to_thread` under `_CACHE_LOCK`) — a blocking body would stall SSE and the nudge loop.
-- **`run_graph_warm_loop`** (lifespan) re-renders all four `(guest, lite)` variants whenever graph.html's `(mtime_ns, size)` changes, polling every 600s. Failure is never fatal.
+- **`run_graph_warm_loop`** (lifespan) re-renders all four `(guest, lite)` variants whenever
+  the `_cached()` key changes (graph.html or the baked layout), polling every 600s. Failure is never
+  fatal.
 - **`?relayout=1`** (the nightly bake) renders WITHOUT a baked layout, never cached.
 
 **`_externalise_boot` lifts every inline `<body>` script into one external payload**, served by `GET /graph/boot.js?v=<md5 16>` (guest tier, `immutable`, `X-Payload-Bytes` = decoded length). `_PAYLOADS` keeps the last `_PAYLOAD_MAX` (6) digests; an unknown hash renders both lite variants once and looks again. The payload is bracketed with `__GP_PAYLOAD_START`/`__GP_PAYLOAD_MS` and carries `window.GRAPH_LAYOUT_TALL`. The shell gets `window.GRAPH_BOOT_URL` instead of a `<script src>`: **`web/graph-cover.js` fetches the payload itself** so the bar tracks real bytes (it falls back to injecting the tag; graph-overlay.js injects it if the loader never ran). `_defer_scripts` then defers every same-origin `src` script **except graph-cover.js** (the one script that must be live while the payload is on the wire); deferred scripts run in document order, so vis → payload → overlay stack keeps its old order.
@@ -47,18 +52,29 @@ History: [ARCHAEOLOGY.md §11](../archaeology/11-graph.md#11-graph)
 
 ### 11b. Drops, in order
 
-Order in `_render` (all in `graph_scrub.py`):
+Order in `_render` (all in `graph_scrub.py`). The first five rows are per-node tests that
+`_drop_graph_unwanted_nodes()` applies in ONE pass (one parse and rewrite of the JSON); each reads
+only the node's own fields, so their order does not matter:
 
 | Function | Drops | Why |
 |---|---|---|
-| `_drop_graph_redacted_nodes()` | DROP ids in `_GRAPH_REDACT_IDS` + every label over `_LABEL_MAX` (20) | a few docstring summaries leak internals (bearer-auth scheme, `EXEC_SAY_KEY` name); long labels are prose, not symbols. Was a blank-to-`[redacted]` until 2026-10-17: after the spire/noodle submodules landed it kept 1,838 of 6,082 nodes on the canvas just to say "redacted" and /graph lagged; dropping them took the served graph to 3,792 nodes / 5,802 edges |
-| `_drop_graph_noise_nodes()` | DROP nodes from tests, `scripts/` (spire's balance sim ~400), `static/`, `.claude/`, `nightfall-incident/` (built bundle + saves), any `.json`/`.md`, `test_*`/`*.test.js` | /graph is visual candy, not docs: 3,792 → 2,685 nodes / 4,286 edges (2026-10-17). Serve-time only, NOT in `.graphifyignore` |
-| `_drop_graph_prefixed_nodes()` | `source_file` under `_GRAPH_DROP_PREFIXES` | table below |
-| `_drop_graph_moltbook_nodes()` | substring `moltbook` in id+label+source_file | heartbeat plumbing rides inside routes_views.py |
-| `_drop_graph_library_nodes()` | `file_type == code` AND (no `source_file` OR label in `_GRAPH_LIB_LABELS`) | external symbols: `BaseModel`, `Request`, `WebSocket`, `FastAPI`, `Path`, `datetime`, … |
+| `_is_graph_redacted()` | ids in `_GRAPH_REDACT_IDS`, labels over `_LABEL_MAX` (20) | see below |
+| `_is_graph_noise()` | tests, scripts, data/doc files, bundles (`_GRAPH_NOISE_*`) | see below |
+| `_is_graph_prefixed()` | `source_file` under `_GRAPH_DROP_PREFIXES` | table below |
+| `_is_graph_moltbook()` | substring `moltbook` in id+label+source_file | heartbeat plumbing rides inside routes_views.py |
+| `_is_graph_library()` | `code` with no `source_file`, or a label in `_GRAPH_LIB_LABELS` | external symbols: `BaseModel`, `Request`, `Path`, … |
 | `_drop_graph_inferred_edges()` | edges with `dashes` (INFERRED) | keeps EXTRACTED only; **recomputes every node's `degree`** from what survives |
 | `_drop_graph_orphan_nodes()` | nodes no surviving edge touches | would otherwise still be parsed, built and walked per redraw |
 | `_drop_graph_small_islands()` | connected components under `min_size` 5 | pairs of files referencing only each other read as rim specks |
+
+- **Redacted:** a few docstring summaries leak internals (bearer-auth scheme, `EXEC_SAY_KEY` name),
+  and a long label is prose, not a symbol. They were blanked to `[redacted]` until 2026-10-17: once
+  the spire/noodle submodules landed that kept 1,838 of 6,082 nodes on the canvas just to say
+  "redacted" and /graph lagged; dropping them took the served graph to 3,792 nodes / 5,802 edges.
+- **Noise:** tests, `scripts/` (spire's balance sim ~400), `static/`, `.claude/`,
+  `nightfall-incident/` (built bundle + saves), any `.json`/`.md`, `test_*`/`*.test.js`. /graph is
+  visual candy, not docs: 3,792 → 2,685 nodes / 4,286 edges (2026-10-17). Serve-time only, NOT in
+  `.graphifyignore`.
 
 Every NODE drop (all but `_drop_graph_inferred_edges`, which filters `RAW_EDGES` directly) goes through `_prune_graph_nodes`, which also removes dangling `RAW_EDGES`, emptied `LEGEND` rows and any `hyperedges` referencing a removed node.
 
@@ -94,7 +110,9 @@ History: [ARCHAEOLOGY.md §11](../archaeology/11-graph.md#11-graph)
 - **Occlusion** (`_unocclude_small_nodes`, after sizing): nodes at or under the `_OCCLUDE_PCTL` (0.90) size get `transparent` backgrounds (normal/highlight/hover), so only big nodes stop edges. Nearest-rank `_pctl` (never interpolated). Ships `GRAPH_OCCLUDE_MIN` and `GRAPH_WAVE_MIN` (`_WAVE_PCTL`, also 0.90 — kept separate on purpose) so the overlay gates on the same numbers; percentiles are never recomputed in JS.
 - **Edges** (`_hide_graph_edges`; the name is historical): every edge `color.opacity = _EDGE_OPACITY` (= `_NODE_OPACITY`, **0.2**), `width = _EDGE_WIDTH` **3**. Written PER EDGE — graphify's per-edge `color` object outranks any global option. Colour is left alone (inherited from the from-node). The cascade's lit edges are on the overlay canvas.
 - **Nodes** (`_node_color`): fill `_GRAPH_BG` `#000000` (keep equal to `--bg-hsl`), border = community colour at `_NODE_OPACITY` alpha; highlight border `#ffffff`; hover keeps the full-strength colour (read by the info-panel stripe). The unlit baseline is the BORDER alpha, never the node `opacity` option (that would make the fill translucent, killing occlusion). `_restyle_graph_nodes` also sets global `borderWidth: 2` and repoints `nb.color.background` → `nb.color.border` in `showInfo()`.
-- **Labels** (`_label_graph_nodes`): site mono font (`_NODE_FONT`, size 12). Long labels are already gone (`_drop_graph_redacted_nodes`); graph-overlay.js `isRedacted` is a defensive leftover that now matches nothing.
+- **Labels** (`_label_graph_nodes`): site mono font (`_NODE_FONT`, size 12). Long labels are
+  already gone (`_is_graph_redacted`); graph-overlay.js `isRedacted` is a defensive leftover that
+  now matches nothing.
 - **Tooltips** (`_drop_graph_tooltips`): strips the unquoted `title: x.title,` from both DataSet mappers (`_TOOLTIP_FIELD_RE`); the data arrays keep their JSON-quoted `title`, and the click panel reads `label`/`_*` fields.
 - **Physics** (`_tune_graph_physics`, graph_layout.py): replaces graphify's `physics:` block (matched whole, anchored on the following `interaction:` key) with one-shot `forceAtlas2Based` — `theta 0.8`, `gravitationalConstant -628`, `centralGravity 0.025`, `springLength 30`, `springConstant 0.22`, `damping 0.9`, `avoidOverlap 1`, `maxVelocity 50`, `minVelocity 4`, `stabilization { iterations 300, updateInterval 20, fit true }`. Edges become `smooth: false` (`selectionWidth: 3` kept). graph.html's `stabilizationIterationsDone` handler then turns physics off. `_render` also sets `layout: { improvedLayout: false }`. Nothing above 300 iterations shows in the picture (walked 270→370→300→325→300); raising it does NOT invalidate the bake (the key hashes ids and edges, not coordinates).
 - **Stats** (`_fix_graph_stats`): rewrites the `#stats` header (graphify bakes PRE-scrub counts) after the drops and again after the lite prune.
