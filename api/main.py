@@ -101,7 +101,8 @@ async def _lifespan(app: FastAPI):
     tarot_task.cancel()
 
 
-app = FastAPI(lifespan=_lifespan)
+# No /docs, /redoc or /openapi.json: they were open to anyone and listed every route.
+app = FastAPI(lifespan=_lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 # Newer starlette takes the exclusion list as a constructor kwarg whose default
 # was bound at import time -- the module reassignment above is invisible to it
 # (and /printer/video's MJPEG frames would be gzipped). Pass the list
