@@ -6,7 +6,7 @@ Every API route, one line each. Indexed from CLAUDE.md and
 - POST `/api/morning`: retrospective, purge stale notes, archive activity_log, reset chat (4:30 AM
   cron)
 - GET `/api/rd/log`: Today's activity log (last 20 entries)
-- GET `/api/rd`: Returns rd.json
+- GET `/api/rd`: Returns rd.json; `?id=<card>` returns that card alone, in the same shape
 - PATCH `/api/rd`: **Merge-by-id, NOT whole-array replace** (`helpers._merge_cards`): clients send
   only touched cards + fields; omitted fields (esp. server-owned `nudge`) are preserved. Runs
   schedule side-effects (`_apply_patch_schedule`), recurring revival, monitor debounce.

@@ -300,7 +300,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   window.openCardDialog = async function(id, callback, source) {
     _cdCallback = callback || (() => {});
     _cdSource = source || 'rd';
-    const data = await (await fetch('/api/rd')).json();
+    const data = await (await fetch('/api/rd?id=' + encodeURIComponent(id))).json();
     _cdCards = data.cards || [];
     const c = _cdCards.find(x => x.id === id);
     if (!c) return;

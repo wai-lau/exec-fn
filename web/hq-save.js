@@ -20,13 +20,18 @@ async function whileSaving(write) {
   }
 }
 
+// One card as the server has it now (undefined when it is gone).
+async function fetchCard(cardId) {
+  const url = '/api/rd?id=' + encodeURIComponent(cardId);
+  const rd = await saveOk(await fetch(url, {cache: 'no-store'})).json();
+  return rd.cards.find(c => c.id === cardId);
+}
+
 async function saveStartTime(cardId, startMin) {
   await whileSaving(() => _saveStartTime(cardId, startMin));
 }
 async function _saveStartTime(cardId, startMin) {
-  const rd = await (await saveOk(await fetch('/api/rd'))).json();
-  const allCards = rd.cards || [];
-  const card = allCards.find(x => x.id === cardId);
+  const card = await fetchCard(cardId);
   if (!card) return;
   card.dir_start_min = startMin;
   // Dragging the block on the today timeline moves the event with it: keep the
@@ -50,9 +55,7 @@ async function _saveStartTime(cardId, startMin) {
 async function saveEstimatedTime(cardId, mins) {
   setStatus('saving...');
   try {
-    const rd = await (await saveOk(await fetch('/api/rd'))).json();
-    const allCards = rd.cards || [];
-    const card = allCards.find(c => c.id === cardId);
+    const card = await fetchCard(cardId);
     if (card) {
       card.estimated_time = mins;
       saveOk(await fetch('/api/rd', {

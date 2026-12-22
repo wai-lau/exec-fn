@@ -27,9 +27,16 @@ _RD_COLUMNS = ["rd", "hq", "archives", "exile"]
 
 
 @protected.get("/api/rd")
-def api_rd():
+def api_rd(id: str | None = None):
     """The board file as it is on disk. Returning the parsed dict would send every
-    card through FastAPI's encoder, about 100 ms for the same bytes."""
+    card through FastAPI's encoder, about 100 ms for the same bytes.
+
+    `?id=` answers with that card alone (none when it is gone), in the same shape:
+    a card opened or edited on its own does not need the archives with it."""
+    if id is not None:
+        board = _load_json("rd")
+        return JSONResponse({"columns": board.get("columns", _RD_COLUMNS),
+                             "cards": [c for c in board.get("cards", []) if c.get("id") == id]})
     try:
         return Response((DATA_DIR / "rd.json").read_bytes(), media_type="application/json")
     except FileNotFoundError:
