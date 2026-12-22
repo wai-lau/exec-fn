@@ -346,3 +346,13 @@ body.opening-pending .msg.assistant { display:none; }
 /* the typed input carries the same tracking as the sent .msg.user, so the
    text doesn't visibly tighten while typing then loosen once sent */
 #msg-input { letter-spacing: var(--tracking-wide); }
+
+/* No pulsing. The next card keeps a steady outline: the pulse was what named it. */
+@media (prefers-reduced-motion: reduce) {
+  .spread-btn, .voice-mute[data-on="true"], .music-btn[data-on="true"],
+  .begin-hint, .reader-cursor { animation: none; }
+
+  .tarot-card[data-next="true"] {
+    animation: none; outline: 2px solid hsl(var(--green-hsl) / 0.45);
+  }
+}

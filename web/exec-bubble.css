@@ -266,3 +266,8 @@ body:has(#exec-panel.open) #exec-bubble { display: none; }
 }
 
 .exec-act[disabled] { opacity: 0.45; cursor: default; }
+
+/* the panel appears in place instead of sliding in */
+@media (prefers-reduced-motion: reduce) {
+  #exec-panel { transition: none; }
+}

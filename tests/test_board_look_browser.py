@@ -286,3 +286,24 @@ def test_the_step_controls_take_a_near_miss(board):
             && document.elementFromPoint(r.left + 9, r.top - 3) === b
             && document.elementFromPoint(r.left + 9, r.bottom + 3) === b;
     })""")
+
+
+def test_reduced_motion_stops_the_pulses_and_the_slide(board, base_url):
+    """/tarot's sheet is loaded onto /hq: opening /tarot itself would start a reading."""
+    pg = board.open("/hq", [])
+    pg.wait_for_selector("#exec-panel", state="attached")
+    pg.evaluate("""href => new Promise(done => {
+        document.body.insertAdjacentHTML('beforeend', `<i id="exec-bc"></i>
+            <i class="spread-btn"></i><i class="voice-mute spread-btn" data-on="true"></i>
+            <i class="music-btn" data-on="true"></i><i class="begin-hint"></i>
+            <i class="reader-cursor"></i><i class="tarot-card" data-next="true"></i>`);
+        document.head.append(Object.assign(document.createElement('link'),
+            {rel: 'stylesheet', href, onload: done}));
+    })""", base_url + "/tarot.css")
+    moving = """() => [...document.querySelectorAll('body > i')]
+        .filter(e => getComputedStyle(e).animationName !== 'none').length
+        + (parseFloat(getComputedStyle(document.getElementById('exec-panel'))
+            .transitionDuration) > 0)"""
+    assert pg.evaluate(moving) == 8
+    pg.emulate_media(reduced_motion="reduce")
+    assert pg.evaluate(moving) == 0
