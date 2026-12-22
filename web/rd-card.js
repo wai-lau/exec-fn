@@ -1,5 +1,5 @@
-/* global cardStyle */
-// One card's face on the /rd board: its dates, its note preview, its markup.
+/* global cardStyle, notePreview */
+// One card's face on the /rd board: its dates, its markup.
 // Same global scope as rd.js (loaded before it via <script>, not modules).
 function esc(s) {
   return String(s == null ? '' : s)
@@ -106,14 +106,6 @@ function paintDueSoonDates() {
     const L = 0.2126 * lin(bg.r) + 0.7152 * lin(bg.g) + 0.0722 * lin(bg.b);
     el.style.color = L > 0.179 ? '#000' : '#fff';
   });
-}
-
-// The card's two-line preview of its notes, minus the "[2026-10-19 11:41] "
-// stamps Exec prefixes onto a note -- they spent half the preview on a date
-// nobody needs on the board. The full note (stamps and all) is in the dialog.
-function notePreview(c) {
-  return String(c.notes || c.description || '')
-    .replace(/\[\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}\]\s*/g, '').trim();
 }
 
 // The date a card shows: its due date while unscheduled, else its scheduled

@@ -1,4 +1,4 @@
-/* global cardStyle */
+/* global cardStyle, notePreview */
 const RECUR_LABEL = {week:'↺wk', 'bi-week':'↺2wk', month:'↺mo', holiday:'↺yr', birthday:'↺bday'};
 
 let weekStart = null;
@@ -81,7 +81,9 @@ function renderCard(c, dayIso) {
   // overdue: the .overdue chip (hq.css) carries its own colour, readable on any fill
   const due = dueTxt ? `<span class="hq-due${late ? ' overdue' : ''}"${late ? '' : ` style="color:${metaC}"`}>${dueTxt}</span>` : '';
   const metaHtml = (recur || due) ? `<div class="hq-card-meta" style="color:${metaC}">${recur}${due}</div>` : '';
-  const notesHtml = c.notes ? `<div class="hq-card-notes" style="color:${metaC}">${hqEsc(c.notes)}</div>` : '';
+  const preview = notePreview(c);
+  const notesHtml = preview
+    ? `<div class="hq-card-notes" style="color:${metaC}">${hqEsc(preview)}</div>` : '';
   return `<div class="hq-card${bg ? '' : ' plain'}" data-id="${c.id}" data-due="${c.due_date||''}" style="${bg}${border}">
     ${over}
     <div class="hq-card-title" style="color:${titleC}">${hqEsc(c.title)}</div>
@@ -131,11 +133,11 @@ function createBlock(c, track) {
     block.style.justifyContent = 'center';
     titleEl.style.marginBottom = '0';
     block.append(titleEl, resizeHandle);
-  } else if (c.notes && heightPx >= 44) {
+  } else if (notePreview(c) && heightPx >= 44) {
     const notesEl = document.createElement('div');
     notesEl.className = 'dir-block-notes';
     notesEl.style.color = metaC;
-    notesEl.textContent = c.notes;
+    notesEl.textContent = notePreview(c);
     block.append(titleEl, metaEl, notesEl, resizeHandle);
   } else {
     block.append(titleEl, metaEl, resizeHandle);
