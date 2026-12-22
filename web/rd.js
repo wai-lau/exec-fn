@@ -245,8 +245,13 @@ function showBookOverflow() {
 }
 
 
+// Sortable keeps every element it was made on until destroy(), so each rebuild
+// lets go of the last one's columns first; without it the old boards pile up.
+let _colDrags = [];
+
 // ── month calendar (under the reminders/books bars) ───────────────────────
 function buildBoard() {
+  _colDrags.forEach(d => d.destroy());
   buildReminders();
   buildBooks();
   buildCalendar();
@@ -259,10 +264,8 @@ function buildBoard() {
     ['rd','hq'].map(mainCol).join('') +
     `<div class="col-group" style="flex:${groupExpanded ? 4 : 1}">${['archives','exile'].map(renderCol).join('')}</div>`;
   COLS.forEach(col => { const el = document.getElementById('col-'+col); if (el && scrollPos[col] != null) el.scrollTop = scrollPos[col]; });
-  COLS.forEach(col => {
-    const el = document.getElementById('col-'+col);
-    if (!el) return;
-    Sortable.create(el, {
+  _colDrags = COLS.map(col => {
+    return Sortable.create(document.getElementById('col-'+col), {
       group:'rd', animation:120, ghostClass:'sortable-ghost',
       delay: 300, delayOnTouchOnly: true,
       onStart: () => { dragging = true; document.getElementById('board').classList.add('drag-active'); document.body.classList.add('dragging-card'); },

@@ -14,6 +14,16 @@ window.EventSource = class { close() {} };
 window.WebSocket = class { close() {} send() {} };
 """
 
+# Rebuild the open board ten times; how many more Sortables are alive afterwards.
+COUNT_SORTABLES = """() => {
+  let alive = 0;
+  const create = Sortable.create, destroy = Sortable.prototype.destroy;
+  Sortable.create = (...args) => { alive += 1; return create(...args); };
+  Sortable.prototype.destroy = function () { alive -= 1; return destroy.call(this); };
+  for (let i = 0; i < 10; i++) buildBoard();
+  return alive;
+}"""
+
 
 def day(n: int = 0) -> str:
     """The board's logical day (it turns over at 4:30), n days from today."""
