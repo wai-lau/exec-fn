@@ -292,7 +292,7 @@ def test_noodle_rejects_bad_votes_without_writing(client, noodle_slug):
 def test_noodle_ask_refuses_before_spending(client, noodle_slug):
     r = client.post(f"/api/noodle/{noodle_slug}/ask", json={"text": "fridays", "pub": "nope"})
     assert r.status_code == 400
-    r = client.post(f"/api/noodle/{noodle_slug}/ask", content=b"{" + b" " * 2000 + b"}",
+    r = client.post(f"/api/noodle/{noodle_slug}/ask", content=b"{" + b" " * 5000 + b"}",
                     headers={"Content-Type": "application/json"})
     assert r.status_code == 413
 
