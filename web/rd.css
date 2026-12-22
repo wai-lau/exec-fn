@@ -123,6 +123,12 @@ body { overflow: hidden !important; background: transparent !important; }
   line-height: var(--lh-none);
 }
 
+/* loading, and "could not load" (boardLoadFailed, card-style.js); as in hq.css */
+.hq-loading {
+  padding: var(--space-10); font-family: monospace; font-size: var(--fs-sm);
+  color: hsl(var(--green-hsl) / 0.8);
+}
+
 /* nowrap keeps "R&D (86)" one line — it used to wrap (doubling the r&d header
    height) because label + search input both flex:1 and split the row 50/50 */
 .col-hdr-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; }

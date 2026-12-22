@@ -130,3 +130,15 @@ function bookBarColors(c) {
     : 'var(--green-hsl)';
   return {track: `hsl(${ch} / 0.12)`, fill: `hsl(${ch} / 0.45)`};
 }
+
+/* A board (/rd, /hq) whose data did not arrive must not pass for an empty one.
+   While nothing is drawn yet, its loading line says so and a tap on it retries.
+   Returns false when a board is already on screen: that one stays as it is. */
+function boardLoadFailed(boardId, retry) {
+  const line = document.querySelector(`#${boardId} > .hq-loading`);
+  if (!line) return false;
+  line.textContent = 'could not load the board, tap to retry';
+  line.style.cursor = 'pointer';
+  line.onclick = () => { line.textContent = 'loading...'; retry(); };
+  return true;
+}
