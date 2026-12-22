@@ -62,7 +62,15 @@ A step nudges **exactly once**, at its start (`_due_nudge`). No reply -> `awaiti
 
 ![Nudge stage state machine](../arch/15-nudge-stages.svg)
 
-- `advance_chunk` (the chat tool, `chat_tools._tool_advance_chunk`) marks the step done, clears `awaiting_reply`, sets `stage=nudging` and `next_nudge_at = now + window_for(card)`; no open step left -> `stage=resolved` (never archives — Wai archives). A **timeline tap-done** is different: it only PATCHes the card with the node's `done` flag (the client recomputes `active_node`) and logs `advanced` (§16a); it does not touch `stage`, `awaiting_reply` or `next_nudge_at`, so the next nudge waits for a chat reply or the chat tool.
+- **A finished step moves the loop on, however it was finished** (`nudge.move_to_next_step`): by
+  `advance_chunk` (the chat tool) or by a **tap on the timeline**, which PATCHes only the node's
+  `done` flag (`routes_api._follow_step_taps`) and logs `advanced` (§16a). It clears
+  `awaiting_reply`, makes the first open step active and sets `stage=nudging`,
+  `next_nudge_at = now + window_for(card)`; no open step left -> `stage=resolved` (never archives —
+  Wai archives). A card not nudged yet today follows its next step's slot instead, and a card
+  planned for another day stays `idle`. Un-tapping a step runs the same function. Until 2026-12-22
+  a tap moved nothing: the loop asked about the finished step, then went silent for the day. Pinned
+  by `tests/test_nudge_steps.py`.
 - A reply **without** advance (any exec-chat turn) re-arms the *same* step one window out (`clear_awaiting_focused`, focused = most recently nudged awaiting card).
 - **`window_for`** = `clamp(round(_lead * 2.6), 45, 240)` min (`NUDGE_WINDOW_MULT/MIN/MAX`); `_lead` = `estimated_time` (default 90) x category factor.
 - `record_consequences` -> `stage=consequences` (from any stage); `reschedule_after_consequences` -> `stage=idle` (keeps graph); `archive_card` -> `resolved`; `exile_card` leaves `stage` alone. The 4:30 reconcile (§15f) moves any live stage to `nudging` or `idle`.

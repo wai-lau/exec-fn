@@ -1,4 +1,3 @@
-from datetime import timedelta
 
 from card_schedule import _RESCHED_GUARD_MSG, apply_schedule, nudge_resched_blocked
 from helpers import (
@@ -322,22 +321,8 @@ def _tool_advance_chunk(input_: dict) -> dict:
         if not node:
             return {"error": f"Step not found: {target}"}
         node["done"] = True
-        now = _now_et()
-        n["awaiting_reply"] = False
-        n["last_user_reply_at"] = _nudge._fmt_et(now)
-        n["window_deadline"] = None
-        nxt = _nudge._first_open(nodes, n["graph"]["edges"])
-        if nxt is None:
-            n["active_node"] = None
-            n["stage"] = "resolved"
-            n["next_nudge_at"] = None
-            _save_rd(rd)
-        else:
-            n["active_node"] = nxt
-            # Re-nudge later only if Wai goes quiet again — one stall-window from now.
-            n["stage"] = "nudging"
-            n["next_nudge_at"] = _nudge._fmt_et(now + timedelta(minutes=_nudge.window_for(card)))
-            _save_rd(rd)
+        nxt = _nudge.move_to_next_step(card, _now_et())
+        _save_rd(rd)
     if nxt is None:
         _append_rd_log("advanced", card["title"], source="Exec",
                        step=node["label"], remaining=0)

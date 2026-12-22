@@ -1,0 +1,127 @@
+"""The nudge loop follows the plan: one nudge per step, on the day the card is planned for.
+
+Unit tests on a temp board with a fixed clock: no live app, no model calls.
+"""
+import asyncio
+import json
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
+for _k in ("API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"):
+    os.environ.setdefault(_k, "test")  # read at import by auth
+
+import helpers  # noqa: E402
+import nudge  # noqa: E402
+import nudge_deadlines  # noqa: E402
+import nudge_loop  # noqa: E402
+import routes_api  # noqa: E402
+import scheduler  # noqa: E402
+
+DAY, NEXT_DAY = "2026-12-01", "2026-12-03"
+
+
+@pytest.fixture
+def board(tmp_path, monkeypatch):
+    """Set the clock with board.at("2026-12-01T10:00"); write cards with board.put(...)."""
+    monkeypatch.setattr(helpers, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(helpers, "_ACTIVITY_LOG", tmp_path / "activity_log.json")
+    monkeypatch.setattr(routes_api, "schedule_monitor", lambda *a, **k: None)
+    nudge_loop._nudge_retry_after.clear()
+    helpers._json_cache.clear()
+
+    class Board:
+        def at(self, iso):
+            now = datetime.fromisoformat(iso)
+            for mod in (helpers, nudge, nudge_deadlines, scheduler):
+                monkeypatch.setattr(mod, "_now_et", lambda: now)
+
+        def put(self, *cards):
+            helpers._save_rd({"columns": ["rd", "hq", "archives", "exile"], "cards": list(cards)})
+
+        def card(self, card_id="c1"):
+            return helpers._find_card(helpers._load_rd(), card_id)
+
+        def tap(self, step, done=True, card_id="c1"):
+            """The PATCH a tap on a timeline step sends (web/hq-groups.js persistLayout)."""
+            card = self.card(card_id)
+            next(n for n in card["nudge"]["graph"]["nodes"] if n["id"] == step)["done"] = done
+
+            class Request:
+                async def json(self):
+                    return {"cards": [card]}
+            asyncio.run(routes_api.api_rd_patch(Request()))
+            return self.card(card_id)
+
+    b = Board()
+    b.at(f"{DAY}T09:00")
+    yield b
+    helpers._json_cache.clear()
+
+
+def plan(card_id="c1", day=DAY, **state):
+    """A 60-minute card at 10:00 with three 20-minute steps, n1 active."""
+    steps = [{"id": i, "label": i, "done": False, "depth": 0, "est_min": 20}
+             for i in ("n1", "n2", "n3")]
+    n = {**nudge.default_nudge_state(), "active_node": "n1", "graph": {
+        "nodes": steps, "edges": [{"from": "n1", "to": "n2"}, {"from": "n2", "to": "n3"}]}}
+    n.update(state)
+    return {"id": card_id, "title": card_id, "column": "hq", "estimated_time": 60, "prep_time": 0,
+            "scheduled_day": day, "dir_start_min": 600, "order": 0, "nudge": n}
+
+
+def test_a_step_tapped_early_moves_the_first_nudge_to_the_next_step(board):
+    board.put(plan())
+    nudge_loop._scan_due_nudges()
+    n = board.tap("n1")["nudge"]
+    assert (n["active_node"], n["stage"]) == ("n2", "nudging")
+    board.at(f"{DAY}T10:00")
+    assert nudge_loop._scan_due_nudges() == []          # step 1's slot: already done
+    board.at(f"{DAY}T10:20")
+    assert nudge_loop._scan_due_nudges() == ["c1"]      # step 2's slot
+
+
+def test_a_step_tapped_after_its_nudge_arms_the_next_one(board):
+    board.at(f"{DAY}T10:05")
+    board.put(plan(stage="awaiting", awaiting_reply=True, last_nudge_at=f"{DAY}T10:00:00"))
+    n = board.tap("n1")["nudge"]
+    assert (n["active_node"], n["stage"], n["awaiting_reply"]) == ("n2", "nudging", False)
+    assert n["next_nudge_at"] == f"{DAY}T12:41:00"      # one window: 60 min x 2.6
+    board.at(f"{DAY}T12:41")
+    assert nudge_loop._scan_due_nudges() == ["c1"]
+
+
+def test_the_last_step_tapped_ends_the_loop_and_untapping_resumes_it(board):
+    card = plan(stage="nudging")
+    for node in card["nudge"]["graph"]["nodes"][:2]:
+        node["done"] = True
+    board.put(card)
+    n = board.tap("n3")["nudge"]
+    assert (n["active_node"], n["stage"], n["next_nudge_at"]) == (None, "resolved", None)
+    n = board.tap("n3", done=False)["nudge"]
+    assert (n["active_node"], n["stage"]) == ("n3", "nudging")
+    assert n["next_nudge_at"]
+
+
+def test_a_tap_on_another_days_card_does_not_start_its_loop(board):
+    board.put(plan(day=NEXT_DAY))
+    n = board.tap("n1")["nudge"]
+    assert (n["active_node"], n["stage"], n["next_nudge_at"]) == ("n2", "idle", None)
+
+
+def test_a_patch_without_a_tap_leaves_the_loop_alone(board):
+    state = {"stage": "awaiting", "awaiting_reply": True, "last_nudge_at": f"{DAY}T08:55:00"}
+    board.put(plan(**state))
+
+    class Request:
+        async def json(self):
+            return {"cards": [{"id": "c1", "dir_start_min": 660}]}
+    asyncio.run(routes_api.api_rd_patch(Request()))
+    n = board.card()["nudge"]
+    assert {k: n[k] for k in state} == state
+    [card] = json.loads((helpers.DATA_DIR / "rd.json").read_text())["cards"]
+    assert card["dir_start_min"] == 660
