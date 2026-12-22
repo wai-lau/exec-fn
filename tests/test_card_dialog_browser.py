@@ -122,3 +122,36 @@ def test_done_and_exile_save_what_was_typed(open_dialog, button, column):
     assert patch["column"] == column
     assert patch["notes"] == "closing words"
     assert patch["due_date"] == "2031-05-06"
+
+
+def _breakdown(active, **done):
+    steps = [{"id": n, "label": f"step {n}", "est_min": 10, "done": done.get(n, False),
+              "created_at": f"2026-01-01T00:00:0{i}"} for i, n in enumerate(("n1", "n2"))]
+    return {"stage": "nudging", "active_node": active,
+            "graph": {"nodes": steps, "edges": [{"from": "n1", "to": "n2"}]}}
+
+
+def test_saving_notes_keeps_a_nudge_that_moved_on_meanwhile(open_dialog):
+    page, board = open_dialog(nudge=_breakdown("n1"))
+    moved_on = _breakdown("n2", n1=True)
+    board.by_id("c1")["nudge"] = moved_on      # the nudge loop, while the dialog is open
+    page.click(".cg-est >> nth=0")             # looking at a step is not editing it
+    page.fill("#cd-notes", "only a note")
+    _press(page, "save")
+    page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
+    assert board.by_id("c1")["notes"] == "only a note"
+    assert board.by_id("c1")["nudge"] == moved_on
+
+
+def test_an_edited_step_is_saved_even_after_a_failed_try(open_dialog):
+    page, board = open_dialog(nudge=_breakdown("n1"))
+    board.fail["PATCH /api/rd"] = 500
+    page.click('.cg-node[data-id="n1"] .cg-label')
+    page.keyboard.press("ControlOrMeta+a")
+    page.keyboard.type("renamed step")
+    _press(page, "save")
+    page.wait_for_selector(TOAST["rd"], timeout=4000)
+    board.fail.clear()
+    _press(page, "save")
+    page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
+    assert board.by_id("c1")["nudge"]["graph"]["nodes"][0]["label"] == "renamed step"

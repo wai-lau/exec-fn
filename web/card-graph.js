@@ -194,6 +194,7 @@
         ti.addEventListener('mousedown', e => e.stopPropagation());
         ti.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); ti.blur(); } });
         ti.addEventListener('blur', () => {
+          if (ti.value === fmtClock(master + (node._off || 0))) return;   // looked, not edited
           const mins = parseClock(ti.value);
           if (mins == null) { ti.value = fmtClock(master + (node._off || 0)); return; }
           let abs = mins; if (abs < 270) abs += 1440;   // before 4:30am = after-midnight slot (matches timeline day)
@@ -217,6 +218,7 @@
       di.addEventListener('mousedown', e => e.stopPropagation());
       di.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); di.blur(); } });
       di.addEventListener('blur', () => {
+        if (di.value === String(node.est_min || '')) return;   // looked, not edited
         const v = parseDuration(di.value);
         if (!v || v < 1) { di.value = node.est_min || ''; return; }
         if (masterStartOf(card) != null) freezeOffsets(card);   // keep the others put

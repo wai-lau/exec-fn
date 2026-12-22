@@ -176,6 +176,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   let _cdCards = null;
   let _cdCallback = null;
   let _cdSource = 'rd';
+  let _cdNudgeEdited = false;   // a breakdown step was edited since the last save
 
   function _togglePages(show) {
     document.getElementById('cd-pages-wrap').style.display = show ? 'block' : 'none';
@@ -258,16 +259,26 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   }
 
   // Merge-patch contract: the dialog edits exactly one card — send only that
-  // card (full, including its `nudge` breakdown the dialog/graph edits) so the
-  // server's shallow merge-by-id leaves every other fetched-at-open-time card
-  // (and their server-owned nudge state) untouched on disk. fetch() resolves on
-  // a 4xx/5xx, so a bad status is thrown: every caller goes through _saving.
-  async function _patch(c) {
-    const r = await fetch(`/api/rd?source=${_cdSource}`, {
-      method: 'PATCH', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({cards: [c]}),
-    }).catch(() => { throw new Error('save failed (offline)'); });
-    if (!r.ok) throw new Error('save failed (HTTP ' + r.status + ')');
+  // card, so the server's shallow merge-by-id leaves every other
+  // fetched-at-open-time card untouched on disk. `nudge` rides along only when a
+  // breakdown step was edited here: a sent one replaces the stored one whole, and
+  // the nudge loop writes there every ~30s while the dialog is open. fetch()
+  // resolves on a 4xx/5xx, so a bad status is thrown: every caller goes through
+  // _saving.
+  async function _patch(card) {
+    const sent = {...card}, edited = _cdNudgeEdited;
+    if (!edited) delete sent.nudge;
+    _cdNudgeEdited = false;
+    try {
+      const r = await fetch(`/api/rd?source=${_cdSource}`, {
+        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({cards: [sent]}),
+      }).catch(() => { throw new Error('save failed (offline)'); });
+      if (!r.ok) throw new Error('save failed (HTTP ' + r.status + ')');
+    } catch (e) {
+      _cdNudgeEdited = _cdNudgeEdited || edited;
+      throw e;
+    }
   }
 
   // Run one save. A failed one keeps the dialog open, typed text and all, and
@@ -289,6 +300,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     const c = _cdCards.find(x => x.id === id);
     if (!c) return;
     _cdId = id;
+    _cdNudgeEdited = false;
     const box = document.querySelector('.cd-box');
     if (typeof cardStyle === 'function') {
       // solidBg = opaque dialog tint — wisp/idea tints pre-blended over the
@@ -331,12 +343,14 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     document.getElementById('cd-graph-label').style.display = hasGraph ? 'flex' : 'none';
     document.getElementById('cd-graph').style.display = hasGraph ? 'block' : 'none';
     if (hasGraph && typeof renderCardGraph === 'function') {
-      renderCardGraph(document.getElementById('cd-graph'), c, function () {});
+      renderCardGraph(document.getElementById('cd-graph'), c, _onStepEdit);
     } else {
       document.getElementById('cd-graph').innerHTML = '';
     }
     document.getElementById('cd-title').focus();
   };
+
+  function _onStepEdit() { _cdNudgeEdited = true; }
 
   window.cdClose = function() {
     document.getElementById('cd-modal').classList.remove('open');
@@ -435,11 +449,12 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
       const d = await r.json();
       if (d && d.nudge) {
         c.nudge = d.nudge; c.notes = notes;
+        _cdNudgeEdited = false;   // the server stored this one itself
         const has = !!(c.nudge.graph && c.nudge.graph.nodes && c.nudge.graph.nodes.length);
         document.getElementById('cd-graph-label').style.display = has ? 'flex' : 'none';
         document.getElementById('cd-graph').style.display = has ? 'block' : 'none';
         document.getElementById('cd-breakdown').style.display = has ? 'none' : '';   // graph exists now -> recalculate takes over
-        if (has) renderCardGraph(document.getElementById('cd-graph'), c, function () {});
+        if (has) renderCardGraph(document.getElementById('cd-graph'), c, _onStepEdit);
       }
     } catch (_) { /* ignore */ }
     btn.textContent = prev; btn.disabled = false;
