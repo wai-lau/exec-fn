@@ -43,7 +43,12 @@
 
 ### 20c. `/debug`
 
-Profile notes + cron archive + activity log + mtg log + saved tarot readings, on the shared **document theme** (chrome.css `.doc-card` / `.doc-h2` / `.doc-chip`, raw palette tokens, no `--doc-*` layer). `/debug`, `/UI`, `/security` use it (also reused in `rd.css`/`printer.css`); `/mtg` has its own palette in `chat-doc.css`, `/tarot` the reader mood; `/rd`, `/hq` stay dense; `/recruiter` has its own `--cv-*` palette. Moltbook plumbing outside the page is deliberately kept (`morning.py` log rotation, `graph_scrub._drop_graph_moltbook_nodes`).
+Profile notes + cron archive + activity log + mtg log + saved tarot readings, on the shared
+**document theme** (chrome.css `.doc-card` / `.doc-h2` / `.doc-chip`, raw palette tokens, no
+`--doc-*` layer). `/debug`, `/UI`, `/security` use it (also reused in `rd.css`/`printer.css`);
+`/mtg` has its own palette in `chat-doc.css`, `/tarot` the reader mood; `/rd`, `/hq` stay dense;
+`/recruiter` has its own `--cv-*` palette. Moltbook plumbing outside the page is deliberately kept
+(`morning.py` log rotation, `graph_scrub._is_graph_moltbook`).
 
 ### 20d. `/security`
 
