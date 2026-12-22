@@ -74,10 +74,10 @@ function loadStyles(cb) {
   const existing = document.querySelector('link[data-exec-css]');
   if (existing) { cb(); return; }
   const hrefs = [
-    '/chat-msg.css?v=aeadb7ec',
+    '/chat-msg.css?v=b5972080',
     '/voice-ui.css?v=95eee6cb',
     '/exec-term.css?v=ffea5432',
-    '/exec-bubble.css?v=c42a33b3',
+    '/exec-bubble.css?v=12480a9f',
   ];
   let left = hrefs.length;
   // One callback once BOTH have settled; a failed fetch still counts, so a CSS

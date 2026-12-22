@@ -245,3 +245,8 @@
 }
 .exec-send:hover { color: hsl(var(--green-hsl) / 0.8); }
 .exec-send:disabled { opacity: 0.12; cursor: default; }
+
+/* a steady block instead of a blinking one */
+@media (prefers-reduced-motion: reduce) {
+  #blinkcursor, #exec-bc { animation: none; }
+}
