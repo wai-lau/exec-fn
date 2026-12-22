@@ -98,6 +98,10 @@ Versioned static is `public, max-age=31536000, immutable`, so a stale `?v=` pins
 
 Not covered: JS that loads other assets with its own `?v=` (e.g. `exec-bubble-assets.js` `loadStyles`; `tarot-music.js`'s `tarot-ambient.m4a?v=3`) — hand bump; `/printer/` and `/nightfall-game/` are skipped (nightfall stamps `?v=<mtime>`); a URL whose file isn't found is left as written. Pinned by `tests/test_asset_version.py`.
 
+`CacheControlMiddleware` (`main.py`) stamps only successful responses whose route set no
+Cache-Control of its own: a 404 used to be cacheable for a year. Pinned by
+`tests/test_response_headers.py`.
+
 ### 13d. The admin-tier guard (`tests/test_admin_only.py`)
 
 Every route on `protected` must be admin-**ONLY**: refused for anonymous AND guest, still reachable with the admin cookie (a route refusing everyone would otherwise pass a "not public, not guest" check while broken).

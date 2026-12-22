@@ -118,7 +118,8 @@ app.add_middleware(GZipMiddleware, **_gzip_kwargs)
 
 
 _STATIC_SUFFIXES = (".css", ".js", ".woff2", ".woff", ".ttf", ".otf",
-                    ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".mp3")
+                    ".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".mp3",
+                    ".m4a", ".webmanifest")
 
 
 class CacheControlMiddleware:
@@ -159,7 +160,10 @@ class CacheControlMiddleware:
                     # keeps it; no-cache would have overwritten it
                     if "no-store" not in headers.get("cache-control", ""):
                         headers["Cache-Control"] = "no-cache"
-                elif path.endswith(_STATIC_SUFFIXES):
+                # Never an error (a 404 kept for a year outlives the missing file),
+                # nor a response whose route chose its own caching.
+                elif (path.endswith(_STATIC_SUFFIXES) and message["status"] < 400
+                        and "cache-control" not in headers):
                     headers["Cache-Control"] = (
                         "public, max-age=31536000, immutable" if query
                         else "public, max-age=86400"
