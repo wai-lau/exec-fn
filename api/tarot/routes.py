@@ -1,18 +1,17 @@
 import asyncio
 import json
 import random
-from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
-from time import monotonic
 from typing import Any, AsyncGenerator, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from auth import SESSION_TOKEN, rate_exempt
+from auth import SESSION_TOKEN
 from helpers import DATA_DIR
+from rate_limit import RateLimit
 from tarot import openings, prefetch, voice_synth
 from tarot.agent import stream_chat
 from tarot.cards import CARDS, CARDS_BY_ID
@@ -184,48 +183,7 @@ async def _stream(spread: SpreadContext | None, messages: list) -> AsyncGenerato
         yield chunk
 
 
-_RL_WINDOW_SEC = 60.0
-_RL_MAX_REQS = 20
-_rl_buckets: dict[str, deque[float]] = defaultdict(deque)
-
-
-def _client_ip(request: Request) -> str:
-    # This app sits behind a single trusted nginx front (bootstrap.sh sets
-    # `proxy_set_header X-Real-IP $remote_addr` and appends the real client IP
-    # as the LAST hop of X-Forwarded-For via $proxy_add_x_forwarded_for) — any
-    # earlier X-Forwarded-For hops are caller-suppliable, so only the last one
-    # (or X-Real-IP, which nginx overwrites wholesale) is trustworthy.
-    xff = request.headers.get("x-forwarded-for", "")
-    return (
-        request.headers.get("x-real-ip")
-        or (xff.rsplit(",", 1)[-1].strip() if xff else "")
-        or (request.client.host if request.client else "unknown")
-    )
-
-
-_RL_SWEEP_EVERY = 500
-_rl_calls_since_sweep = 0
-
-
-def _rl_check(ip: str) -> None:
-    global _rl_calls_since_sweep
-    now = monotonic()
-    bucket = _rl_buckets[ip]
-    while bucket and bucket[0] < now - _RL_WINDOW_SEC:
-        bucket.popleft()
-    if len(bucket) >= _RL_MAX_REQS:
-        raise HTTPException(429, f"rate limit: max {_RL_MAX_REQS} requests per {int(_RL_WINDOW_SEC)}s")
-    bucket.append(now)
-
-    # _rl_buckets never drops a key on its own once a caller identity's deque
-    # empties again — over weeks of public traffic that's an unbounded number
-    # of stale dict entries. Periodically sweep out the empty ones.
-    _rl_calls_since_sweep += 1
-    if _rl_calls_since_sweep >= _RL_SWEEP_EVERY:
-        _rl_calls_since_sweep = 0
-        for k in [k for k, v in _rl_buckets.items() if not v]:
-            del _rl_buckets[k]
-
+_limit = RateLimit()  # shared by the chat and the voice warm-up
 
 _MAX_HISTORY_MESSAGES = 60
 _MAX_MESSAGE_CHARS = 4000
@@ -247,8 +205,7 @@ def _cap_messages(messages: list) -> list:
 
 @router.post("/api/tarot/chat")
 async def api_tarot_chat(body: ChatBody, request: Request):
-    if not rate_exempt(request):
-        _rl_check(_client_ip(request))
+    _limit.check(request)
     return StreamingResponse(
         _stream(body.spread, _cap_messages(body.messages)),
         media_type="text/event-stream",
@@ -294,8 +251,7 @@ async def api_tarot_warm(request: Request):
     mode `idle` the models load on demand -- that cold load is the wait this
     removes from the rest of the reading. Cooldown-guarded server-side, so a
     reload storm is not GPU load."""
-    if not rate_exempt(request):
-        _rl_check(_client_ip(request))
+    _limit.check(request)
     return await voice_synth.warm(openings.VOICE, openings.BACKEND)
 
 
