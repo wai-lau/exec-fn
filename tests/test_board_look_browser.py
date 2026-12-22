@@ -144,3 +144,48 @@ def test_overlapping_breakdowns_leave_the_step_readable(board):
             ['.dir-task', '.dir-spine'].map(s => g.querySelector(s).offsetWidth)]))""")
     assert w["one"][0] >= 48 and w["two"][0] >= 48, w
     assert w["alone"][1] == 40, "a card with the column to itself keeps its wide spine"
+
+
+# Contrast of an element's text on the card (or page) under it, WCAG style. Every
+# opacity between the two counts. Colours go through a canvas pixel, so any syntax
+# the browser computes to (rgb, color(srgb ...)) is read the same way.
+_CONTRAST = """([sel, under]) => {
+    const cx = Object.assign(document.createElement('canvas'), {width: 1, height: 1})
+        .getContext('2d', {willReadFrequently: true});
+    const px = c => {
+        cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
+        return [...cx.getImageData(0, 0, 1, 1).data].map(v => v / 255);
+    };
+    const over = (f, a, b) => [0, 1, 2].map(i => f[i] * a + b[i] * (1 - a));
+    const lum = c => c.slice(0, 3)
+        .map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    return [...document.querySelectorAll(sel)].map(el => {
+        const card = under ? el.closest(under) : null;
+        const b = card ? px(getComputedStyle(card).backgroundColor) : [0, 0, 0, 1];
+        const bg = over(b, b[3], [0, 0, 0]);
+        const f = px(getComputedStyle(el).color);
+        let a = f[3];
+        for (let n = el; n && n !== card; n = n.parentElement) a *= getComputedStyle(n).opacity;
+        const [x, y] = [lum(over(f, a, bg)), lum(bg)].sort((p, q) => q - p);
+        return Math.round((x + 0.05) / (y + 0.05) * 100) / 100;
+    });
+}"""
+
+
+def test_times_and_notes_on_the_cards_are_readable(board):
+    cats = ("Self", "Social", "Interfacing", "Hobby")
+    sizes = ("wisp", "idea", "plan", "commitment")
+    row = [_card(f"{c}-{s}", scheduled_day=_day(i + 1), scheduled_time="14:30", category=c,
+                 size=s, recur_type="week", notes="bring the blue box")
+           for i, c in enumerate(cats) for s in sizes]
+    steps = [_group(f"g{i}", "Parts order", 600 + 150 * i, 60, 60, category=c, size=s)
+             for i, (c, s) in enumerate(zip(cats, sizes))]
+    pg = board.open("/hq", row + steps)
+    pg.wait_for_selector(".dir-sub-meta")
+    for sel, under, n in ((".hq-due", ".hq-card", 16), (".hq-card-notes", ".hq-card", 16),
+                          (".hq-card-meta > :first-child", ".hq-card", 16),   # the repeat mark
+                          (".dir-sub-meta", ".dir-sub", 4)):
+        got = pg.evaluate(_CONTRAST, [sel, under])
+        # 4.3 is the bright Hobby card's, with the text colour /rd uses on it
+        assert len(got) == n and min(got) >= 4.25, (sel, got)

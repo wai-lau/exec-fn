@@ -160,7 +160,7 @@ function createGroup(c, track) {
 
   const {bg, border, dark} = cardStyle(c);
   const titleC = bg ? (dark ? 'inherit' : 'rgba(0,0,0,0.85)') : 'hsl(var(--green-hsl) / 0.8)';
-  const metaC  = bg ? (dark ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.5)') : 'hsl(var(--green-hsl) / 0.45)';
+  const metaC  = hqMetaColor(bg, dark);
 
   const container = document.createElement('div');
   container.className = 'dir-group';
