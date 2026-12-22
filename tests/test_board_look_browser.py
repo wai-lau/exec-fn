@@ -104,3 +104,30 @@ def test_dragging_a_card_onto_the_unschedule_zone_unschedules_it(board):
         return !!document.elementFromPoint(n.x + n.width / 2, n.y + n.height / 2)
             .closest('.exec-nav');
     }"""), "the zone still covers the nav after the drop"
+
+
+def _group(cid, title, start, *mins, **kw):
+    """A card with a breakdown: one step per number of minutes, the last its event."""
+    nodes = [{"id": f"{cid}-{i}", "label": "compare the prices", "est_min": m,
+              "created_at": str(i), "is_event_start": i == len(mins) - 1}
+             for i, m in enumerate(mins)]
+    return _card(cid, title=title, scheduled_day=TODAY, dir_start_min=start,
+                 nudge={"active_node": f"{cid}-0", "graph": {"nodes": nodes, "edges": []}}, **kw)
+
+
+def test_a_breakdown_title_stays_inside_its_spine(board):
+    """A short card clips a long title at its end: the first word is still there."""
+    title = "Collect the framed poster from the shop across the river"
+    pg = board.open("/hq", [_group("short", title, 630, 15, 25),
+                            _group("long", title, 720, 60, 120, size="idea")])
+    pg.wait_for_selector(".dir-spine-title")
+    out = pg.evaluate("""() => [...document.querySelectorAll('.dir-spine-title')].map(t => {
+        const inside = (a, b) => a.top >= b.top - 2 && a.bottom <= b.bottom + 2
+                              && a.left >= b.left - 2 && a.right <= b.right + 2;
+        const first = document.createRange();
+        first.setStart(t.firstChild, 0); first.setEnd(t.firstChild, 1);
+        const box = t.getBoundingClientRect();
+        return [inside(box, t.parentElement.getBoundingClientRect()),
+                inside(first.getBoundingClientRect(), box)];
+    })""")
+    assert out == [[True, True], [True, True]], "[title in spine, first letter in title]"

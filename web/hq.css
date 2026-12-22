@@ -213,7 +213,11 @@ body.hq-dragging .hq-unschedule.drag-over {
   writing-mode: vertical-rl; text-orientation: mixed; transform: rotate(180deg);
   font-family: var(--font-mono); font-weight: var(--fw-bold);
   font-size: var(--fs-2xs); line-height: var(--lh-dense); letter-spacing: var(--tracking-wide);
-  white-space: normal; overflow: hidden; max-height: 100%;   /* wraps to 2 vertical columns in the 28px spine */
+
+  /* wraps to 2 vertical columns in the spine. Its max-height is set in px by
+     createGroup: on rotated text a percentage resolves against the window, so
+     100% let a long title run out of both ends of a short card */
+  white-space: normal; overflow: hidden;
 }
 
 /* the current task stretches to fill the card's whole time; it's click-only
