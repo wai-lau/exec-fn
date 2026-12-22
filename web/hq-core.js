@@ -5,7 +5,7 @@ let weekStart = null;
 let weekData = null;
 let pendingUpdates = [];
 let saveTimer = null;
-let _hqSaving = false;   // a PATCH is in flight (saveTimer is already null by then)
+let _hqSaving = 0;       // writes in flight (saveTimer is already null by then)
 let _hqDragging = false;
 
 // today-column timeline state

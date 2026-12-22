@@ -11,8 +11,17 @@ function saveFailed(e) {
   showToast('save failed (' + e.message + ') - reload to see what stuck');
 }
 
+// Count a write while it runs, so a reload waits for it (hqCanReload).
+async function whileSaving(write) {
+  _hqSaving++;
+  try { await write(); } catch (e) { saveFailed(e); } finally {
+    _hqSaving--;
+    reloadIfWanted();
+  }
+}
+
 async function saveStartTime(cardId, startMin) {
-  try { await _saveStartTime(cardId, startMin); } catch (e) { saveFailed(e); }
+  await whileSaving(() => _saveStartTime(cardId, startMin));
 }
 async function _saveStartTime(cardId, startMin) {
   const rd = await (await saveOk(await fetch('/api/rd'))).json();
@@ -73,13 +82,13 @@ async function flushUpdates() {
   // after the first drag of a session every live/wake reload was skipped and
   // the board went stale until a manual refresh. _hqSaving covers the window
   // the handle used to (wrongly) cover: the in-flight PATCH itself.
+  clearTimeout(saveTimer);
   saveTimer = null;
   if (!pendingUpdates.length) return;
   const updates = [...pendingUpdates];
   pendingUpdates = [];
   setStatus('saving...');
-  _hqSaving = true;
-  try {
+  await whileSaving(async () => {
     saveOk(await fetch('/api/hq', {
       method: 'PATCH',
       headers: {'Content-Type': 'application/json'},
@@ -87,11 +96,15 @@ async function flushUpdates() {
     }));
     setStatus('saved');
     setTimeout(() => setStatus(''), 1500);
-  } catch(e) {
-    saveFailed(e);
-  } finally {
-    _hqSaving = false;
-  }
+  });
+}
+
+// A drop that takes a card off its day redraws the board from the server. The
+// reload follows the save, however long that takes: timed beside it, a slow save
+// lost the race and the card jumped back to its old day.
+async function saveAndReload() {
+  await flushUpdates();
+  await load(weekStart);
 }
 
 function setStatus(msg) {

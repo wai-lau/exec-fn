@@ -98,7 +98,7 @@ function buildSchedule(cards) {
         const cardId = evt.item.dataset.id;
         evt.item.remove();
         queueUpdate(cardId, isoToday(), false);
-        setTimeout(() => load(weekStart), 700);
+        setTimeout(saveAndReload, 0);   // once onEnd has queued the row it left
       },
     }));
   }
@@ -287,7 +287,7 @@ function initUnschedule() {
       const cardId = evt.item.dataset.id;
       evt.item.remove();
       queueUpdate(cardId, null, false);
-      setTimeout(() => load(weekStart), 700);
+      setTimeout(saveAndReload, 0);
     },
   });
   unscheduleEl.addEventListener('dragover', () => unscheduleEl.classList.add('drag-over'));
@@ -369,13 +369,27 @@ function consult_oracle() {
   weekData.unscheduled = stranded;
 }
 
+let _hqReload = null;   // {start} of a load that waits for a drag or a save to end
+
+// The board on screen stays until the new one is here, so a failed load costs
+// nothing but a toast.
 async function load(start) {
-  document.getElementById('hq-board').innerHTML = '<span class="hq-loading">loading...</span>';
+  _hqReload = null;
   const url = start ? `/api/hq?start=${start}` : '/api/hq';
-  // no-store: the JSON carries no cache headers and iOS Safari will happily
-  // hand a suspended-then-woken tab its own stale copy of the board.
-  const r = await fetch(url, {cache: 'no-store'});
-  weekData = await r.json();
+  let data;
+  try {
+    // no-store: the JSON carries no cache headers and iOS Safari will happily
+    // hand a suspended-then-woken tab its own stale copy of the board.
+    data = await saveOk(await fetch(url, {cache: 'no-store'})).json();
+  } catch (e) {
+    showToast('could not load the board (' + e.message + ')');
+    if (!weekData) document.querySelector('.hq-loading').textContent = 'could not load the board';
+    else if (hqCanReload()) buildBoard();   // a dropped card was taken off the page
+    return;
+  }
+  // Picked up or saved while the GET was on its way: this answer is already old.
+  if (!hqCanReload()) { _hqReload = {start}; return; }
+  weekData = data;
   weekStart = weekData.week_start;
   if (!start) consult_oracle();
   buildBoard();
@@ -384,6 +398,7 @@ async function load(start) {
 // Skip a live reload mid-drag or while a layout save is pending (a refetch
 // would clobber the in-flight edit); the next wake/event catches up.
 function hqCanReload() { return !_hqDragging && !saveTimer && !_hqSaving; }
+function reloadIfWanted() { if (_hqReload && hqCanReload()) load(_hqReload.start); }
 
 // exec bubble OR a serverside mutation (nudge/morning/discord, relayed as
 // exec:cards-changed by exec-bubble.js on the monitor SSE cards_changed) ->
