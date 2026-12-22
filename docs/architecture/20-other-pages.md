@@ -77,7 +77,16 @@ and three named files. The folder is the submodule's whole checkout, and until 2
 
 ### 20h. `PATCH /api/rd`
 
-`?source=` query param (`rd` default / `Exec` / `hq`; `dirs` is a legacy label in `monitor._SRC_LABELS`). Atomic write. **Merge-by-id, NOT whole-array replace** (`helpers._merge_cards`): clients send only touched cards with only the fields they own (rd.js `{id,column,order}`; card-dialog the edited card incl. `nudge`; hq timeline the mutated card); the server shallow-merges onto disk by id, so omitted fields (esp. server-owned `card["nudge"]`) survive. A sent `nudge` replaces wholesale. Unknown id = new card. Side-effects run on the merged list: `_apply_patch_schedule` (routes_api.py: hq<->rd moves; re-pin `dir_start_min` to `event_time - prep` via `scheduler.timed_start_min` when a timed due_date or `prep_time` changes, a plain drag is left alone), recurring revival on archived `recur_type` cards, monitor debounce if significant.
+`?source=` query param (`rd` default / `Exec` / `hq`; `dirs` is a legacy label in
+`monitor._SRC_LABELS`). Atomic write. **Merge-by-id, NOT whole-array replace**
+(`helpers._merge_cards`): clients send only touched cards with only the fields they own (rd.js
+`{id,column,order}`; card-dialog the edited card, with `nudge` only when a breakdown step was edited
+in that dialog; hq timeline the mutated card); the server shallow-merges onto disk by id, so omitted
+fields (esp. server-owned `card["nudge"]`) survive. A sent `nudge` replaces wholesale. Unknown id =
+new card. Side-effects run on the merged list: `_apply_patch_schedule` (routes_api.py: hq<->rd
+moves; re-pin `dir_start_min` to `event_time - prep` via `scheduler.timed_start_min` when a timed
+due_date or `prep_time` changes, a plain drag is left alone), recurring revival on archived
+`recur_type` cards, monitor debounce if significant.
 
 ### 20i. The card dialog
 
