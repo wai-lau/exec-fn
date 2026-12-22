@@ -257,11 +257,25 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   // Merge-patch contract: the dialog edits exactly one card — send only that
   // card (full, including its `nudge` breakdown the dialog/graph edits) so the
   // server's shallow merge-by-id leaves every other fetched-at-open-time card
-  // (and their server-owned nudge state) untouched on disk.
-  async function _patch() {
-    const c = _cdCards.find(x => x.id === _cdId);
-    if (!c) return;
-    await fetch(`/api/rd?source=${_cdSource}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({cards:[c]})});
+  // (and their server-owned nudge state) untouched on disk. fetch() resolves on
+  // a 4xx/5xx, so a bad status is thrown: every caller goes through _saving.
+  async function _patch(c) {
+    const r = await fetch(`/api/rd?source=${_cdSource}`, {
+      method: 'PATCH', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({cards: [c]}),
+    }).catch(() => { throw new Error('save failed (offline)'); });
+    if (!r.ok) throw new Error('save failed (HTTP ' + r.status + ')');
+  }
+
+  // Run one save. A failed one keeps the dialog open, typed text and all, and
+  // says so in the page's own toast (calToast on /rd, showToast on /hq).
+  // Returns the saved card, or null when nothing was saved.
+  async function _saving(save) {
+    try { return await save(); } catch (e) {
+      const toast = window.calToast || window.showToast;
+      toast(e.message + ' - card still open');
+      return null;
+    }
   }
 
   window.openCardDialog = async function(id, callback, source) {
@@ -379,22 +393,28 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
       c.current_page = isNaN(cp) ? null : cp;
       c.total_pages  = isNaN(tp) ? null : tp;
     }
-    await _patch();
+    await _patch(c);
     return c;
   }
 
   window.cdSave = async function() {
-    const c = await _collectAndPatch();
+    const c = await _saving(_collectAndPatch);
     if (!c) return;
     cdClose();
     _cdCallback('save');
   };
 
-  window.cdDone = async function() {
+  // The column goes on a copy: after a failed move the dialog is still open, and
+  // a later save must not carry the card off the board.
+  async function _moveTo(column) {
     const c = _cdCards.find(x => x.id === _cdId);
-    if (!c) return;
-    c.column = 'archives';
-    await _patch();
+    if (!c) return null;
+    await _patch({...c, column});
+    return c;
+  }
+
+  window.cdDone = async function() {
+    if (!await _saving(() => _moveTo('archives'))) return;
     cdClose();
     _cdCallback('done');
   };
@@ -434,7 +454,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   window.cdBreakdown = function() { _runBreakdown(document.getElementById('cd-breakdown')); };
 
   window.cdChat = async function() {
-    const c = await _collectAndPatch();
+    const c = await _saving(_collectAndPatch);
     if (!c) return;
     _cdCallback('save');
     if (typeof window.openExecChat === 'function') {
@@ -445,10 +465,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   };
 
   window.cdExile = async function() {
-    const c = _cdCards.find(x => x.id === _cdId);
-    if (!c) return;
-    c.column = 'exile';
-    await _patch();
+    if (!await _saving(() => _moveTo('exile'))) return;
     cdClose();
     _cdCallback('exile');
   };

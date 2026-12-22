@@ -65,6 +65,8 @@ History: [ARCHAEOLOGY.md §8](../archaeology/08-rd-board.md).
 
 `#rd-notes` (fixed, `top: 0`, `left: 50%`, `height: calc(var(--bars-h) + var(--cal-h))`, so it runs from the top of the page to the reminders' bottom edge) holds the scratch todo list — its only home since 2026-11-20 (the Exec panel has none on any page). `exec-todos.js` builds into the slot at `DOMContentLoaded` and does nothing on a page without one. The add row leads (`order: -1`), so the list is NEWEST FIRST: a new note lands under the add row and pushes the rest down. Display order only; `exec_todos.json` keeps insertion order. The list scrolls once it is taller than the calendar. Its overrides are two-id selectors in `rd.css` because `exec-bubble.css` is injected after it.
 
+An edit that fails to save keeps the new text on the row and says so in the toast.
+
 ### 8j. Desktop splitters and the fitted calendar
 
 On desktop (`min-width: 1000px`) the three panes are resizable (`web/rd-split.js` + `rd-split.css`, 2026-11-21, owner rule: the three panes are size adjustable and their contents auto fit). Two handles built by the script: `.rd-split-v` rides the notes' 5px left rule and sets `--rd-split-x` (left stack width; every `50%` in rd.css reads `var(--rd-split-x, 50%)`), `.rd-split-h` sits just under the band and sets `--rd-top-h` (whole band height) plus `html.rd-top-fixed`. Unset = the old content-sized band. Kept as fractions of the window in `localStorage` `rd.split`; double-click a handle resets it. Clamps: 300px left, 240px notes, 160px board above the nav, 30px per calendar row.

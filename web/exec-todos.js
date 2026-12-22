@@ -29,8 +29,9 @@
   }
 
   // Tap the text → inline edit. Enter/blur commits, Escape reverts. Empty text
-  // reverts (delete is the checkbox's job). On PATCH failure, restore the old
-  // text so the row never shows an unsaved value.
+  // reverts (delete is the checkbox's job). On PATCH failure the new text stays
+  // and the toast says so; dataset.text keeps the saved text, so tapping the row
+  // again and leaving it retries, and Escape goes back to what was saved.
   function startEdit(li, txt) {
     if (li.classList.contains('done') || txt.isContentEditable) return;
     txt.contentEditable = 'true';
@@ -53,7 +54,7 @@
         return;
       }
       txt.textContent = next;
-      saveEdit(li, txt, next, prev);
+      saveEdit(li, next);
     }
     function onKey(e) {
       if (e.key === 'Enter') { e.preventDefault(); txt.blur(); }
@@ -64,7 +65,7 @@
     txt.addEventListener('blur', onBlur);
   }
 
-  function saveEdit(li, txt, next, prev) {
+  function saveEdit(li, next) {
     var id = li.dataset.id;
     fetch('/api/todos/' + encodeURIComponent(id), {
       method: 'PATCH',
@@ -76,7 +77,7 @@
         li.dataset.text = next;
       })
       .catch(function () {
-        txt.textContent = prev;
+        calToast('note not saved - edit it again to retry');   // rd-calendar.js
       });
   }
 
