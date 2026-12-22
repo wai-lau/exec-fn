@@ -8,7 +8,9 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import Request, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import (
+    HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse,
+)
 
 from routers import public, protected
 from card_llm import parse_date_natural
@@ -26,7 +28,12 @@ _RD_COLUMNS = ["rd", "hq", "archives", "exile"]
 
 @protected.get("/api/rd")
 def api_rd():
-    return _load_json("rd", {"columns": _RD_COLUMNS, "cards": []})
+    """The board file as it is on disk. Returning the parsed dict would send every
+    card through FastAPI's encoder, about 100 ms for the same bytes."""
+    try:
+        return Response((DATA_DIR / "rd.json").read_bytes(), media_type="application/json")
+    except FileNotFoundError:
+        return JSONResponse({"columns": _RD_COLUMNS, "cards": []})
 
 
 @protected.post("/api/rd/{card_id}/schedule")

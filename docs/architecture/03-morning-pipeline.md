@@ -40,10 +40,16 @@
 rd.json writers run on genuinely parallel OS threads: the nudge loop's scans (`asyncio.to_thread`), chat-tool dispatch (`to_thread`), sync-`def` routes on Starlette's thread pool (gcal import), and the event loop (`PATCH /api/rd`). Three guards in `helpers.py`:
 
 - **`_RD_LOCK`** (`threading.RLock`): every read-modify-write holds it around the WHOLE load→mutate→save (`with _RD_LOCK:`). LLM/network calls are NEVER made under it — release, call the model, re-lock + reload + apply (`_fire_nudge`, `_build_graph`, `_run_triage`, `api_rd_recalc`, `_tool_decompose_task`, `import_gcal_cards`). **Any new rd.json writer follows this.**
-- **`_load_rd()` returns a private deep copy** — the `_load_json` mtime cache holds one shared object.
+- **`_load_rd()` returns a private object**: it parses the file on every call. The `_load_json`
+  mtime cache holds one shared object, and copying that cost about 3 times as much as a parse.
+- **`_save_rd()` writes compact JSON** (no indentation), and `GET /api/rd` sends the file's bytes
+  as they are. On the 552-card board (2026-12-22, busy box, medians of 5 paired runs): load
+  54 ms to 18 ms, save 73 ms to 11 ms, `GET /api/rd` with gzip 160 ms to 22 ms.
 - **`_save_rd()` is an atomic tmp+rename** and **pops rd.json out of the `_load_json` mtime cache** (1ms mtime granularity: a save in the same millisecond as the read that seeded the cache would serve the stale pre-save board).
 
-Single-process invariant: uvicorn runs ONE worker (`--reload`), so a process-wide lock suffices; nothing outside the container writes rd.json. Read-only loads (`monitor`, `get_week_data`, scans) skip the lock — deep copy + atomic replace make that safe.
+Single-process invariant: uvicorn runs ONE worker (`--reload`), so a process-wide lock suffices;
+nothing outside the container writes rd.json. Read-only loads (`monitor`, `get_week_data`, scans)
+skip the lock — a private object + atomic replace make that safe.
 
 **`activity_log.json` has its own lock, `helpers._LOG_LOCK`**, held around the append and the
 morning rotation. Every reader goes through `read_activity_log()`: a damaged file is renamed to

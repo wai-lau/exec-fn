@@ -151,24 +151,31 @@ _RD_LOCK = threading.RLock()
 
 
 def _load_rd() -> dict:
-    """Load rd.json as a PRIVATE deep copy. The _load_json mtime cache holds one
-    shared object; handing it out mutable would leak one thread's in-progress
-    edits into another's snapshot."""
+    """Load rd.json as a PRIVATE object: the caller may edit it freely, and one
+    thread's in-progress edits never show in another's snapshot.
+
+    Parses the file every time instead of copying the object the _load_json mtime
+    cache shares: reading is about 1 ms, and a parse is several times cheaper than
+    a deepcopy of the whole board. It also cannot hand back a stale board."""
     with _RD_LOCK:
-        return _migrate_cards(copy.deepcopy(
-            _load_json("rd", {"columns": ["rd", "hq", "archives", "exile"], "cards": []})
-        ))
+        try:
+            text = (DATA_DIR / "rd.json").read_text()
+        except FileNotFoundError:
+            return {"columns": ["rd", "hq", "archives", "exile"], "cards": []}
+        return _migrate_cards(json.loads(text))
 
 
 def _save_rd(rd: dict):
     """Atomic replace (tmp + rename) so a concurrent reader never sees a
-    truncated/partial file."""
+    truncated/partial file. Compact on purpose: indentation made the encoding
+    several times slower and the file, which GET /api/rd sends as it is, larger."""
     with _RD_LOCK:
         p = DATA_DIR / "rd.json"
         tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(rd, indent=2))
+        tmp.write_text(json.dumps(rd, separators=(",", ":")))
         tmp.replace(p)
-        # Drop the mtime cache entry: mtime granularity here is 1ms, so a save
+        # Drop the mtime cache entry, for any _load_json("rd") caller (_load_rd
+        # itself reads the file): mtime granularity here is 1ms, so a save
         # landing in the same millisecond as the read that seeded the cache
         # leaves the stale pre-save board being served to the next load — two
         # quick cycles (a tool archiving a card, then re-reading it) would see
