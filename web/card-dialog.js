@@ -47,7 +47,11 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
 /* phones are the tight case: 48px of vertical padding is a breakdown step */
 @media (max-height:900px) { .cd-box { padding:16px 18px; } }
 .cd-box input[type=checkbox] { accent-color:currentColor; }
-.cd-box label { display:block; font-size:0.6rem; color:hsl(var(--green-hsl) / 0.45); margin:12px 0 3px; text-transform:uppercase; letter-spacing:0.1em; }
+.cd-box label { display:block; font-size:var(--fs-2xs); color:hsl(var(--green-hsl) / 0.45);
+  margin:12px 0 3px; text-transform:uppercase; letter-spacing:var(--tracking-wide); }
+/* a checkbox row is a tap target: the height is the label's own padding, so the
+   rows have no gap between them */
+.cd-box label:has(> input[type=checkbox]) { padding-block:var(--space-3); }
 .cd-box input,.cd-box select,.cd-box textarea { width:100%; background:rgba(255,255,255,0.03); border:1px solid hsl(var(--green-hsl) / 0.12); color:hsl(var(--green-hsl) / 1); font-family:'Iosevka Mayukai Monolite',monospace; font-weight:500; font-size:16px; padding:5px 8px; box-sizing:border-box; resize:vertical; }
 .cd-box select option { background:#111; }
 .cd-box textarea { min-height:56px; }
@@ -56,11 +60,11 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
 .cd-btn:hover { border-color:hsl(var(--green-hsl) / 1); color:hsl(var(--green-hsl) / 1); }
 .cd-btn-exile { border-color:hsl(var(--orange-glow-hsl) / 0.6) !important; color:hsl(var(--orange-glow-hsl) / 0.8) !important; }
 .cd-btn-exile:hover { border-color:hsl(var(--orange-glow-hsl) / 1) !important; color:hsl(var(--orange-glow-hsl) / 1) !important; }
-.cd-dark label { color:inherit !important; opacity:0.55; }
+.cd-dark label { color:inherit !important; opacity:0.8; }
 .cd-dark input,.cd-dark select,.cd-dark textarea { color:inherit !important; background:rgba(255,255,255,0.04) !important; border-color:rgba(255,255,255,0.12) !important; }
 .cd-dark .cd-btn { border-color:rgba(255,255,255,0.25) !important; color:inherit !important; opacity:0.8; }
 .cd-dark .cd-btn:hover { opacity:1; }
-.cd-bright label { color:rgba(0,0,0,0.5) !important; }
+.cd-bright label { color:rgba(0,0,0,0.8) !important; }
 .cd-bright input,.cd-bright select,.cd-bright textarea { color:rgba(0,0,0,0.85) !important; background:rgba(0,0,0,0.08) !important; border-color:rgba(0,0,0,0.18) !important; }
 .cd-bright select option { background:#eee; color:#111; }
 .cd-bright .cd-btn { border-color:rgba(0,0,0,0.3) !important; color:rgba(0,0,0,0.65) !important; }
@@ -97,7 +101,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
         <input id="cd-dur" type="text" inputmode="text" title="duration — the atomic occurrence you attend (class/concert/appt); 0 for a self-directed task. format 35m or 6h" style="text-align:right">
       </div>
     </div>
-    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:12px">
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0 16px;margin-top:3px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
         <input id="cd-reminder" type="checkbox" style="width:auto">
         <span>reminder only</span>
@@ -115,7 +119,8 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
         <span>recurring</span>
       </label>
     </div>
-    <label id="cd-pin-row" style="display:none;align-items:center;gap:8px;cursor:pointer;margin-top:6px;margin-left:20px">
+    <label id="cd-pin-row"
+      style="display:none;align-items:center;gap:8px;cursor:pointer;margin:0 0 0 20px">
       <input id="cd-pin-reminder" type="checkbox" style="width:auto">
       <span>pin &mdash; <span style="opacity:0.55;font-size:0.85em">always show in bar</span></span>
     </label>
