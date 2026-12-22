@@ -1,4 +1,4 @@
-/* global renderCard, cardDate, chipStyle, bookBarColors, calToast */
+/* global renderCard, cardDate, chipStyle, bookBarColors, boardLoadFailed, calToast */
 const COLS = ['rd','hq','archives','exile'];
 
 let cards = [];
@@ -375,7 +375,7 @@ async function load() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     data = await r.json();
   } catch (e) {
-    calToast('could not load the board (' + e.message + ')');
+    if (!boardLoadFailed('board', load)) calToast('could not load the board (' + e.message + ')');
     return;
   }
   // picked up or saved while the GET was on its way: this answer is already old

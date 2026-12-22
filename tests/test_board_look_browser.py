@@ -189,3 +189,17 @@ def test_times_and_notes_on_the_cards_are_readable(board):
         got = pg.evaluate(_CONTRAST, [sel, under])
         # 4.3 is the bright Hobby card's, with the text colour /rd uses on it
         assert len(got) == n and min(got) >= 4.25, (sel, got)
+
+
+@pytest.mark.parametrize("path, drawn", [("/hq", ".hq-row"), ("/rd", ".col-list")])
+def test_a_failed_first_load_says_so_and_a_tap_retries(board, path, drawn):
+    board.status = 500
+    pg = board.open(path, [_card("card-a", scheduled_day=_day(1))])
+    line = pg.get_by_text("could not load the board, tap to retry")
+    line.wait_for(timeout=5000)
+    assert "(0)" not in pg.inner_text("body"), "a failed load was drawn as an empty board"
+    assert pg.evaluate(_CONTRAST, [".hq-loading", ""])[0] >= 4.5
+    board.status = 200
+    line.click()
+    pg.wait_for_selector(drawn, timeout=5000)
+    assert pg.locator('[data-id="card-a"]').first.is_visible()

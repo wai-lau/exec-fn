@@ -382,9 +382,9 @@ async function load(start) {
     // hand a suspended-then-woken tab its own stale copy of the board.
     data = await saveOk(await fetch(url, {cache: 'no-store'})).json();
   } catch (e) {
+    if (boardLoadFailed('hq-board', () => load(start))) return;
     showToast('could not load the board (' + e.message + ')');
-    if (!weekData) document.querySelector('.hq-loading').textContent = 'could not load the board';
-    else if (hqCanReload()) buildBoard();   // a dropped card was taken off the page
+    if (hqCanReload()) buildBoard();   // a dropped card was taken off the page
     return;
   }
   // Picked up or saved while the GET was on its way: this answer is already old.

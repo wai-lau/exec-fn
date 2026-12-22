@@ -45,6 +45,8 @@
   after: a failed GET leaves the board up with a toast, and an answer that arrives mid-drag or
   mid-save is dropped and fetched again when that ends. Pinned by `tests/test_hq_board_browser.py`.
 - Board GET is `cache: 'no-store'` (iOS serves a woken tab its stale copy).
+- **A first load that fails says so** (`boardLoadFailed`, card-style.js; `/rd` too): the loading
+  line becomes "could not load the board, tap to retry", never an empty board.
 - Today timeline: **16h view window** (`TL_VIEW_MIN`, hq-core.js) zoomed to fill, rest scrolls.
 - Breakdown card = **spine view** (`createGroup`, hq-groups.js): thin spine (tap -> dialog, drag -> move group) + the CURRENT step (`currentStep`) stretched to the card's whole time (`renderTaskBlock`), DONE steps greyed (`.dir-sub.done`) above it, future steps hidden. Tapping a task toggles done (`wireTaskDone`, click-only). Spine height spans ALL steps.
 

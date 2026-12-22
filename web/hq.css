@@ -2,7 +2,13 @@
 body { overflow: hidden !important; background: transparent !important; }
 
 /* The reduced-strength CRT stack this page rides under is crt-dim.css. */
-.hq-loading { padding: var(--space-10); font-family: monospace; font-size: var(--fs-sm); opacity: 0.4; }
+
+/* loading, and "could not load" (boardLoadFailed, card-style.js). It needs its own
+   colour: the body's is black. The same rule is in rd.css. */
+.hq-loading {
+  padding: var(--space-10); font-family: monospace; font-size: var(--fs-sm);
+  color: hsl(var(--green-hsl) / 0.8);
+}
 
 .hq-board {
   position: fixed; inset: 0;
