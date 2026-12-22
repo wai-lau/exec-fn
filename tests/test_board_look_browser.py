@@ -240,3 +240,14 @@ def test_the_dialog_labels_are_readable_and_its_checkboxes_tappable(board, size)
     assert got["footer"] <= got["box"] <= got["nav"], got
     if size:   # an uncategorized card keeps the page's own dim green
         assert min(pg.evaluate(_CONTRAST, [".cd-body label", ".cd-box"])) >= 4.5
+
+
+def test_a_due_soon_date_is_dark_on_a_bright_card_and_light_on_a_dark_one(board):
+    cards = [_card(f"{c}-{s}", column="rd", due_date=_day(1), category=c, size=s)
+             for c in ("Self", "Social") for s in ("plan", "wisp")]
+    pg = board.open("/rd", cards)
+    pg.wait_for_selector(".card-due[data-invert]")
+    got = pg.evaluate("""() => Object.fromEntries([...document.querySelectorAll('.card')].map(
+        c => [c.dataset.id, getComputedStyle(c.querySelector('.card-due')).color]))""")
+    assert got == {f"{c}-{s}": "rgb(0, 0, 0)" if s == "plan" else "rgb(255, 255, 255)"
+                   for c in ("Self", "Social") for s in ("plan", "wisp")}
