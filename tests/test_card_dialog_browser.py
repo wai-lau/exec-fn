@@ -82,3 +82,29 @@ def test_failed_note_edit_keeps_the_new_text(browser, base_url, admin_headers):
                                " === 'new words'", timeout=4000)
     finally:
         page.context.close()
+
+
+@pytest.mark.parametrize("status", [None, 500])
+def test_unreadable_date_does_not_erase_the_stored_one(open_dialog, status):
+    """No answer (500) and "could not read it" (iso null) both stop the save."""
+    page, board = open_dialog(due_date=day(40))
+    board.fail["POST /api/parse_date"] = status
+    page.fill("#cd-due", "whenever it suits")
+    _press(page, "save")
+    page.wait_for_selector(TOAST["rd"], timeout=4000)
+    assert "date not understood" in page.text_content(TOAST["rd"])
+    assert page.is_visible("#cd-modal.open")
+    assert page.input_value("#cd-due") == "whenever it suits"
+    assert board.patches() == []
+
+
+@pytest.mark.parametrize("text, parsed, stored", [
+    ("", None, None), ("a week on tuesday", "2031-05-06", "2031-05-06"),
+])
+def test_emptied_date_clears_and_a_read_one_is_saved(open_dialog, text, parsed, stored):
+    page, board = open_dialog(due_date=day(40))
+    board.parsed_date = parsed
+    page.fill("#cd-due", text)
+    _press(page, "save")
+    page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
+    assert board.by_id("c1")["due_date"] == stored

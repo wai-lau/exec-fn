@@ -244,14 +244,17 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     return s;
   }
 
+  // The date the text names, or null for an emptied field. Text nobody can read
+  // throws: taken as "no date" it would erase the one the card has.
   async function _resolve(raw, size, et) {
     const q = _parseMD(raw);
-    if (q !== null || !raw.trim()) return {due:q};
-    try {
-      const r = await fetch('/api/parse_date',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:raw.trim(),size,estimated_minutes:et||null})});
-      const d = await r.json();
-      return {due:d.iso||null};
-    } catch(_) { return {due:null}; }
+    if (q !== null || !raw.trim()) return q;
+    const iso = await fetch('/api/parse_date', {
+      method: 'POST', credentials: 'include', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text: raw.trim(), size, estimated_minutes: et || null}),
+    }).then(r => r.json()).then(d => d.iso).catch(() => null);
+    if (!iso) throw new Error('date not understood');
+    return iso;
   }
 
   // Merge-patch contract: the dialog edits exactly one card — send only that
@@ -377,8 +380,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     // silently corrupt the year on every save that doesn't touch due date.
     const dueWasShown = _cdDate(c) ? _fmt(_cdDate(c)) : '';
     if (dueRaw !== dueWasShown) {
-      const res = await _resolve(dueRaw, c.size, c.estimated_time);
-      c.due_date = res.due;
+      c.due_date = await _resolve(dueRaw, c.size, c.estimated_time);
     }
     c.notes = document.getElementById('cd-notes').value.trim();
     c.recur_type = document.getElementById('cd-recurring').checked
