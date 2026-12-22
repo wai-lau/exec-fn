@@ -28,7 +28,8 @@ chrome.css, the cyber-fx bg, the nav (guest nav for non-admins, full nav for adm
 - **Cold render runs off the event loop** (`asyncio.to_thread` under `_CACHE_LOCK`) — a blocking body would stall SSE and the nudge loop.
 - **`run_graph_warm_loop`** (lifespan) re-renders all four `(guest, lite)` variants whenever
   the `_cached()` key changes (graph.html or the baked layout), polling every 600s. Failure is never
-  fatal.
+  fatal. After a pass that rendered it calls `malloc_trim` (`_release_memory`): glibc otherwise
+  keeps about 45MB of the render's freed strings in the worker.
 - **`?relayout=1`** (the nightly bake) renders WITHOUT a baked layout, never cached.
 
 **`_externalise_boot` lifts every inline `<body>` script into one external payload**, served by `GET /graph/boot.js?v=<md5 16>` (guest tier, `immutable`, `X-Payload-Bytes` = decoded length). `_PAYLOADS` keeps the last `_PAYLOAD_MAX` (6) digests; an unknown hash renders both lite variants once and looks again. The payload is bracketed with `__GP_PAYLOAD_START`/`__GP_PAYLOAD_MS` and carries `window.GRAPH_LAYOUT_TALL`. The shell gets `window.GRAPH_BOOT_URL` instead of a `<script src>`: **`web/graph-cover.js` fetches the payload itself** so the bar tracks real bytes (it falls back to injecting the tag; graph-overlay.js injects it if the loader never ran). `_defer_scripts` then defers every same-origin `src` script **except graph-cover.js** (the one script that must be live while the payload is on the wire); deferred scripts run in document order, so vis → payload → overlay stack keeps its old order.
