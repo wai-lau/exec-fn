@@ -237,6 +237,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     if (month<0) { const m = dateStr.match(/^([a-z]+)\s+(\d{1,2})$/); if (m) { const i=mnths.findIndex(x=>m[1].startsWith(x)); if (i>=0) { month=i; day=parseInt(m[2]); } } }
     if (month<0||!day) return null;
     if (!useDate && new Date(yr,month,day)<=now) yr++;
+    if (new Date(yr,month,day).getMonth() !== month) return null;   // 13/45, 2/30
     const iso = `${yr}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
     return timeStr ? iso+timeStr : iso;
   }
@@ -286,13 +287,14 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     }
   }
 
-  // Run one save. A failed one keeps the dialog open, typed text and all, and
-  // says so in the page's own toast (calToast on /rd, showToast on /hq).
+  // The page's own toast: calToast on /rd, showToast on /hq.
+  function _say(text) { (window.calToast || window.showToast)(text); }
+
+  // Run one save. A failed one keeps the dialog open, typed text and all, and says so.
   // Returns the saved card, or null when nothing was saved.
   async function _saving(save) {
     try { return await save(); } catch (e) {
-      const toast = window.calToast || window.showToast;
-      toast(e.message + ' - card still open');
+      _say(e.message + ' - card still open');
       return null;
     }
   }
@@ -300,7 +302,9 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   window.openCardDialog = async function(id, callback, source) {
     _cdCallback = callback || (() => {});
     _cdSource = source || 'rd';
-    const data = await (await fetch('/api/rd?id=' + encodeURIComponent(id))).json();
+    const data = await fetch('/api/rd?id=' + encodeURIComponent(id))
+      .then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (!data) { _say('could not open the card, tap it again'); return; }
     _cdCards = data.cards || [];
     const c = _cdCards.find(x => x.id === id);
     if (!c) return;
@@ -451,6 +455,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ notes, prep, duration }),
       });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
       if (d && d.nudge) {
         c.nudge = d.nudge; c.notes = notes;
@@ -461,7 +466,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
         document.getElementById('cd-breakdown').style.display = has ? 'none' : '';   // graph exists now -> recalculate takes over
         if (has) renderCardGraph(document.getElementById('cd-graph'), c, _onStepEdit);
       }
-    } catch (_) { /* ignore */ }
+    } catch (e) { _say('the breakdown failed (' + e.message + ')'); }
     btn.textContent = prev; btn.disabled = false;
   }
 
