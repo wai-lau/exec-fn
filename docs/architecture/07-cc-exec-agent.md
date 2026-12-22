@@ -31,7 +31,16 @@ Container side: `cc_client.py` (transport, `x-cc-token` = `CC_SIDECAR_TOKEN`) + 
 
 **Routes** (`routes_cc.py`, all on `protected`): `GET /api/cc/health`, `/sessions`, `/title`, `/limits`, `/history`, `/exec-history`; `POST /api/cc/resume`, `/new`, `/interrupt`, `/query`. `/query` validates (400 empty prompt+images+files; 413 over 32K chars of text / 4 images / 5MB base64 each / 4 files / 6MB each / 20MB attachments), prepends `exec_context.wrap()`, and returns `cc_client.stream_query` as SSE with `X-Accel-Buffering: no`. Failures are injected as an `error` FRAME, never raised (the response has begun streaming). `/api/cc/sessions` prefers the cached rolling title over the SDK's summary, read-only (forty rows must not fire forty haiku calls).
 
-**A busy sidecar waits instead of failing** (`cc_client.stream_query`): the sidecar runs one turn at a time; a 429 polls every `_BUSY_POLL_S` (0.5s) for up to `CC_BUSY_WAIT` (300s, `_BUSY_WAIT_S`), emitting one `{"type":"waiting"}` frame (the panel ignores it and keeps its cursor up). Only a slot held past that answers `busy`.
+**A busy sidecar waits instead of failing** (`cc_client.stream_query`): the sidecar runs one turn at
+a time; after a 429 it polls the sidecar's `/health` every `_BUSY_POLL_S` (0.5s), and sends the body
+again only once the slot is free, for up to `CC_BUSY_WAIT` (300s, `_BUSY_WAIT_S`), emitting one
+`{"type":"waiting"}` frame (the panel ignores it and keeps its cursor up). Only a slot held past
+that answers `busy`.
+
+**A silent stream gets a keepalive**: nginx's `location /` has no `proxy_read_timeout`, so its 60s
+default would cut a queued send or a long quiet tool call. `stream_query` sends the SSE comment
+`: keepalive` after every `_KEEPALIVE_S` (15s) of silence; `execFrames` (`web/exec-stream.js`) skips
+any line that does not start with `data: `. Pinned by `tests/test_cc_stream_keepalive.py`.
 
 ### 7b. The tier
 
