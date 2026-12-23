@@ -22,8 +22,8 @@ An uncapped spike shoots `dbus-daemon` or uvicorn's python rather than the cause
 ### 17c. Every cron job writes where both sides can see it
 
 `data/cron/YYYY-MM-DD__<job>.log` for the in-container jobs (`morning`, `tarotvoice`); on the host,
-`/var/log/exec-fn/` for the two host-root jobs (`security`, `ccprobe`) and its deploy-user subdir
-`/var/log/exec-fn/graphify/` for `graphify`, mounted read-only at `/app/host-logs`
+`/var/log/exec-fn/` for the two host-root jobs (`security`, `ccprobe`) and its deploy-user subdirs
+`graphify/` and `boardcopy/` for those two, mounted read-only at `/app/host-logs`
 (`helpers.cron_log_dirs`). Both are shown on `/debug` via `GET /api/debug/cron`. **Every log must
 be one the container can read: a log nobody can see is how a nightly fails quietly for weeks.**
 
@@ -32,6 +32,7 @@ be one the container can read: a log nobody can see is how a nightly fails quiet
 | Time (ET) | Job | Where it runs |
 |-----------|-----|---------------|
 | 04:30 | `morning_cron.sh` -> `POST /api/morning` | in-container, baked from `api/exec-fn.cron` into `/etc/cron.d/exec-fn` |
+| 04:45 | `scripts/board-offsite-copy.sh` (as the deploy user) | host `/etc/cron.d/exec-fn-boardcopy` |
 | 05:00 | `scripts/graphify-daily.sh` (as the deploy user) | host `/etc/cron.d/exec-fn-graphify` |
 | 05:10 | `run-security.sh` → copy of `api/scripts/security/refresh.py` (root; flock) | host `/etc/cron.d/exec-fn-security` |
 | 05:20 | copy of `scripts/cc-probe-daily.sh` (root) | host `/etc/cron.d/exec-fn-ccprobe` |
@@ -42,7 +43,7 @@ be one the container can read: a log nobody can see is how a nightly fails quiet
   root-run api container could write `api/` then and can still write `api/data`, so
   `scripts/host-jobs/install.sh` (run by
   `deploy.sh`) writes root-owned copies of the two root jobs into `/usr/local/lib/exec-fn` from git
-  objects (temp file, then rename) and installs both cron files. Their logs are root's, in
+  objects (temp file, then rename) and installs the cron files. Their logs are root's, in
   `/var/log/exec-fn` (30 days); the cc probe's stamp is `/var/lib/exec-fn/ccprobe-sdk-stamp`. The
   one root write into `api/data` is `security.json`, replaced by rename. graphify runs as the
   deploy user, who has passwordless sudo, so its log is kept out of `data/cron` too: its own
