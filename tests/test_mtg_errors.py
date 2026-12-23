@@ -104,6 +104,8 @@ def test_the_page_shows_a_status_line_and_does_not_send_the_error_back(browser):
                                  body=(ROOT / "api/templates/mtg.html").read_text())
         if path == "/api/mtg/chat":
             sent.append(json.loads(route.request.post_data)["messages"])
+            if len(sent) == 3:
+                return route.fulfill(status=429, json={"detail": "Try again in 5 minutes."})
             evts = [{"type": "text", "delta": "Yes."}, {"type": "done"}]
             if len(sent) == 1:
                 evts = [{"type": "text", "delta": "Half an "},
@@ -129,4 +131,6 @@ def test_the_page_shows_a_status_line_and_does_not_send_the_error_back(browser):
     assert [m["content"] for m in sent[1]] == ["does it stack?", "again"]
     assert pg.locator(".msg.assistant").last.inner_text().strip() == "Yes."
     assert "Half" not in pg.inner_text("#terminal")
+    ask("and once more")        # refused: the server's own words, not its JSON
+    assert pg.locator(".msg.sys").last.inner_text() == "[ no answer: Try again in 5 minutes. ]"
     pg.close()

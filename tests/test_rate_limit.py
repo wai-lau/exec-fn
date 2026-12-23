@@ -33,7 +33,8 @@ def test_the_limit_the_message_and_the_window(clock):
         lim.take("a")
     with pytest.raises(HTTPException) as e:
         lim.take("a")
-    assert (e.value.status_code, e.value.detail) == (429, "rate limit: max 20 requests per 60s")
+    assert (e.value.status_code, e.value.detail) == (
+        429, "Too many messages. Wait a minute and try again.")
     lim.take("b")  # another caller is not affected
     clock[0] += 61
     lim.take("a")
@@ -82,3 +83,42 @@ def test_tarot_and_mtg_each_have_their_own_allowance():
     from tarot import routes as tarot
     assert isinstance(mtg._limit, rate_limit.RateLimit)
     assert isinstance(tarot._limit, rate_limit.RateLimit) and tarot._limit is not mtg._limit
+
+
+def test_guests_share_one_hourly_total_and_the_owner_is_not_in_it(clock):
+    hour = rate_limit.GuestHour(max_msgs=3)
+    owner = [_request([("cookie", f"session={auth.SESSION_TOKEN}")]),
+             _request([("authorization", f"Bearer {auth.API_KEY}")])]
+    for i in range(3):
+        clock[0] += 60
+        hour.check(_request([("x-real-ip", f"9.9.9.{i}")]))     # three addresses, one count
+    for r in owner * 5:
+        hour.check(r)
+    for refused in (_request(), _request([("cookie", "session=made-up")]),
+                    _request([("authorization", "Bearer made-up")])):
+        with pytest.raises(HTTPException) as e:
+            hour.check(refused)
+        assert (e.value.status_code, e.value.detail) == (
+            429, "Too many guest messages this hour. Try again in 58 minutes.")
+    clock[0] += 3600 - 120 - 30
+    with pytest.raises(HTTPException, match="Try again in 1 minute[.]"):
+        hour.check(_request())
+    clock[0] += 30                                              # the first one is an hour old
+    hour.check(_request())
+    with pytest.raises(HTTPException):
+        hour.check(_request())
+
+
+def test_both_paid_chats_use_the_shared_total(monkeypatch):
+    import asyncio
+
+    from mtg import routes as mtg
+    from tarot import routes as tarot
+    assert mtg.guest_hour is tarot.guest_hour is rate_limit.guest_hour
+    assert rate_limit.guest_hour.max_msgs == 120
+    full = rate_limit.deque([rate_limit.monotonic()] * 120)
+    monkeypatch.setattr(rate_limit.guest_hour, "_sent", full)
+    for call, body in ((mtg.api_mtg_chat, mtg.ChatBody()),
+                       (tarot.api_tarot_chat, tarot.ChatBody())):
+        with pytest.raises(HTTPException, match="guest messages"):
+            asyncio.run(call(body, _request()))

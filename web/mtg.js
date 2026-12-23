@@ -131,7 +131,7 @@ async function streamResponse() {
       body:JSON.stringify({messages, session_id: _sessionId}),
     });
 
-    if (!r.ok) throw new Error(await r.text());
+    if (!r.ok) throw await chatRefusal(r);
 
     const reader = r.body.getReader();
     const dec = new TextDecoder();

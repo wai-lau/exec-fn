@@ -60,6 +60,13 @@ def test_error_event_is_not_reader_prose_and_retry_works(tarot):
     assert_recovered(pg)
 
 
+def test_a_refused_turn_says_how_long_to_wait(tarot):
+    pg = tarot(lambda r: r.fulfill(status=429, json={"detail": "Try again in 5 minutes."}),
+               init_script=_VOICE_OFF)
+    settle(pg)
+    assert "Try again in 5 minutes." in pg.inner_text("#terminal .turn-failed")
+
+
 def test_a_stream_without_done_is_a_dropped_turn(tarot):
     pg = tarot(lambda r: r.fulfill(status=200, content_type="text/event-stream",
                                         body=sse(txt("cut"), done=False)),

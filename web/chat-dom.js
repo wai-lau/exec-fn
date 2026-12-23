@@ -69,3 +69,11 @@ function chatCaret(input, pre, post) {
 
   return { render: render, offset: offset };
 }
+
+/* The error for a chat request the server refused: the server's own words when it sent some
+   (a rate limit says how long to wait), else the status. */
+async function chatRefusal(r) {
+  let said = null;
+  try { said = (await r.json()).detail; } catch (e) { /* not JSON: an nginx error page */ }
+  return new Error(typeof said === 'string' ? said : `server ${r.status}`);
+}
