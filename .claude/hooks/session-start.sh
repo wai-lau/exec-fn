@@ -13,9 +13,9 @@ cd "$CLAUDE_PROJECT_DIR"
 
 echo "[session-start] installing Python deps..."
 python3 -m pip install --quiet --no-cache-dir \
-  fastapi uvicorn anthropic pillow reportlab python-multipart \
+  fastapi uvicorn anthropic pillow python-multipart \
   google-api-python-client google-auth-httplib2 google-auth-oauthlib \
-  pymupdf icalendar pydantic
+  icalendar pydantic
 
 echo "[session-start] installing lint tooling..."
 python3 -m pip install --quiet --no-cache-dir ruff

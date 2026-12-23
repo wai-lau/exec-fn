@@ -7,8 +7,9 @@ from a public-domain Rider-Waite-Smith image set hosted on GitHub
 Run once during implementation; commit the resulting JPEGs so deploy doesn't
 need network at runtime.
 
-    python -m tarot.scripts.download_cards          # from /app inside the container
-    python api/tarot/scripts/download_cards.py      # or from the repo root
+    .venv/bin/python api/tarot/scripts/download_cards.py      # on the host, from the repo root
+
+Not in the container: the image has neither git nor pillow (pillow is in requirements-dev.txt).
 
 Idempotent: skips any card whose target file already exists.
 """

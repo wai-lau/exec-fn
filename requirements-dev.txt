@@ -13,3 +13,5 @@ playwright
 cryptography
 fonttools
 brotli
+# api/tarot/scripts/download_cards.py and scripts/trace-icons.py; both run on the host.
+pillow
