@@ -35,8 +35,10 @@ challenge; `GUEST_KEY` is retired). Cron cannot see the container env: `entrypoi
 `30 4 * * *` `/app/morning_cron.sh` (`curl POST localhost:8080/api/morning`).
 The other jobs are HOST crons or in-process loops (`.claude/rules/ops.md`, Cron).
 
-**uvicorn flags** (`entrypoint.sh`): `--reload`, `--timeout-graceful-shutdown 5`
-(caps the SSE drain so a reload cannot hang the site), and `--reload-exclude`
+**uvicorn flags** (`entrypoint.sh`): `--reload`, `--timeout-graceful-shutdown 2`
+(caps the SSE drain so a reload cannot hang the site; an open page's stream never closes by
+itself, so a reload with a page open always takes the full 2 s, then about 3 to 6 s of imports,
+and cuts any request still running), and `--reload-exclude`
 file globs `apps/*/tests/*.py`, `apps/*/scripts/*.py`, `apps/*/scripts/*/*.py`
 (§1e).
 
