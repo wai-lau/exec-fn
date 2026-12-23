@@ -10,8 +10,8 @@ Used by icon_mask.py (which pixels are the drawing) and trace-icons.py (colour
 and emission). web/icons/README.md explains the rules in prose."""
 
 # The icon PNGs: everything in web/ that is a subject on a tile. Excluded by
-# name because they are not icons -- a photo, a wordmark, a QR code.
-SKIP = {"IMG_25419", "ped-logo"}
+# name because they are not icons -- a wordmark, a QR code.
+SKIP = {"ped-logo"}
 # Icons that stay on the LINE-ART path. Everything else is traced in its own
 # colours (icon_colour.py), which reads better on most of the set -- but where
 # a source is heavily dithered the full-colour trace reproduces the dither

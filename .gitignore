@@ -21,7 +21,6 @@ __pycache__/
 *.pdf
 !web/wai-lau-resume.pdf
 *.png
-!web/IMG_25419.png
 !web/boss-green.png
 !web/boss-original.png
 !web/hack2.png
