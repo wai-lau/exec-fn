@@ -103,9 +103,9 @@ moves only when Wai acts; due dates are protected behind the consequences conver
   both POST `/api/rd/{id}/recalc`.
 - **One nudge per step — no stall re-peel.** A step nudges exactly once, at its start
   (`_due_nudge`). Silence changes nothing; `advance_chunk` re-arms `next_nudge_at` one stall window
-  out (`window_for` = `clamp(estimate × 2.6, 45, 240)` min), and any exec-chat reply re-arms the
-  same step via `clear_awaiting_focused`. The old peel mechanism was removed 2026-08-28 —
-  `window_deadline` and `redecompose_count`/`redecompose_at` are **vestigial**.
+  out (`window_for` = `clamp(estimate × 2.6, 45, 240)` min), and any reply to Exec (panel, chat,
+  Discord) re-arms the same step via `clear_awaiting_focused`. The old peel mechanism was removed
+  2026-08-28 — `window_deadline` and `redecompose_count`/`redecompose_at` are **vestigial**.
 - **A nudge ASKS whether the step is done; it never asserts that it isn't.** The loop has NO
   completion data — a fire means only that the step's slot arrived, and Wai routinely does a step
   without marking it. Asserting otherwise accuses her of nothing. **Asking is not softening — the

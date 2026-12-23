@@ -71,7 +71,12 @@ A step nudges **exactly once**, at its start (`_due_nudge`). No reply -> `awaiti
   planned for another day stays `idle`. Un-tapping a step runs the same function. Until 2026-12-22
   a tap moved nothing: the loop asked about the finished step, then went silent for the day. Pinned
   by `tests/test_nudge_steps.py`.
-- A reply **without** advance (any exec-chat turn) re-arms the *same* step one window out (`clear_awaiting_focused`, focused = most recently nudged awaiting card).
+- A reply **without** advance re-arms the *same* step one window out, on every door to Exec: the
+  panel (`routes_cc.cc_query`), `/api/chat` and Discord (`nudge.clear_awaiting_focused`). A tapped
+  answer names its card (`[answering: "…" card=<id>]`) and only that card's step is re-armed; a
+  typed message counts for the card nudged last. The panel skipped this from 2026-09-28 to
+  2026-12-22, so "Not yet" there silenced the step until 4:30 (owner decision, 2026-12-22: ask
+  again).
 - **`window_for`** = `clamp(round(_lead * 2.6), 45, 240)` min (`NUDGE_WINDOW_MULT/MIN/MAX`); `_lead` = `estimated_time` (default 90) x category factor.
 - **"Today" turns over at 4:30, not midnight**, for every way of scheduling a card
   (`scheduler.logical_today_iso`, passed by `card_schedule` too since 2026-12-22): a card scheduled

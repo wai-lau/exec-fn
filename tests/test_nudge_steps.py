@@ -22,6 +22,7 @@ import nudge  # noqa: E402
 import nudge_deadlines  # noqa: E402
 import nudge_loop  # noqa: E402
 import routes_api  # noqa: E402
+import routes_cc  # noqa: E402
 import scheduler  # noqa: E402
 
 DAY, NEXT_DAY = "2026-12-01", "2026-12-03"
@@ -107,6 +108,63 @@ def test_the_last_step_tapped_ends_the_loop_and_untapping_resumes_it(board):
     n = board.tap("n3", done=False)["nudge"]
     assert (n["active_node"], n["stage"]) == ("n3", "nudging")
     assert n["next_nudge_at"]
+
+
+def say(monkeypatch, prompt):
+    """Send a message from the Exec panel; the agent behind it is a stub. Returns what it got."""
+    got = []
+
+    async def wrap(text):
+        return text
+
+    async def stream(text, images, files):
+        got.append(text)
+        yield b""
+
+    class Request:
+        async def json(self):
+            return {"prompt": prompt}
+
+    async def turn():
+        async for _ in (await routes_cc.cc_query(Request())).body_iterator:
+            pass
+    monkeypatch.setattr(routes_cc.exec_context, "wrap", wrap)
+    monkeypatch.setattr(routes_cc.cc_client, "stream_query", stream)
+    asyncio.run(turn())
+    return got
+
+
+def awaiting(card_id, at):
+    return plan(card_id, stage="awaiting", awaiting_reply=True, last_nudge_at=f"{DAY}T{at}:00")
+
+
+def test_a_not_yet_in_the_panel_brings_the_same_step_back(board, monkeypatch):
+    board.at(f"{DAY}T10:05")
+    board.put(awaiting("c1", "10:00"))
+    say(monkeypatch, "not yet")
+    assert nudge_loop._scan_due_nudges() == []
+    board.at(f"{DAY}T12:40")
+    assert nudge_loop._scan_due_nudges() == []          # one window: 60 min x 2.6
+    board.at(f"{DAY}T12:41")
+    assert nudge_loop._scan_due_nudges() == ["c1"]
+    assert board.card()["nudge"]["active_node"] == "n1"
+
+
+def test_an_answer_about_one_card_leaves_the_others_waiting(board, monkeypatch):
+    board.at(f"{DAY}T10:40")
+    board.put(awaiting("c1", "10:00"), awaiting("c2", "10:30"))
+    say(monkeypatch, '[answering: "Packed yet?" card=c1] Not yet')
+    waiting = {i: board.card(i)["nudge"]["awaiting_reply"] for i in ("c1", "c2")}
+    assert waiting == {"c1": False, "c2": True}
+    say(monkeypatch, '[answering: "Packed yet?" card=c1] Not yet')      # a second tap
+    assert board.card("c2")["nudge"]["awaiting_reply"]
+
+
+def test_a_board_that_cannot_be_read_does_not_lose_the_message(board, monkeypatch):
+    def broken():
+        raise OSError("disk")
+    monkeypatch.setattr(helpers, "_load_rd", broken)
+    assert say(monkeypatch, "hello") == ["hello"]
 
 
 def test_a_tap_on_another_days_card_does_not_start_its_loop(board):

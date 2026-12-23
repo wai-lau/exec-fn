@@ -7,6 +7,7 @@ there and is used to surface the next chunk — it is never shown whole to Wai.
 All timestamps here are naive-ET ISO (matching helpers._now_et), never mixed with the
 UTC isoformat used by the activity log / chat.
 """
+import re
 from datetime import datetime, timedelta
 
 from helpers import _now_et, _DEFAULT_MINUTES
@@ -247,10 +248,15 @@ def move_to_next_step(card: dict, now: datetime) -> str | None:
     return nxt
 
 
-def clear_awaiting_focused() -> str | None:
-    """User spoke in exec chat: mark the focused awaiting card replied-to so the
-    stall timer stops. Focused = most recently nudged (a reply about card A must
-    not silence card B's stall). Returns the card id or None."""
+# The Exec panel puts this in front of a tapped answer (web/exec-choices.js).
+_ANSWERED_CARD = re.compile(r'\[answering:(?: "[^"]*")? card=(\S+?)\]')
+
+
+def clear_awaiting_focused(said: str = "") -> str | None:
+    """Wai spoke to Exec (panel, /api/chat, Discord): the open step counts as replied to, and is
+    asked about again one window from now unless this turn moves it on. The step is the one on
+    the card her answer names (`said`), else on the card nudged last, so an answer about card A
+    never restarts card B. Returns the card id or None."""
     from helpers import _load_rd, _save_rd, _RD_LOCK
     from scheduler import logical_today_iso
     # Locked whole cycle: runs via asyncio.to_thread, parallel to other writers.
@@ -261,6 +267,8 @@ def clear_awaiting_focused() -> str | None:
             c for c in rd.get("cards", [])
             if _eligible(c, today) and (c.get("nudge") or {}).get("awaiting_reply")
         ]
+        if named := _ANSWERED_CARD.match(said):
+            cands = [c for c in cands if c["id"] == named[1]]
         if not cands:
             return None
         card = max(cands, key=lambda c: c["nudge"].get("last_nudge_at") or "")
