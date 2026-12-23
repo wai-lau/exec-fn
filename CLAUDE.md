@@ -20,7 +20,7 @@ Executive-function scaffolding for Wai. Claude runs planning pipeline.
   FastAPI. No restart.
 - *Python* is live too — `./api` is volume-mounted to `/app` and uvicorn runs `--reload`, so editing
   any `api/*.py` auto-reloads the worker. No `docker cp`, no rebuild. **The site does not answer
-  for about 9 s, 12 to 15 s under load (measured 2026-12-22): batch Python edits, and make none
+  for 6 to 8 s, longer under load (measured 2026-12-22): batch Python edits, and make none
   while a commit runs, since its tests use the live site.** (If `--reload` misses a change:
   `docker compose restart api`.)
 
