@@ -217,6 +217,19 @@ def test_a_toast_clears_the_two_row_nav(board, path, say, sel):
     assert bottom < nav, f"toast ends at {bottom}, nav starts at {nav}"
 
 
+def test_the_last_hours_of_the_day_scroll_clear_of_the_nav(board):
+    """3 and 4 am ended behind the nav, where no scroll could bring them out."""
+    pg = board.open("/hq", [])
+    pg.wait_for_selector(".tl-hour-line")
+    end, nav = pg.evaluate("""() => {
+        document.getElementById('hq-tl-wrap').scrollTop = 1e6;
+        const last = [...document.querySelectorAll('.tl-hour-line')].pop();
+        return [last.getBoundingClientRect().bottom,
+                document.querySelector('.exec-nav').getBoundingClientRect().top];
+    }""")
+    assert end < nav, f"4 am is drawn at {end}, the nav starts at {nav}"
+
+
 @pytest.mark.parametrize("size", ["idea", "commitment", None])
 def test_the_dialog_labels_are_readable_and_its_checkboxes_tappable(board, size):
     """On the short phone too, with the footer still inside the box."""
