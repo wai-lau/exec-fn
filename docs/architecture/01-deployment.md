@@ -25,6 +25,14 @@ prints the rebuild command) — **a resolve verifies nothing: rebuild and hit a
 route.** Rule: anything `api/` imports by name gets its own `.in` line, whoever
 else pulls it in. `httpx` and `httpx2` are both in the lock on purpose.
 
+**Mounts are read-only except `api/data`** (and the two named volumes under `/root`). The
+container runs as root, while the deploy user, who has sudo, runs files from these trees on the
+host: `apps/*/scripts/pre-commit` as a git hook, `api/` through the test suite. A writable mount
+would let code running in the app reach root on the host. Python's compiled files go to
+`/tmp/pyc` (`PYTHONPYCACHEPREFIX`). The mount points inside `./api` (`static`, `apps`,
+`graphify-out`, `mtg/data`, `nightfall`, `host-logs`) are empty untracked folders that must exist
+on the host before the start; `bootstrap.sh` makes them.
+
 **`rmapi-auth` is deliberately still mounted** (holds a real reMarkable device
 token; a declared-but-unmounted compose volume counts as unused and
 `docker volume prune` would eat it). The rmapi binary itself is gone.

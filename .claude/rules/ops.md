@@ -40,8 +40,9 @@ Config baked into image at `/etc/cron.d/exec-fn`.
   → a copy of `api/scripts/security/refresh.py` (root; reads `/var/log`, writes `data/security.json`
   for `/security`). `SECURITY_OWNER_IP` in `/etc/exec-fn/security.env` (root, 600). flock-guarded;
   logs to `/var/log/exec-fn/YYYY-MM-DD__security.log`.
-- **Root never runs or writes a file a container can change.** `api/` is mounted read-write into the
-  api container (which runs as root), so the two root jobs run root-owned copies that
+- **Root never runs or writes a file a container can change.** The api container runs as root and
+  can write `api/data` (the code mounts are read-only), so the two root jobs run root-owned copies
+  that
   `scripts/host-jobs/install.sh` writes from git objects on every deploy, and log to
   `/var/log/exec-fn/` (read-only in the container at `/app/host-logs`). Cron files are tracked:
   `scripts/host-jobs/exec-fn-security.cron`, `claude-box/exec-fn-ccprobe.cron`.
@@ -64,17 +65,21 @@ Logs: `docker compose logs api` or `docker compose exec api tail -f /var/log/exe
 
 | Volume | Mount | Purpose |
 |--------|-------|---------|
-| `./api` | `/app` | Python source (uvicorn `--reload`) |
-| `./api/data` | `/app/data` | Persistent data |
-| `./api/templates` | `/app/templates` | Templates (hot-reload) |
-| `./web` | `/app/static` | Static files (hot-reload) |
-| `./apps` | `/app/apps` | App submodules (spire, noodle): `apps/*/api` on `sys.path`, `web/` in the `/` mount, templates in `_tmpl` — **ARCHITECTURE.md §1e** |
-| `./nightfall-incident` | `/app/nightfall` | The game submodule (built output only) |
+| `./api` | `/app` (ro) | Python source (uvicorn `--reload`) |
+| `./api/data` | `/app/data` | Persistent data, the only writable repo folder |
+| `./api/templates` | `/app/templates` (ro) | Templates (hot-reload) |
+| `./web` | `/app/static` (ro) | Static files (hot-reload) |
+| `./apps` | `/app/apps` (ro) | App submodules (spire, noodle): `api` on `sys.path`, `web/` in the `/` mount, templates in `_tmpl` — **ARCHITECTURE.md §1e** |
+| `./nightfall-incident` | `/app/nightfall` (ro) | The game submodule (built output only) |
 | `./graphify-out` | `/app/graphify-out` (ro) | `/graph` artifact |
-| `./mtg/data` | `/app/mtg/data` | MTG rules/cards data |
+| `./mtg/data` | `/app/mtg/data` (ro) | MTG rules/cards data |
 | `gcal-auth` | `/root/.config/gcal` | Google Calendar token; `calendars.json` (calendars and feeds to read); `owner.json` (private prompt wording) |
 | `rmapi-auth` | `/root/.config/rmapi` | reMarkable device token (named volume; the rmapi binary is gone, the volume is KEPT on purpose) |
 | *(tmpfs)* | `/app/nightfall/nightfall-src` | **A MASK, not a mount** — an empty tmpfs shadowing the game's source tree |
+
+**The app may write only under `/app/data`** and the two `/root` volumes. A new mount inside `/app`
+needs its mount point made in `bootstrap.sh`: docker cannot create one in a read-only tree.
+**ARCHITECTURE.md §1**.
 
 **Don't remove the tmpfs mask** — it keeps uvicorn's `--reload` poller from walking `nightfall-src/`
 (was 44% of a core). **ARCHITECTURE.md §17e**.

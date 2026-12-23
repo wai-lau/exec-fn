@@ -17,14 +17,14 @@ flowchart TB
     end
 
     subgraph mounts["api mounts"]
-      src["./api to /app (source)"]
+      src["./api to /app (ro)"]
       data["./api/data to /app/data"]
-      tmpl["./api/templates to /app/templates"]
-      web["./web to /app/static"]
-      apps["./apps to /app/apps"]
+      tmpl["./api/templates to /app/templates (ro)"]
+      web["./web to /app/static (ro)"]
+      apps["./apps to /app/apps (ro)"]
       gfy["./graphify-out to /app/graphify-out (ro)"]
-      mtgd["./mtg/data to /app/mtg/data"]
-      night["./nightfall-incident to /app/nightfall"]
+      mtgd["./mtg/data to /app/mtg/data (ro)"]
+      night["./nightfall-incident to /app/nightfall (ro)"]
       mask["tmpfs mask over nightfall-src"]
       vols["named volumes: gcal-auth, rmapi-auth"]
     end

@@ -182,6 +182,11 @@ else
         submodule update --init
 fi
 
+# ── mount points ──────────────────────────────────────────
+# docker-compose.yml mounts ./api read-only at /app and the rest inside it, and docker cannot make
+# a missing mount point in a read-only tree: the container would not start.
+mkdir -p ${REPO_DIR}/api/{data,static,apps,graphify-out,mtg/data,nightfall,host-logs}
+
 # ── .env check ────────────────────────────────────────────────────────────────
 if [ ! -f ${REPO_DIR}/.env ]; then
     echo ""
