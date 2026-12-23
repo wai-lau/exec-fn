@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from mtg.agent import stream_chat
 from mtg.lookup import lookup_rule
-from rate_limit import RateLimit, cap_messages
+from rate_limit import RateLimit, cap_messages, guest_hour
 
 router = APIRouter()
 
@@ -116,6 +116,7 @@ class ChatBody(BaseModel):
 @router.post("/api/mtg/chat")
 async def api_mtg_chat(body: ChatBody, request: Request):
     _limit.check(request)
+    guest_hour.check(request)
     return StreamingResponse(
         _stream_and_log(body.session_id or "mtg_unknown", cap_messages(body.messages)),
         media_type="text/event-stream",

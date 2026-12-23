@@ -89,7 +89,7 @@ async function readTurn(st, pendingSys, onText) {
       body: JSON.stringify({messages, spread: filteredSpread(), session_id: spread?.session_id || null}),
       signal: ac.signal,
     });
-    if (!r.ok) throw new Error(r.status === 429 ? 'too many turns, wait a minute' : `server ${r.status}`);
+    if (!r.ok) throw await chatRefusal(r);
     const reader = r.body.getReader();
     const dec = new TextDecoder();
     let buf = '';

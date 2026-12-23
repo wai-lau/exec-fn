@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from auth import SESSION_TOKEN
 from helpers import DATA_DIR
-from rate_limit import RateLimit, cap_messages
+from rate_limit import RateLimit, cap_messages, guest_hour
 from tarot import openings, prefetch, voice_synth
 from tarot.agent import stream_chat
 from tarot.cards import CARDS, CARDS_BY_ID
@@ -194,6 +194,7 @@ _limit = RateLimit()  # shared by the chat and the voice warm-up
 @router.post("/api/tarot/chat")
 async def api_tarot_chat(body: ChatBody, request: Request):
     _limit.check(request)
+    guest_hour.check(request)
     return StreamingResponse(
         _stream(body.spread, cap_messages(body.messages)),
         media_type="text/event-stream",

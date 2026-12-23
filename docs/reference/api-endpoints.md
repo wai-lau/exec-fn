@@ -73,7 +73,8 @@ Every API route, one line each. Indexed from CLAUDE.md and
 - GET `/api/mtg/rule/{number}`: Rule text for the hover/tap preview (`lookup_rule` by number, e.g.
   `724.1b`).
 - POST `/api/mtg/chat`: mtg chat (tool-use over rules) SSE. In-process per-IP rate limit (20 req /
-  60s) and the same history cap as `/api/tarot/chat`, both from `rate_limit.py`.
+  60s), the shared guest total and the same history cap as `/api/tarot/chat`, all from
+  `rate_limit.py`.
 - GET `/api/tarot/spreads`: Spread layouts (position coords/labels)
 - GET `/api/tarot/cards`: 78-card canonical list (id/name/image)
 - POST `/api/tarot/draw`: Body `{spread_type, significator_id?}` → fresh draw with reversed flags.
@@ -81,7 +82,9 @@ Every API route, one line each. Indexed from CLAUDE.md and
   `localStorage`.
 - POST `/api/tarot/chat`: Body `{messages, spread: {type, revealed, face_down_positions,
   significator?}}` → SSE stream. Server told only about revealed cards; face-down identities never
-  leave the browser. In-process per-IP rate limit (20 req / 60s); message history capped
+  leave the browser. In-process per-IP rate limit (20 req / 60s), and 120 messages an hour from
+  all guests together, `/mtg` included (`rate_limit.guest_hour`; the owner is not counted); past
+  either, a 429 whose `detail` the page shows as it is. Message history capped
   (`rate_limit.cap_messages`: last 60 messages, each clamped to 4000 chars in total, text blocks
   only) before the LLM call; spread fields over 64 chars are a 422.
 - POST `/api/tarot/save`: Body `{id, closed, significator?, spread?, messages}` → replaces that

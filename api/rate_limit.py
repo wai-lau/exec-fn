@@ -1,17 +1,20 @@
 """What a guest may spend on the chats that call a paid model (tarot, mtg): requests per IP
-(RateLimit) and how much history one request may carry (cap_messages).
+(RateLimit), messages an hour from all guests together (GuestHour) and how much history one
+request may carry (cap_messages).
 
-The limit is in-process: a restart forgets it, which is fine for a one-minute window. Noodle
-keeps its own limiters, because an app submodule does not import this one.
+The limits are in-process: a restart forgets them, and a caller cannot cause one. Noodle keeps
+its own limiters, because an app submodule does not import this one.
 """
 from collections import defaultdict, deque
+from math import ceil
 from time import monotonic
 
 from fastapi import HTTPException, Request
 
-from auth import rate_exempt
+from auth import API_KEY, SESSION_TOKEN, rate_exempt, same_secret
 
 SWEEP_EVERY = 500
+GUEST_MESSAGES_PER_HOUR = 120   # /tarot and /mtg together (owner decision, 2026-12-22)
 MAX_HISTORY_MESSAGES = 60
 MAX_MESSAGE_CHARS = 4000
 
@@ -80,8 +83,7 @@ class RateLimit:
         while bucket and bucket[0] < cutoff:
             bucket.popleft()
         if len(bucket) >= self.max_reqs:
-            raise HTTPException(
-                429, f"rate limit: max {self.max_reqs} requests per {int(self.window_s)}s")
+            raise HTTPException(429, "Too many messages. Wait a minute and try again.")
         bucket.append(now)
 
         # Drop callers not seen for a whole window. The test is the age of the NEWEST entry:
@@ -92,3 +94,37 @@ class RateLimit:
             self._calls = 0
             for k in [k for k, v in self._buckets.items() if v[-1] < cutoff]:
                 del self._buckets[k]
+
+
+def is_owner(request: Request) -> bool:
+    """The same two proofs auth.require_auth takes: the login cookie or the API key."""
+    scheme, _, key = request.headers.get("authorization", "").partition(" ")
+    return same_secret(request.cookies.get("session", ""), SESSION_TOKEN) or (
+        scheme.lower() == "bearer" and same_secret(key, API_KEY))
+
+
+class GuestHour:
+    """At most `max_msgs` messages in any hour from every guest together. RateLimit bounds one
+    address; this bounds the bill when somebody has many. The owner is neither counted nor
+    refused."""
+
+    def __init__(self, max_msgs: int = GUEST_MESSAGES_PER_HOUR):
+        self.max_msgs = max_msgs
+        self._sent: deque[float] = deque()
+
+    def check(self, request: Request) -> None:
+        if not rate_exempt(request) and not is_owner(request):
+            self.take()
+
+    def take(self) -> None:
+        now = monotonic()
+        while self._sent and self._sent[0] <= now - 3600:
+            self._sent.popleft()
+        if len(self._sent) >= self.max_msgs:
+            wait = max(1, ceil((self._sent[0] + 3600 - now) / 60))
+            raise HTTPException(429, "Too many guest messages this hour. Try again in "
+                                     f"{wait} minute{'' if wait == 1 else 's'}.")
+        self._sent.append(now)
+
+
+guest_hour = GuestHour()    # one count for both chats
