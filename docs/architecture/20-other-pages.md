@@ -61,7 +61,20 @@ Profile notes + cron archive + activity log + mtg log + saved tarot readings, on
 
 ### 20d. `/security`
 
-**Guest-gated.** One long page from `data/security.json` via `security.py` `render_security()` (inline-SVG charts, `_render_page("security", …, guest=…)`). Top to bottom: origin map (hero; `dotmap(zoom=1.2)`, dot size = volume, bright = SSH-login bots, dim = web scanners), scanner traffic by country | networks hosting the bots, common endpoints (top 404 probes). **No owner-identifying data** (no owner IP, attacker-IP table, usernames/bans). **No UA-based "human vs bot" split** (bots spoof UAs, the "human" bucket inverts the point). The JSON is written OUT-OF-BAND by the **host** cron `api/scripts/security/refresh.py` (root, outside the container; parses `/var/log/{auth,nginx/access,fail2ban}.log*`, geolocates via ip-api.com cached in `data/geo_cache.json`, atomic write, gitignored); `SECURITY_OWNER_IP` feeds only owner-hit accounting. Missing JSON -> "not generated yet" (the code string says the cron refreshes "hourly"; it is daily 05:10 — stale text in `security.py:104`). Chart colours: green shades only (`G`/`GDIM`/`GHI`, concrete `hsl` since SVG `fill=` can't resolve `var()`); panels FLAT (`.spanel`, the page is one `.doc-card`). Nav icon `sentinel`.
+**Guest-gated.** One long page from `data/security.json` via `security.py` `render_security()` (an
+inline-SVG map; the bars are HTML rows, `hbar`, so their labels keep the page's text size on a
+phone, `_render_page("security", …, guest=…)`). Top to bottom: origin map (hero; `dotmap(zoom=1.2)`,
+dot size = volume, bright = SSH-login bots, dim = web scanners), scanner traffic by country |
+networks hosting the bots, common endpoints (top 404 probes). **No owner-identifying data** (no
+owner IP, attacker-IP table, usernames/bans). **No UA-based "human vs bot" split** (bots spoof UAs,
+the "human" bucket inverts the point). The JSON is written OUT-OF-BAND by the **host** cron
+`api/scripts/security/refresh.py` (root, outside the container; parses
+`/var/log/{auth,nginx/access,fail2ban}.log*`, geolocates via ip-api.com cached in
+`data/geo_cache.json`, atomic write, gitignored); `SECURITY_OWNER_IP` feeds only owner-hit
+accounting. Missing JSON -> "not generated yet".
+Chart colours: green shades only (`G`/`GDIM`,
+concrete `hsl` since SVG `fill=` can't resolve `var()`); panels FLAT (`.spanel`, the page is one
+`.doc-card`). Nav icon `sentinel`.
 
 ### 20e. `/UI` and `/api/ui/usage`
 

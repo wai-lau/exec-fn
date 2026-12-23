@@ -18,7 +18,7 @@ DATA_PATH = Path(os.environ.get("SECURITY_JSON", "/app/data/security.json"))
 
 # SVG chart DATA colours — Ono-Sendai green only (series differentiate by shade,
 # not hue). SVG fill= attributes can't resolve var(), so these are concrete hsl.
-G="hsl(135 100% 50%)"; GDIM="hsl(135 50% 42%)"; GHI="hsl(135 100% 72%)"; GRID="hsl(135 30% 16%)"
+G="hsl(135 100% 50%)"; GDIM="hsl(135 50% 42%)"; GRID="hsl(135 30% 16%)"
 
 def _e(s): return html.escape(str(s))
 def _f(n):
@@ -26,18 +26,14 @@ def _f(n):
     except (ValueError, TypeError): return str(n)
 
 # ---------------------------------------------------------------- chart helpers
-def hbar(data, color, h=24, gap=7, labw=170, valw=72, width=720, mark=None):
+def hbar(data):
+    """Rows of label, bar, number. HTML, not SVG: a drawing shrinks its text along with itself,
+    and on a phone these labels came out 5 to 9px tall."""
     if not data: return ""
-    mx=max(v for _,v in data) or 1; barw=width-labw-valw; rows=[]; y=0
-    for lab,val in data:
-        bw=max(2,barw*val/mx)
-        c=GHI if (mark and lab==mark) else color
-        tag=' ◄ you' if (mark and lab==mark) else ''
-        rows.append(f'<text x="{labw-8}" y="{y+h*0.68:.0f}" text-anchor="end" class="sl">{_e(lab)}</text>'
-            f'<rect x="{labw}" y="{y+3}" width="{bw:.1f}" height="{h-6}" rx="3" fill="{c}" opacity="0.85"/>'
-            f'<text x="{labw+bw+6:.1f}" y="{y+h*0.68:.0f}" class="sv">{_f(val)}{tag}</text>')
-        y+=h+gap
-    return f'<svg viewBox="0 0 {width} {y}" class="sc" preserveAspectRatio="xMinYMin meet">{"".join(rows)}</svg>'
+    mx=max(v for _,v in data) or 1
+    return "".join(f'<div class="sr"><span class="sl">{_e(lab)}</span><span class="sb">'
+        f'<i style="--w:{val/mx:.4f}"></i><span class="sv">{_f(val)}</span></span></div>'
+        for lab,val in data)
 
 def dotmap(geo, width=960, H=460, zoom=1.2):
     # equirectangular world; `zoom` crops the projection window centred on (0,0)
@@ -58,9 +54,6 @@ def dotmap(geo, width=960, H=460, zoom=1.2):
         x=X(o["lon"]); y=Y(o["lat"]); r=min(17,2+math.sqrt(o.get("total",1))*0.2)
         col=G if o.get("ssh",0)>=o.get("web",0) else GDIM
         out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{col}" fill-opacity="0.45" stroke="{col}" stroke-opacity="0.7" stroke-width="0.6"/>')
-    out.append(f'<rect x="{width-186}" y="14" width="178" height="44" rx="6" fill="hsl(135 28% 9%)" stroke="{GRID}"/>'
-        f'<circle cx="{width-170}" cy="30" r="6" fill="{G}" fill-opacity="0.5"/><text x="{width-158}" y="34" class="sa">SSH login bots</text>'
-        f'<circle cx="{width-170}" cy="48" r="6" fill="{GDIM}" fill-opacity="0.5"/><text x="{width-158}" y="52" class="sa">web scanners</text>')
     return f'<svg viewBox="0 0 {width} {H}" class="sc" preserveAspectRatio="xMinYMin meet">{"".join(out)}</svg>'
 
 # ---------------------------------------------------------------- building blocks
@@ -71,7 +64,7 @@ def _panel(t,sub,svg):
 _CSS = """
 <style>
 /* /security on the shared document theme: chrome uses the chrome.css .doc-card
-   classes; the SVG chart DATA colours are all Ono-Sendai green shades (G/GDIM/GHI,
+   classes; the map's DATA colours are Ono-Sendai green shades (G/GDIM,
    set inline — SVG fill= can't resolve var()). .secwrap adds the
    .doc-card class (see render_security) and just widens it for the dashboard. */
 body{background:hsl(var(--bg-hsl))}
@@ -85,11 +78,32 @@ body{background:hsl(var(--bg-hsl))}
 .spanel-map .sc{width:calc(100% + 2 * clamp(28px, 6vw, 60px));margin-left:calc(-1 * clamp(28px, 6vw, 60px))}
 .spanel h3{margin:0;font-size:var(--fs-sm);color:hsl(var(--green-hsl));text-transform:uppercase;letter-spacing:var(--tracking-mega)}.spanel .ssub{color:hsl(var(--green-hsl) / 0.45);font-size:var(--fs-sm);margin:var(--space-0-5) 0 var(--space-3)}
 .sc{width:100%;height:auto;display:block}
-.sl{fill:hsl(var(--green-hsl) / 0.8);font-size:12px}.sv{fill:hsl(var(--green-hsl) / 0.45);font-size:11px}.sa{fill:hsl(var(--green-hsl) / 0.45);font-size:10px}.sp{fill:hsl(var(--green-hsl));font-size:11px;font-weight:600}
+.sr{display:grid;grid-template-columns:2fr 3fr;gap:0 var(--space-2);align-items:center;
+  margin:var(--space-1-5) 0;font-size:var(--fs-2xs);line-height:var(--lh-snug)}
+.sl{color:hsl(var(--green-hsl) / 0.8);text-align:right;overflow-wrap:anywhere}
+.sb{display:flex;align-items:center;gap:var(--space-1-5)}
+.sb i{flex:none;width:max(2px,(100% - 80px) * var(--w));height:18px;
+  border-radius:var(--radius-2);background:hsl(var(--green-hsl) / 0.8)}
+.sv,.skey{color:hsl(var(--green-hsl) / 0.8)}
+.skey{display:flex;align-items:center;gap:var(--space-1-5);
+  margin:var(--space-1-5) 0;font-size:var(--fs-2xs)}
+.skey i{width:12px;height:12px;border-radius:50%}
+.skey i:last-of-type{margin-left:var(--space-3)}
 .sg{fill:hsl(var(--green-hsl) / 0.12);font-size:9px}
+/* a phone: the label on its own line above the bar; the map's degree numbers would be 4px */
+@media(max-width:740px){
+  .sr{grid-template-columns:1fr}
+  .sl{text-align:left}
+  .sb i{height:12px}
+  .sg{display:none}
+}
 .snote{color:hsl(var(--green-hsl) / 0.45);padding:30px;text-align:center}
 </style>
 """
+
+# the map's colour key; outside the drawing for the same reason as hbar's labels
+_KEY = (f'<p class="skey"><i style="background:{G}"></i>SSH login bots'
+        f'<i style="background:{GDIM}"></i>web scanners</p>')
 
 def load_security_data():
     try:
@@ -105,7 +119,8 @@ def render_security(data):
         return f'<div class="secwrap doc-card">{_CSS}{body}</div>'
     parts = []
     # 1. origin map — the hero, first thing, zoomed in; no subtitle line.
-    parts.append(f'<section class="spanel spanel-map"><h3>Origin of automated traffic</h3>{dotmap(Gd["geo"])}</section>')
+    parts.append('<section class="spanel spanel-map"><h3>Origin of automated traffic</h3>'
+        f'{_KEY}{dotmap(Gd["geo"])}</section>')
     # NOTE: deliberately NO user-agent "human vs bot" split — the `kind` field
     # classifies by UA string, which bots spoof (browser-UA "human" bucket is
     # mostly automated), so it reads as tens of thousands of humans and inverts
@@ -114,10 +129,10 @@ def render_security(data):
     # 2 + 3. geo breakdown of the bot traffic.
     countries=[(f'{Gd["cc_map"].get(c,"")} · {c}',v) for c,v in Gd["country"]]
     asn=[(a[:34],v) for a,v in Gd["asn"]]
-    parts.append(f'<div class="sg2">{_panel("Scanner traffic by country","",hbar(countries,G,width=520,labw=170))}'
-        f'{_panel("Networks hosting the bots","",hbar(asn,G,width=520,labw=240))}</div>')
+    parts.append(f'<div class="sg2">{_panel("Scanner traffic by country","",hbar(countries))}'
+        f'{_panel("Networks hosting the bots","",hbar(asn))}</div>')
     # 5. the paths the scanners probe — all 404s, none of these exist here.
     if W and W.get("top_404"):
         parts.append(_panel("Common endpoints", "",
-            hbar([(p,c) for p,c in W["top_404"]],G,labw=200)))
+            hbar([(p,c) for p,c in W["top_404"]])))
     return f'<div class="secwrap doc-card">{_CSS}{"".join(parts)}</div>'
