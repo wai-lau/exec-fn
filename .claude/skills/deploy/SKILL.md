@@ -25,8 +25,8 @@ nothing (`api/` hot-reloads, `web/` and templates are read per request).
   whose they are; `--discard` overrides only when they are known to be throwaway.
 - **No `sudo` on the git half**: only docker needs it; the tree belongs to the deploy user
   (chowned back on 2026-09-12).
-- **Rebuild only if** `Dockerfile`, `requirements.txt`, `entrypoint.sh` or `exec-fn.cron`
-  changed: on the droplet, `cd /exec-fn && docker compose up -d --build`.
+- **Rebuild only if** `Dockerfile`, `requirements.txt`, `entrypoint.sh`, `worker-watchdog.sh` or
+  `exec-fn.cron` changed: on the droplet, `cd /exec-fn && docker compose up -d --build`.
 
 ## Check it live
 

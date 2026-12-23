@@ -4,6 +4,7 @@ paths:
   - "Dockerfile"
   - "docker-compose.yml"
   - "entrypoint.sh"
+  - "api/worker-watchdog.sh"
   - "exec-fn.cron"
   - "bootstrap.sh"
   - "status-box/**"
@@ -94,7 +95,9 @@ OS: Ubuntu 24.04 · Domain: `wai-lau.net`
 - Certs: `/etc/letsencrypt/live/wai-lau.net/` (auto-renews)
 - SSH: key-only (password auth disabled), **direct root login disabled** (`PermitRootLogin no`); log
   in as the deploy user (sudo NOPASSWD; the login is `$DROPLET` in `~/.secrets`). fail2ban active.
-- Container: `restart: unless-stopped`
+- Container: `restart: unless-stopped`. `api/worker-watchdog.sh` stops uvicorn after about 90 s
+  without an answer (dead or hung worker, a broken `.py` left saved), so docker restarts it.
+  **ARCHITECTURE.md §1**.
 
 Fresh setup: `sudo bash bootstrap.sh` (certbot email from `CERTBOT_EMAIL` or
 `/etc/exec-fn/bootstrap.env`, never the public file). A re-run leaves the live nginx site alone,
