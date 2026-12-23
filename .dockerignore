@@ -1,0 +1,7 @@
+# Nothing reaches the image build except the files api/Dockerfile copies: the tree holds .env and
+# api/data/. A new COPY needs a line here (tests/test_image_contents.py).
+*
+!api/requirements.txt
+!api/exec-fn.cron
+!api/entrypoint.sh
+!api/worker-watchdog.sh

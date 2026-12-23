@@ -10,12 +10,15 @@ on bind mounts.
 **Port chain:** `nginx :443 (SSL) -> 127.0.0.1:8080 (compose publish) -> container:8080 (uvicorn)`.
 
 **Image:** `python:3.12-slim`, single stage (`api/Dockerfile`). No `EXPOSE`; the port
-is published in compose only. `apt`: `curl` (morning_cron's POST), `git`
-(`tarot/scripts/download_cards.py`), `fonts-dejavu-core`, `cron`.
+is published in compose only. `apt`: `curl` (morning_cron's POST, the watchdog), `cron`,
+`ca-certificates`, without recommended packages, so there is no mail server and a cron job must
+write its own log. The image holds no app code or data: compose mounts them, and `.dockerignore`
+lets only the files the Dockerfile copies into the build (`tests/test_image_contents.py`).
+Scripts that need git or pillow (`api/tarot/scripts/download_cards.py`) run on the host.
 
-**Python deps are locked, in two files.** `api/requirements.in` holds the ~19
+**Python deps are locked, in two files.** `api/requirements.in` holds the
 DIRECT dependencies and the explanatory comments; `api/requirements.txt` is a
-**generated** full lock (72 packages, pinned `==`). The Dockerfile installs the
+**generated** full lock (every package pinned `==`). The Dockerfile installs the
 lock, never the `.in`. Regenerate with `bash scripts/lock-requirements.sh`
 (fresh-resolves in a throwaway `python:3.12-slim`, refuses an empty result,
 prints the rebuild command) — **a resolve verifies nothing: rebuild and hit a
