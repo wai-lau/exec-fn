@@ -217,6 +217,22 @@ def test_a_toast_clears_the_two_row_nav(board, path, say, sel):
     assert bottom < nav, f"toast ends at {bottom}, nav starts at {nav}"
 
 
+def test_the_nav_in_a_phone_tab_is_two_readable_rows(board):
+    """15 icons in one row were 29px wide each, under labels at 3.5:1."""
+    pg = board.open("/hq", [])
+    got = pg.evaluate("""() => {
+        const boxes = [...document.querySelectorAll('.exec-nav a')]
+            .filter(a => a.offsetHeight).map(a => a.getBoundingClientRect());
+        return {rows: new Set(boxes.map(b => Math.round(b.top))).size,
+                width: Math.min(...boxes.map(b => b.width)),
+                left: Math.min(...boxes.map(b => b.left)),
+                right: Math.max(...boxes.map(b => b.right))};
+    }""")
+    assert got["rows"] == 2 and got["width"] >= 40, got
+    assert got["left"] >= 0 and got["right"] <= PHONE["width"], got
+    assert min(pg.evaluate(_CONTRAST, [".exec-nav a", ""])) >= 4.5
+
+
 def test_the_last_hours_of_the_day_scroll_clear_of_the_nav(board):
     """3 and 4 am ended behind the nav, where no scroll could bring them out."""
     pg = board.open("/hq", [])
