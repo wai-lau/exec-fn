@@ -8,7 +8,7 @@
 #
 #   worker-watchdog.sh <supervisor pid> [url]
 #
-# Any HTTP answer counts as alive, a 500 too: only silence is a miss. A reload takes about 10 s,
+# Any HTTP answer counts as alive, a 500 too: only silence is a miss. A reload takes 5 to 8 s,
 # far less than the 4 misses. docs/architecture/01-deployment.md §1.
 set -u
 supervisor="$1"
