@@ -5,6 +5,8 @@
 **Paint order = DOM order, and it is load-bearing:**
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false},
+  "themeCSS": ".edgeLabel rect {opacity: 1}"}}%%
 flowchart LR
   bg["cyber-bg<br/>phosphor tint<br/>static"] -->
     lines["cyber-lines<br/>scanlines, hard-light<br/>static"]
