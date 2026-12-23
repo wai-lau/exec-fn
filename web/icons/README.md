@@ -226,9 +226,8 @@ have kept.
 
 `favicon.svg` is the skull, not the site's `.ico`. `printer`/`bitman` and
 `boss-original`/`boss-green` come out as identical pairs of shapes in
-different colours, because that is exactly what their PNGs are. `IMG_25419`
-(a photo), `ped-logo` (a wordmark) and the `qr-*` code are skipped — not
-icons.
+different colours, because that is exactly what their PNGs are. `ped-logo`
+(a wordmark) and the `qr-*` code are skipped: not icons.
 
 The nav serves these at `/icons/<name>.svg` (`_NAV_ICONS` in `api/pages.py`).
 Its `?v=` is filled in with the file's content hash at serve time
