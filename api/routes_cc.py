@@ -12,6 +12,7 @@ safe, the way gamesave_store made /nightfall's slots safe.
 Sidecar transport, sandboxing and the one-time login live in
 /exec-fn/claude-box/README.md."""
 
+import asyncio
 import json
 import time
 
@@ -23,6 +24,7 @@ import cc_title
 import exec_context
 import exec_panel
 from helpers import DATA_DIR
+from nudge import clear_awaiting_focused
 from routers import protected
 
 # The sidecar reads the whole body into memory before parsing; clamp here too so
@@ -166,6 +168,15 @@ async def cc_interrupt():
     return JSONResponse(await cc_client.interrupt())
 
 
+async def _answer_open_step(prompt: str) -> None:
+    """Any message to Exec is a reply to the open nudge: the step is asked about again later. A
+    board that cannot be saved must not lose the message."""
+    try:
+        await asyncio.to_thread(clear_awaiting_focused, prompt)
+    except Exception as e:
+        print(f"[nudge] could not restart the step's timer: {type(e).__name__}: {e}")
+
+
 @protected.post("/api/cc/query")
 async def cc_query(request: Request):
     body = await request.json()
@@ -193,6 +204,7 @@ async def cc_query(request: Request):
         return JSONResponse({"error": f"at most {_MAX_IMAGES} images"}, status_code=413)
     if any(len((im or {}).get("data") or "") > _MAX_IMAGE_B64 for im in images):
         return JSONResponse({"error": "image too large"}, status_code=413)
+    await _answer_open_step(prompt)     # before wrap, which shows the agent the step's state
     # The agent is Exec: it needs the board as it is NOW, every turn. The
     # length check above is on Wai's words only; the block is ours.
     prompt = await exec_context.wrap(prompt)
