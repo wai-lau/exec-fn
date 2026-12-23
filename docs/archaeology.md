@@ -4,6 +4,16 @@ Owner decisions, newest first, in plain words. (The exact answers are kept priva
 
 | When | Decision | Question it settled |
 |---|---|---|
+| 2026-12-22 | The phone nav is two rows in a browser tab too; its labels, the search box and system lines are brighter. | Make small text easier to read? |
+| 2026-12-22 | /security labels and noodle's small captions grow; 3 and 4 am on /hq scroll clear of the nav. | Same question, the other rows. |
+| 2026-12-22 | /tarot and /mtg together answer at most 120 guest messages an hour. | Should guest chat have a shared limit? |
+| 2026-12-22 | The live container is rebuilt with six held changes; /graph backups older than 30 days are deleted. | Rebuild the live container? |
+| 2026-12-22 | The WireGuard VPN is removed; both devices it was set up for lose access. | Keep the VPN nobody has used for months? |
+| 2026-12-22 | The second uptime check is the owner's own; it stays. | Whose is the second uptime check? |
+| 2026-12-22 | Unused card dumps, unlisted voice clips and the mtg helper go; the old heartbeat files stay. | Delete the unused files? |
+| 2026-12-22 | The 17 MB icon source photo leaves the site and the repo's current files. | Take the photo off the site? |
+| 2026-12-22 | One encrypted copy of the board a night is kept outside this server. | Keep a copy of the board elsewhere? |
+| 2026-12-22 | The nightfall repo stays private. | Is nightfall's source public? |
 | 2026-12-22 | Exec asks again: after an answer that does not finish the step, the same step comes back one window later (45 to 240 minutes), from the panel as from Discord. | Should Exec ask about a step again after an answer in the panel? |
 | 2026-12-01 | EXEC's Google sign-in app is published (In production, unverified) and re-granted, so the calendar import works again and its token no longer expires weekly. Verification not submitted; /exec and /privacy are ready if it ever is. Docker build cache pruned (5.8 GB). | Google Calendar import had failed every morning since Nov 8 (the app was in Testing, so Google expired its token every 7 days): publish the app, verify it, or turn the import off? |
 | 2026-12-01 | /privacy stays as written: training off for both the API and the owner's Claude account. | Is "Help improve Claude" (model training) off on your Claude account, as the new EXEC privacy policy at /privacy states? |

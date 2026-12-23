@@ -74,9 +74,9 @@ function loadStyles(cb) {
   const existing = document.querySelector('link[data-exec-css]');
   if (existing) { cb(); return; }
   const hrefs = [
-    '/chat-msg.css?v=b5972080',
+    '/chat-msg.css?v=8bb9209d',
     '/voice-ui.css?v=95eee6cb',
-    '/exec-term.css?v=ffea5432',
+    '/exec-term.css?v=e919bf24',
     '/exec-bubble.css?v=12480a9f',
   ];
   let left = hrefs.length;

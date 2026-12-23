@@ -190,7 +190,7 @@ body { overflow: hidden !important; background: transparent !important; }
 
 /* 0.45, not 0.12: at 0.12 the placeholder was invisible, and its leading
    dots ran straight into the "(23)" count. margin-left keeps the two apart. */
-#rd-search::placeholder { color: hsl(var(--green-hsl) / 0.45); }
+#rd-search::placeholder { color: hsl(var(--green-hsl) / 0.8); }
 #rd-search:focus { color: hsl(var(--green-hsl) / 1); }
 .card.search-hide { display: none; }
 

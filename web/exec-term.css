@@ -10,7 +10,7 @@
    shared .msg line idiom (like mtg's "[ card lookup — N found ]") but stays
    legible rather than dropping to the 0.12 sys wash: on a coding agent the tool
    calls ARE the content, not incidental chatter. */
-.msg.tool { color: hsl(var(--green-hsl) / 0.45); font-size: var(--fs-2xs); }
+.msg.tool { color: hsl(var(--green-hsl) / 0.8); font-size: var(--fs-2xs); }
 
 /* ONE line, always. A call's argument is a url or a bash line and routinely
    wrapped to three rows, so a turn with four fetches read as a wall of

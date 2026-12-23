@@ -63,7 +63,7 @@
 
 /* 0.45, not the old 0.12: at 0.12 a sys line was legible only as a smudge, and
    on /cc that wash is exactly how "not logged in" got read as a broken page. */
-.msg.sys { color: hsl(var(--green-hsl) / 0.45); font-size: var(--fs-2xs); }
+.msg.sys { color: hsl(var(--green-hsl) / 0.8); font-size: var(--fs-2xs); }
 .msg.sys::before { content: "#"; }
 
 .msg.monitor {

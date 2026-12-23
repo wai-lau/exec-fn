@@ -147,27 +147,27 @@ def _build_nav(active=None, guest=False):
         "<script>(function(){"
         "var de=document.documentElement;"
         # Home-screen / installed standalone launch (iOS navigator.standalone,
-        # cross-browser display-mode). Two-row nav with one empty cell of side
-        # padding — see html.standalone in chrome.css. --per-row = ceil(n/2).
+        # cross-browser display-mode): the two-row nav, see html.standalone in
+        # chrome.css. A phone's browser tab gets two rows by media query.
         "if(window.navigator.standalone===true||"
         "window.matchMedia('(display-mode: standalone)').matches){"
         "de.classList.add('standalone');"
         "var _nav=document.querySelector('.exec-nav');"
-        "if(_nav){"
+        "if(_nav&&!document.getElementById('nav-refresh')){"
         # No browser chrome in standalone -> no reload button. Add a nav one
         # (firewall icon, last slot) that hard-reloads the current page. Appended
         # before the --per-row count so the two-row reflow includes it. No href,
         # so the same-origin link interceptor below ignores it.
-        "if(!document.getElementById('nav-refresh')){"
         "var _rf=document.createElement('a');_rf.id='nav-refresh';"
         "_rf.style.cursor='pointer';"
         "_rf.innerHTML='<img src=\"/icons/firewall.svg?v=16\" alt=\"refresh\" "
         "style=\"width:20px;height:20px;\">"
         "<span class=\"nav-label\">F5</span>';"
         "_rf.addEventListener('click',function(e){e.preventDefault();"
-        "location.reload();});_nav.appendChild(_rf);}"
-        "_nav.style.setProperty('--per-row',"
-        "Math.ceil(_nav.querySelectorAll('a').length/2));}}"
+        "location.reload();});_nav.appendChild(_rf);}}"
+        "var _pr=document.querySelector('.exec-nav');"
+        "if(_pr)_pr.style.setProperty('--per-row',"
+        "Math.ceil(_pr.querySelectorAll('a').length/2));"
         "function _snh(){var n=document.querySelector('.exec-nav');"
         "if(n)de.style.setProperty('--nav-h',n.offsetHeight+'px');}"
         "_snh();window.addEventListener('resize',_snh);"
