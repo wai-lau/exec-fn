@@ -10,7 +10,8 @@
 # (uvicorn --reload) and web/ + templates are read per request. A restart is
 # only needed when what the container is BUILT or CONFIGURED from changes:
 #
-#   Dockerfile / requirements.txt / entrypoint.sh / exec-fn.cron -> rebuild
+#   Dockerfile / requirements.txt / entrypoint.sh /
+#   worker-watchdog.sh / exec-fn.cron                            -> rebuild
 #   docker-compose.yml                                           -> recreate
 #   anything else                                                -> nothing
 #
@@ -54,7 +55,8 @@ main() {
   # 2026-12-08 audit); refresh them from git on every deploy.
   bash scripts/host-jobs/install.sh "$new"
 
-  local build="api/Dockerfile api/requirements.txt api/entrypoint.sh api/exec-fn.cron"
+  local build="api/Dockerfile api/requirements.txt api/entrypoint.sh"
+  build="$build api/worker-watchdog.sh api/exec-fn.cron"
   # shellcheck disable=SC2086
   if ! git diff --quiet "$old" "$new" -- $build; then
     echo "deploy: image inputs changed -> rebuild + recreate api"

@@ -2,7 +2,7 @@ flowchart TD
   start["scripts/deploy.sh"] --> dirty{"uncommitted tracked<br/>changes?"}
   dirty -->|"yes, no --discard"| refuse["REFUSED"]
   dirty -->|"no / --discard"| sync["git fetch<br/>reset --hard origin/master<br/>submodule update --init"]
-  sync --> img{"Dockerfile, requirements.txt,<br/>entrypoint.sh or exec-fn.cron changed?"}
+  sync --> img{"an image input changed?<br/>(the list in deploy.sh)"}
   img -->|yes| build["compose up -d --build api"]
   img -->|no| comp{"docker-compose.yml<br/>changed?"}
   comp -->|yes| recreate["compose up -d api"]

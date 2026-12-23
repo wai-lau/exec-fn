@@ -40,6 +40,14 @@ The other jobs are HOST crons or in-process loops (`.claude/rules/ops.md`, Cron)
 file globs `apps/*/tests/*.py`, `apps/*/scripts/*.py`, `apps/*/scripts/*/*.py`
 (§1e).
 
+**Worker watchdog** (`api/worker-watchdog.sh`, started by `entrypoint.sh`). `--reload` only
+watches files: when its worker is killed or hangs, the supervisor stays up as PID 1 and docker
+sees a healthy container. The watchdog waits 60 s, then asks for `/robots.txt` every 15 s (10 s
+timeout; any HTTP answer counts). After 4 misses in a row it logs one `[watchdog]` line and sends
+TERM to PID 1; a worker that ignores that for 20 s is killed. The container exits and
+`restart: unless-stopped` brings it back, so an outage lasts about two minutes. A `.py` that
+cannot be imported looks the same: the container restarts until the file is fixed.
+
 History: [ARCHAEOLOGY.md §1](../archaeology/01-deployment.md#1-deployment).
 
 ---
@@ -126,7 +134,7 @@ order, so `tests/test_app_paths.py` pins unique file names across `web/` and
 `--reload-exclude` globs (§1). They must be FILE globs (uvicorn matches a
 non-directory exclude per changed file with `Path.match`, right-anchored, no
 `**`); test a pattern against `uvicorn.supervisors.watchfilesreload.FileFilter`
-in the container before rebuilding. `entrypoint.sh` is an image input.
+in the container before rebuilding. `entrypoint.sh` and `worker-watchdog.sh` are image inputs.
 
 **exec-fn owns every lint, hook and check.** A sub repo (spire, noodle,
 cc-sidecar) holds its code, its tests and TWO tracked tooling files, both run via

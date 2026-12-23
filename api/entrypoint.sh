@@ -8,6 +8,10 @@ chmod 600 /run/cron_env
 
 cron
 
+# Ends uvicorn (this shell's PID, kept by the exec below) when the site stops answering, so docker
+# restarts the container: --reload never replaces a worker that died or hung.
+/usr/local/bin/worker-watchdog.sh "$$" &
+
 # --timeout-graceful-shutdown: long-lived SSE streams (/api/monitor/stream) never
 # close on their own, so without a cap a --reload (any .py edit) hangs forever
 # "Waiting for connections to close" and the site goes down. Cap the drain so a

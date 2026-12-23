@@ -12,6 +12,6 @@ COPY apps/ /app/apps/
 RUN chmod +x /app/morning_cron.sh
 COPY api/exec-fn.cron /etc/cron.d/exec-fn
 RUN chmod 0644 /etc/cron.d/exec-fn
-COPY api/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+COPY api/entrypoint.sh api/worker-watchdog.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/worker-watchdog.sh
 CMD ["/usr/local/bin/entrypoint.sh"]
