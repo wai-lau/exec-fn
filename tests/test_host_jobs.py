@@ -1,6 +1,7 @@
 """The host-root jobs never run or write anything a container can change.
 
-The api container mounts api/ (and api/data) read-write and runs as root. A root cron that ran
+The api container mounts api/data read-write (api/ too, until 2026-12-22) and runs as root.
+A root cron that ran
 /exec-fn/api/scripts/... or appended to api/data/cron/... could be steered from inside the app
 (item 18 of the 2026-12-08 audit). These pin the fix: the cron files run the copies that
 scripts/host-jobs/install.sh puts in /usr/local/lib/exec-fn, and the logs go to /var/log/exec-fn.

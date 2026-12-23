@@ -4,9 +4,10 @@
 #   bash scripts/host-jobs/install.sh [<rev>]     (deploy.sh runs it after each update)
 #
 # Why: the security refresh and the cc probe run as host root. They used to run from
-# /exec-fn/api/scripts and log into api/data/cron, and api/ is mounted read-write into the api
-# container (which runs as root). Code that ran inside the app could rewrite the script or plant
-# a link at a log name, and root would act on it the next morning.
+# /exec-fn/api/scripts and log into api/data/cron, and api/ was mounted read-write into the api
+# container (which runs as root; api/data still is). Code that ran
+# inside the app could rewrite the script or plant a link at a log name, and root would act on
+# it the next morning.
 #
 # So every file comes from the git object store (`git show <rev>:path`, which no container
 # mounts), never from the working tree. Each is written to a temp file in its target directory,

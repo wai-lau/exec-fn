@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Root cron wrapper for the /security refresh (05:10, /etc/cron.d/exec-fn-security).
 # Installed with refresh.py into /usr/local/lib/exec-fn by scripts/host-jobs/install.sh. Never
-# run it from the repo: api/ is mounted read-write into the api container.
+# run it from the repo: api/ is mounted into the api container.
 set -uo pipefail
 umask 022
 LOG_DIR=/var/log/exec-fn

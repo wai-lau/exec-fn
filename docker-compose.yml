@@ -10,19 +10,26 @@ services:
       - .env
     environment:
       - TZ=America/New_York
+      # /app is read-only (below), so compiled modules go here instead of __pycache__ beside the
+      # source; without it every reload would compile everything again.
+      - PYTHONPYCACHEPREFIX=/tmp/pyc
     volumes:
       # Mount the whole api/ source so uvicorn --reload picks up .py edits live —
       # no docker cp, no image drift. Nested mounts below layer on top.
-      - ./api:/app
+      # Read-only, all but data/: this container runs as root, and the deploy user (who has
+      # sudo) runs files from these trees on the host: git hooks in apps/*, the test suite.
+      # A mount nested in a read-only one needs its mount point (api/static, api/apps, ...) to
+      # exist on the host already; bootstrap.sh makes them (tests/test_compose_mounts.py).
+      - ./api:/app:ro
       - ./api/data:/app/data
-      - ./api/templates:/app/templates
-      - ./web:/app/static
+      - ./api/templates:/app/templates:ro
+      - ./web:/app/static:ro
       # App submodules (spire, noodle): api/app_paths.py puts apps/*/api on
       # sys.path; their web/ joins the "/" static mount, their templates _tmpl.
-      - ./apps:/app/apps
+      - ./apps:/app/apps:ro
       - ./graphify-out:/app/graphify-out:ro
-      - ./mtg/data:/app/mtg/data
-      - ./nightfall-incident:/app/nightfall
+      - ./mtg/data:/app/mtg/data:ro
+      - ./nightfall-incident:/app/nightfall:ro
       # Logs of the host-root jobs (security refresh, cc probe). Root writes them on the host
       # outside every mount; the container only reads them (/debug, the morning's cron check).
       - ${HOST_CRON_LOG_DIR:-/var/log/exec-fn}:/app/host-logs:ro

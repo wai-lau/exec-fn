@@ -38,8 +38,9 @@ be one the container can read: a log nobody can see is how a nightly fails quiet
 | 05:45 | `tarot/openings_loop.py` (`RUN_AT = (5, 45)`) | **not cron** — in-process loop; its `__tarotvoice.log` is the stamp |
 
 - **One file per JOB, not per day** — the writers are different uids (container root, host root, the host's deploy user); whoever created a shared daily file would lock the others out.
-- **Root runs nothing and writes nothing a container can change** (2026-12-09 audit fix): `api/` is
-  mounted read-write into the root-run api container, so `scripts/host-jobs/install.sh` (run by
+- **Root runs nothing and writes nothing a container can change** (2026-12-09 audit fix): the
+  root-run api container could write `api/` then and can still write `api/data`, so
+  `scripts/host-jobs/install.sh` (run by
   `deploy.sh`) writes root-owned copies of the two root jobs into `/usr/local/lib/exec-fn` from git
   objects (temp file, then rename) and installs both cron files. Their logs are root's, in
   `/var/log/exec-fn` (30 days); the cc probe's stamp is `/var/lib/exec-fn/ccprobe-sdk-stamp`. The
