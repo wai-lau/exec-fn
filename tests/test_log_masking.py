@@ -1,6 +1,7 @@
 """noodle slugs and draft tokens never reach uvicorn's access log
 (api/log_masking.py): a poll's link IS its key."""
 import logging
+import re
 import sys
 from pathlib import Path
 
@@ -26,3 +27,27 @@ def test_the_filter_rewrites_uvicorns_access_record():
     assert log_masking.NoodleMask().filter(rec)
     assert SLUG not in rec.getMessage() and "secret" not in rec.getMessage()
     assert "/noodle/<slug>?t=<token>" in rec.getMessage()
+
+
+def test_only_requests_that_went_wrong_are_logged(caplog):
+    log = logging.getLogger("uvicorn.access")
+    before = log.filters[:]
+    log_masking.install()
+    try:
+        with caplog.at_level(logging.INFO, logger="uvicorn.access"):
+            for status in (200, 206, 304, 307, 401, 403, 404, 429, 500, 502):
+                log.info('%s - "%s %s HTTP/%s" %d', "1.2.3.4:5", "GET", "/rd", "1.1", status)
+            log.info("a line of another shape")
+    finally:
+        log.filters[:] = before
+    kept = [r.getMessage().rsplit(" ", 1)[-1] for r in caplog.records]
+    assert kept == ["403", "404", "429", "500", "502", "shape"]
+
+
+def test_every_service_has_a_log_cap():
+    compose = (Path(__file__).resolve().parent.parent / "docker-compose.yml").read_text()
+    services = compose.split("services:\n", 1)[1].split("\nvolumes:\n")[0]
+    blocks = re.split(r"^  (?=[\w-]+:$)", services, flags=re.M)[1:]
+    assert len(blocks) >= 2
+    for block in blocks:
+        assert 'max-size: "10m"' in block and 'max-file: "3"' in block, block.split(":")[0]
