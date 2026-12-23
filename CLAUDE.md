@@ -113,7 +113,9 @@ pay-per-token API calls, NOT a Claude subscription.
 
 ## File map
 
-The file/symbol map now lives in the knowledge graph (built with `/graphify`): open `graphify-out/graph.html` in a browser, or read `graphify-out/GRAPH_REPORT.md`. Regenerate after structural changes with `/graphify`.
+The file/symbol map is the knowledge graph (built with `/graphify`): open `graphify-out/graph.html`
+in a browser, or read `graphify-out/GRAPH_REPORT.md`. Regenerate after structural changes with
+`/graphify`.
 
 ## Terminology
 
