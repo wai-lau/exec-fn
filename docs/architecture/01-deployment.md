@@ -93,8 +93,10 @@ same block. The `/ws/` location is untouched.
   `/etc/nginx/conf.d/noodle-log-mask.conf` (`/noodle/<22>` and `/api/noodle/<22>`
   -> `<slug>`, any `t=` value -> `<token>`; otherwise `combined`, so
   `scripts/security/refresh.py` parses it unchanged). uvicorn's access log gets
-  the same filter (`api/log_masking.py` on `uvicorn.access`), the docker log is
-  capped at 3 x 10MB (`docker-compose.yml` `logging:`), `/security` collapses
+  the same filter (`api/log_masking.py` on `uvicorn.access`) and writes no line for
+  a status below 400 or a 401 (mostly monitoring; nginx has them), so errors and
+  reloads last longer in the docker log. That log is capped at 3 x 10MB for each
+  service (`docker-compose.yml` `logging:`). `/security` collapses
   noodle paths to `<slug>`, and `bootstrap.sh` writes the same conf.d file.
 
 History: [ARCHAEOLOGY.md §1](../archaeology/01-deployment.md#1-deployment).

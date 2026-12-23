@@ -79,6 +79,11 @@ services:
       # must exist before the container starts (else docker creates a dir);
       # seed it with the first sync. Read-only: the container only reads it.
       - /srv/hosaka-piper/lexicon.json:/opt/hosaka/.local/share/hosaka/lexicon.json:ro
+    logging:   # same cap as api: docker sets no limit of its own
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   rmapi-auth:
