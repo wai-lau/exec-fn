@@ -63,6 +63,9 @@ logs to `/var/log/exec-fn/graphify/…__graphify.log` (keeps 30 days; no contain
 because this user has passwordless sudo).
 
 - **graphify-out is gitignored** (`/graphify-out/`): generated, served from disk, never committed or pushed. Before each rebuild the script copies `graph.html` to `graphify-out/.graph.html.prev`; if the rebuild writes no fresh `graph.html` the script logs FAILED, restores that copy (stale graph beats a 404), skips the bake and **exits 1**; it also logs viz headroom and warns within 10% of the ceiling.
+- **graphify backs up the old graph** into `graphify-out/YYYY-MM-DD/` before each
+  overwrite and never removes one. After a rebuild that wrote a fresh graph the script removes
+  those dated more than 30 days ago, judged by the folder name; nothing reads them.
 - **graphify REFUSES to emit `graph.html` past a node ceiling (default 5000) and only logs a skip, exit 0** — so `/graph` 404s behind a "healthy" nightly. `GRAPHIFY_VIZ_NODE_LIMIT=12000` is exported in the script (raised from 8000 on 2026-12-01 after 8061 nodes left `/graph` stale four nights while the "within 10%" warning sat unread in the log since 11-20); **it must stay above the repo's node count**. The RLIMIT is the real guard: too big should die of `MemoryError` and log, not be skipped silently.
 - **`.graphifyignore` must skip the trees `_GRAPH_DROP_PREFIXES` drops at serve time** (`api/data/`, `api/tarot/book/`, `nightfall-incident/nightfall-src/`; `web/vendor/` is covered by `**/vendor/`) — graphify does not read `.gitignore`, and runtime data (e.g. `spire-perflog/`) inflates the node count. Keep both lists in step.
 - The per-commit path is off via `GRAPHIFY_SKIP_HOOK=1` in the deploy user's `~/.zshenv`, **not** by deleting `.git/hooks/post-commit` (untracked; `session-context.sh` reinstalls it). **Never a stash** (bind-mount outages).

@@ -164,6 +164,25 @@ if [ -n "$nodes" ]; then
     fi
 fi
 
+# --- prune graphify's own backups ----------------------------------------
+#
+# graphify copies the old graph into graphify-out/<YYYY-MM-DD>/ before each overwrite and never
+# removes one (111 of them, 550 MB, by 2026-12-22). Nothing reads them; 30 days are kept for a
+# look back. A folder goes only if its NAME is such a date (mtimes were all reset once), the date
+# is old, it is a real folder and it holds graphify's graph.json. An empty cutoff matches nothing.
+cutoff=$(date -d '30 days ago' +%F)
+pruned=0
+for dir in graphify-out/20[0-9][0-9]-[01][0-9]-[0-3][0-9]; do
+    if [ ! -d "$dir" ] || [ -L "$dir" ] || [ ! -f "$dir/graph.json" ]; then continue; fi
+    [[ "${dir#graphify-out/}" < "$cutoff" ]] || continue
+    if rm -rf -- "$dir" 2>> "$LOG"; then
+        pruned=$((pruned + 1))
+    else
+        log "could not remove $dir"
+    fi
+done
+[ "$pruned" -eq 0 ] || log "removed $pruned graph backups from before $cutoff"
+
 # --- bake the layout -----------------------------------------------------
 #
 # /graph's node layout is ~270 forceAtlas2 iterations over ~2700 nodes. Left to
