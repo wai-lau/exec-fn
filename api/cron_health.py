@@ -1,6 +1,6 @@
 """Overnight host-cron failures, reported by the next morning run.
 
-The host jobs (graphify 5:00, security 5:10, cc probe 5:20, the /tarot voice
+The host jobs (board copy 4:45, graphify 5:00, security 5:10, cc probe 5:20, the /tarot voice
 check 5:45) write only to `YYYY-MM-DD__<job>.log` (helpers.cron_log_dirs), which nobody reads
 unprompted. On 2026-11-27 graphify outgrew its node ceiling: the log said
 FAILED every night and /graph served a stale graph for four days, after a
@@ -17,6 +17,7 @@ from datetime import date, timedelta
 import helpers
 
 MARKERS = {
+    "boardcopy": ("FAILED:",),
     "graphify": ("FAILED:", "WARNING:", "hit the 600MB cap", "layout bake failed", "Traceback"),
     "security": ("Traceback", "ERROR"),
     "ccprobe": ("!!! TOOL DRIFT", "Traceback"),

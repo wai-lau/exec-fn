@@ -13,6 +13,12 @@
   `data/backups/YYYY-MM-DD__<name>.json.gz`, before the run edits either. A repeat run keeps the
   day's first copy, and copies older than 30 days are dropped. To restore one, `gunzip -c` it over
   the live file. The copies sit on the same disk, so they cover a bad write, not a lost disk.
+- **One encrypted copy a night leaves the server** (owner rule, 2026-12-22):
+  `scripts/board-offsite-copy.sh`, host cron 4:45, packs that morning's pair, encrypts it with the
+  site's login key and pushes it to a private repo as its own one-commit branch
+  `board-copy/YYYY-MM-DD`; seven days and the first copy of each month stay. The repo's name is in
+  `~/.config/exec-fn/board-copy-repo` on the server. Restore steps are at the top of the script; a
+  copy opens with the login key of its own day, so keep the old key when you change it.
 - **The run can be repeated the same day**: the second one appends the log to the day's
   `activity_log_YYYYMMDD.json` (`_rotate_activity_log`). A rename there would replace the day's
   entries, which Exec's 7-day list of finished cards reads.

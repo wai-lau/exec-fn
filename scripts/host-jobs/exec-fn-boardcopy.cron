@@ -1,0 +1,2 @@
+# 4:45: 15 minutes after the morning run made the backup this copies. install.sh fills in the user.
+45 4 * * * DEPLOY_USER /exec-fn/scripts/board-offsite-copy.sh

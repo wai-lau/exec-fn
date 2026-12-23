@@ -34,9 +34,9 @@ put() {
 
 sudo install -d -o root -g root -m 0755 "$LIB" "$LOG" "$STATE"
 sudo install -d -o root -g root -m 0700 "$ETC"
-# graphify runs as this (deploy) user, so it gets its own subdirectory it can write: apart from
-# root's logs, and still under the read-only mount.
-sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$LOG/graphify"
+# graphify and the board copy run as this (deploy) user, so each gets its own subdirectory it can
+# write: apart from root's logs, and still under the read-only mount.
+sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$LOG/graphify" "$LOG/boardcopy"
 
 # One-time moves, before the new cron file replaces the old one.
 if ! sudo test -e "$ETC/security.env"; then
@@ -57,7 +57,9 @@ git show "$rev:api/scripts/security/refresh.py" | put 0755 "$LIB/refresh.py"
 git show "$rev:scripts/host-jobs/run-security.sh" | put 0755 "$LIB/run-security.sh"
 git show "$rev:scripts/cc-probe-daily.sh" | put 0755 "$LIB/cc-probe-daily.sh"
 git show "$rev:scripts/host-jobs/exec-fn-security.cron" | put 0644 /etc/cron.d/exec-fn-security
+git show "$rev:scripts/host-jobs/exec-fn-boardcopy.cron" \
+  | sed "s/DEPLOY_USER/$(id -un)/" | put 0644 /etc/cron.d/exec-fn-boardcopy
 # The probe's cron file is tracked in the claude-box submodule; take the commit this rev records.
 git -C claude-box show "$(git rev-parse "$rev:claude-box"):exec-fn-ccprobe.cron" \
   | put 0644 /etc/cron.d/exec-fn-ccprobe
-echo "host jobs: installed $LIB (refresh.py, run-security.sh, cc-probe-daily.sh) + 2 cron files"
+echo "host jobs: installed $LIB (refresh.py, run-security.sh, cc-probe-daily.sh) + 3 cron files"

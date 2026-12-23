@@ -21,6 +21,9 @@ skill.
 Config baked into image at `/etc/cron.d/exec-fn`.
 
 - 4:30 AM ET: `morning_cron.sh` → `POST /api/morning` (in-container)
+- 4:45 AM ET: **HOST** cron `/etc/cron.d/exec-fn-boardcopy` → `scripts/board-offsite-copy.sh`
+  (deploy user; logs to `/var/log/exec-fn/boardcopy/`): one encrypted copy of the board a night
+  in a private repo. **ARCHITECTURE.md §3**.
 - 5:00 AM ET: **HOST** cron `/etc/cron.d/exec-fn-graphify` → `scripts/graphify-daily.sh` (as the
   deploy user): graphify rebuild, then the /graph layout bake. Logs to
   `/var/log/exec-fn/graphify/` (deploy-user dir that install.sh makes; read-only in the
