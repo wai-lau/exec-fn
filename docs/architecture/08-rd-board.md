@@ -15,7 +15,10 @@ LEFT-HALF Sunday-first grid (stack, top to bottom since 2026-11-20: books bar, d
 Each day is the zero-padded day number over its pills, one per card landing on that day (`scheduled_day`, else the `due_date` date part). **Every card is shown, packed into the least room**: the row is a CSS grid of 4px cells with 2px gutters, a pill of length L spans L cells lying down or standing up, and `packCalDots` → `packPills` (rd-calendar.js) runs an exact search per day (fewest rows in the columns the cell allows, then fewest columns at that height; a 20k-node cap falls back to one more row) and sets each pill's `grid-area`. A busy day grows its row, the calendar and `--cal-h`. Measured 2026-11-18: phone calendar 278 → 213px, desktop 282 → 231px. A pill longer than the cell is wide must stand up even alone.
 
 - **Books and EXILED cards are excluded; archived cards count, but never after today** (a card finished EARLY would dot a day nothing happened on; a recurring card would double-book the future, since archiving clones the next occurrence).
-- **Archiving PRESERVES `scheduled_day`** (`_apply_patch_schedule`, `routes_api.py`): leaving hq clears it, except into archives, where the field is the only record of the day it happened. Inert elsewhere (`get_week_data` takes `column == "hq"`, the rollover takes `("rd", "hq")`, nudges need hq).
+- **Archiving PRESERVES `scheduled_day`** (`apply_patch_schedule`, `rd_patch_schedule.py`): leaving
+  hq clears it, except into archives, where the field is the only record of the day it happened.
+  Inert elsewhere (`get_week_data` takes `column == "hq"`, the rollover takes `("rd", "hq")`, nudges
+  need hq).
 - Colour = the card's category hue (`dotColor()`) at full opacity, except **Interfacing and Hobby**, two adjacent warms a 4px dot cannot separate: `_DOT_COLOR` gives Interfacing `--orange-hsl @1` and Hobby `--orange-glow-hsl @0.8` (split by VALUE as well as hue; both already in the palette baseline). The CARDS keep Coral.
 - **A pill is as LONG as the card takes** (owner rule, 2026-11-21: pip size depends on task duration, in 4 steps: task, process, project, titan): `dotUnits()` on `estimated_time` — task under 15 min 1 · process 15-60 min 2 · project over 1h 3 · titan over 5h 4; no estimate = task. A **reminder is always 1**. A multi-unit pill is a stadium via `--radius-pill` (`--radius-round`'s 50% would draw an ellipse). Pills never shrink (a pill fills exactly its cells).
 - **A pill is as BRIGHT as the card is important** (same day, owner rule: important cards are brighter and more visible): `dotImportance()` → `data-imp`, drawn as element `opacity` in rd.css (wisp 0.45 · idea 0.6 · plan 0.8 · commitment 1), not colour alpha, so the category hue stays and no (colour, alpha) pair is added. Reminder = wisp; unknown size = idea.
@@ -25,7 +28,16 @@ Each day is the zero-padded day number over its pills, one per card landing on t
 
 Every date sits at alpha `0.8` so only the HUE carries meaning: green weekday, **cyan weekend** (`.cal-d.we .cal-n`), **pink Québec statutory holiday** (`.cal-d.hol .cal-n`, source-ordered after the weekend rule so a holiday on a weekend wins).
 
-Every cell OUTSIDE the 7 days from today (`.cal-d:not(.cw)`, blank out-of-month cells included) washes green as TWO stacked `0.12` `linear-gradient`s (~0.23 composite); the live week stays dark, the open window in a lit month (flipped 2026-11-19; it used to be the week that was lit). Green's scale jumps 0.12→0.45, which was a solid block, so the stack buys a middle step with both alphas on-scale. **Today is always gold**: marigold date (`.cal-d.today .cal-n`, after the weekend + holiday rules so it wins) and a marigold 1px box as a `::after` overlay (`position:absolute; inset:0`), NOT a border (a border override would replace that cell's 5px rules and shift the line).
+Every cell OUTSIDE the 7 days from today (`.cal-d:not(.cw)`, blank out-of-month cells included)
+washes green as TWO stacked `0.12` `linear-gradient`s (~0.23 composite); the live week stays dark,
+the open window in a lit month (flipped 2026-11-19; it used to be the week that was lit). Green's
+scale jumps 0.12→0.45, which was a solid block, so the stack buys a middle step with both alphas
+on-scale. **Today is always gold**: marigold date (`.cal-d.today .cal-n`, after the weekend +
+holiday rules so it wins) and **one marigold 1px outline runs around the whole live week** (owner
+rule, 2026-12-02; it was a box around today alone). Each `.cw` cell draws its part as a `::after`
+overlay centred in the 5px gutter, NOT a border (a border override would replace that cell's 5px
+rules). Only today and today + 6 (`.cw-l` / `.cw-r`) draw a side, so a week that wraps past Saturday
+stays open at the grid's edge.
 
 ### 8d. Holidays are computed, not tabulated
 
