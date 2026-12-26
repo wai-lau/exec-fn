@@ -12,8 +12,8 @@ Render order is `tools -> system -> messages`. A marker on the **last
 system block** caches `tools + system` together. Caching is a pure prefix
 match: any changed byte inside the cached span (timestamp, per-request card
 data) invalidates everything after it. So static text precedes volatile
-text and the marker sits at the end of the static part. **Opus min cacheable
-prefix = 4096 tokens** — shorter silently caches nothing
+text and the marker sits at the end of the static part. **Opus 4.8 min
+cacheable prefix = 1,024 tokens** — shorter silently caches nothing
 (`cache_creation_input_tokens` stays 0).
 
 ### Cached sites
@@ -28,7 +28,7 @@ prefix = 4096 tokens** — shorter silently caches nothing
 | `chat_passes.run_turn` (act + reply) | opus-4-8 | `_CHAT_STATIC_PREFIX` + `_chat_tools()` | 6,494 | every exec pass; each reads what the first wrote |
 
 Counts measured 2026-10-14 with the free `client.messages.count_tokens`
-endpoint (not re-checkable from source). All four clear the 4096 floor;
+endpoint (not re-checkable from source). All four clear the 1,024 floor;
 **re-measure after any prompt or tool-schema edit.**
 
 **Exec:** `_build_chat_system_prompt(stage, actions=…)` (chat.py) returns a
@@ -69,12 +69,12 @@ Sizes below are approximate figures from when the sites were audited (no date re
 
 | Call site | Why |
 |-----------|-----|
-| `monitor.py` | static slice ~1.3K (no tools) < 4096; debounced bursts = low reuse |
-| `nudge_llm` `_TONE` | ~1.4K (no tools) < 4096; per-card one-shot |
+| `monitor.py` | static slice ~1.3K (no tools), just over the minimum; debounced bursts = low reuse |
+| `nudge_llm` `_TONE` | ~1.4K (no tools), just over the minimum; per-card one-shot |
 | `card_llm` parse-date | one-shot per card; tiny volatile system |
 | `morning.py`, `chat._dedupe_context` | daily one-shot; prompt lives in the user message |
 | `gcal._haiku_classify_batch` | no system block; tiny instructions in the user message |
-| `tarot/openings_gen.generate_texts` | `voice_preamble()` ~1.5K < 4096; one call per hour of the day (24), each producing that hour's whole batch |
+| `tarot/openings_gen.generate_texts` | `voice_preamble()` ~1.5K, just over the minimum; at most 24 calls a night, one per hour of the day short of clips |
 
 **Verifying:** response `usage` reports `cache_creation_input_tokens` (~1.25x) and `cache_read_input_tokens` (~0.1x). Two identical requests with `cache_read` still 0 means a silent invalidator is back in the prefix.
 
