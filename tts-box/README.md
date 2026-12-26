@@ -4,6 +4,20 @@ These files run on the **home GPU box** (not the droplet, not in the repo's
 container). They keep the Kokoro/Chatterbox TTS server up so `/hosaka` and the
 `/tarot` reader voice stay online.
 
+## What runs on the home box today
+
+The live units come from the hosaka repo, and the files here are the generic
+versions they grew out of:
+
+| Job | Live unit | File here |
+|-----|-----------|-----------|
+| TTS server | `hosaka-server.service` | `exec-fn-tts.service` (Option A) |
+| Health check, every minute | `hosaka-health.service` | `tts-watchdog.sh` (Option B) |
+| Reverse tunnel | `hosaka-tunnel.service`, forwarding 8123 and the GPU switch on 8124 | `hosaka-tunnel.service`, 8123 only (Option C) |
+
+The live tunnel also frees both droplet ports before each start, so it does not
+have to wait for the droplet to reap a dead session.
+
 ## The failure mode
 
 The droplet reaches the TTS server over an SSH reverse tunnel
@@ -11,8 +25,9 @@ The droplet reaches the TTS server over an SSH reverse tunnel
 model process dies, the tunnel's listening socket stays bound on the droplet, so
 a connection **accepts then resets** (`Connection reset by peer`). A bound port
 is therefore *not* liveness — only an actual HTTP response is. `/hosaka` shows
-**"TTS server offline"** (see `/api/hosaka/health`). The fix is to bring the
-model server back up here.
+**"Wai's GPU offline -- glados only"**, or "TTS server offline" when the
+droplet's own glados voice is down too (see `/api/hosaka/health`). The fix is to
+bring the model server back up here.
 
 ## The OTHER failure mode — tunnel can't rebind after a reboot
 
@@ -64,6 +79,10 @@ common case (process gone → port resets).
 A process can stay alive but stop answering its port; `Restart=always` won't
 notice. The watchdog probes the port and restarts when it goes quiet.
 
+`HEALTH_URL` in the script is `/v1/voices`, which the hosaka server now answers
+with 401 unless the request carries its token. Against that server, point it at
+`/health` first, or the watchdog restarts a healthy server every minute.
+
 ```bash
 cp tts-watchdog.sh ~/.local/bin/ && chmod +x ~/.local/bin/tts-watchdog.sh
 cp exec-fn-tts-watchdog.{service,timer} ~/.config/systemd/user/
@@ -89,8 +108,8 @@ Cron instead of the timer:
 ## Verify
 
 ```bash
-curl -fsS http://127.0.0.1:8123/v1/voices >/dev/null && echo UP || echo DOWN
+curl -fsS http://127.0.0.1:8123/health >/dev/null && echo UP || echo DOWN
 ```
 
-Then reload `/hosaka` on the droplet — status flips from "TTS server offline" to
-"ready".
+`/health` is the one route that needs no token. Then reload `/hosaka`: the
+offline line is gone and the home voices can be picked again.
