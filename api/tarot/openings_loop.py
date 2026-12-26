@@ -96,6 +96,12 @@ def _due(now: datetime, path) -> bool:
 
 
 async def run_openings_loop() -> None:
+    # No token, no voice: the home server refuses every call without the
+    # gpu-mode token, so a copy that has none (the home box's dev mirror) would
+    # only log "unreachable" every night. Same switch-off as the Discord and
+    # ntfy loops: no credential, no loop.
+    if not GPU_MODE_TOKEN:
+        return
     while True:
         await asyncio.sleep(POLL_S)
         try:

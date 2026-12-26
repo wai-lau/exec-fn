@@ -93,7 +93,14 @@ docker compose exec api python -m tarot.openings_gen refresh --n 1   # rotate th
 
 ### 14e. The nightly voice check
 
-Narration fails **silently** (the page falls to the guessed-pace typewriter), so `api/tarot/openings_loop.py` checks it at 05:45 ET (`RUN_AT`; after morning 4:30, graphify 5:00, security 5:10, cc probe 5:20 — never contending on a 1967MB box). It's an **in-process asyncio loop, not cron** (polls every 300s; lifespan-started in `main.py`; no image rebuild to change) and writes `data/cron/YYYY-MM-DD__tarotvoice.log`, shown on `/debug` via `GET /api/debug/cron`. **The log is the stamp** (`_due`: past 05:45 and today's log absent), so `--reload` can't run it twice.
+Narration fails **silently** (the page falls to the guessed-pace typewriter), so
+`api/tarot/openings_loop.py` checks it at 05:45 ET (`RUN_AT`; after morning 4:30, graphify 5:00,
+security 5:10, cc probe 5:20 — never contending on a 1967MB box). It's an **in-process asyncio loop,
+not cron** (polls every 300s; lifespan-started in `main.py`; no image rebuild to change; off where
+`GPU_MODE_TOKEN` is unset, as on the home box's dev mirror, since the home server refuses every call
+without it) and writes `data/cron/YYYY-MM-DD__tarotvoice.log`, shown on `/debug` via `GET
+/api/debug/cron`. **The log is the stamp** (`_due`: past 05:45 and today's log absent), so
+`--reload` can't run it twice.
 
 The probe is a real one-line synth through the querent's path (`voice_synth.probe`), judged with `gpu_mode_client.fetch_mode`:
 

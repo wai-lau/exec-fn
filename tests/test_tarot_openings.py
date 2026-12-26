@@ -7,6 +7,7 @@ gamesave_store makes with its sha256 path component.
 
 The rest is the pick and the top-up arithmetic the nightly check runs on.
 """
+import asyncio
 import os
 import sys
 
@@ -14,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 from tarot.openings import (clip_id_ok, drop_oldest, empty_index, hour_key,  # noqa: E402
                             pick_clip, shortfall, total_clips)
+from tarot import openings_loop  # noqa: E402
 from tarot.openings_loop import _verdict  # noqa: E402
 
 
@@ -118,6 +120,13 @@ def test_a_down_voice_is_a_fault_in_every_mode_the_box_answers_in():
     the reader's voice on purpose: a box that answers with no voice is broken."""
     for mode in ("idle", "emo", "lomo", "homo"):
         assert _verdict(_probe(), mode).startswith(f"FAIL (mode={mode})")
+
+
+def test_no_token_means_no_nightly_loop(monkeypatch):
+    """The home server refuses every call without the gpu-mode token, so a copy
+    without one (the home box's dev mirror) must not log a failure every night."""
+    monkeypatch.setattr(openings_loop, "GPU_MODE_TOKEN", "")
+    asyncio.run(asyncio.wait_for(openings_loop.run_openings_loop(), timeout=1))
 
 
 def test_an_unreachable_box_is_reported_as_unreachable_not_as_stopped():
