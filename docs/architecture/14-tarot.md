@@ -77,7 +77,11 @@ The reader's FIRST turn depends on nothing but the clock (an image of the room a
 - The canned turn is indistinguishable downstream: same `[opened /tarot; …]` marker, same `createTypewriter`, pushed as `{role:'assistant'}`.
 - **Audio downloads during the hold**: prefetch starts when the clip JSON lands (page sits on "tap anywhere to begin"); the reveal waits at most `TAROT_CLIP_WAIT_MS` (5s), else types silently.
 - **WAV, deliberately**: 16-bit mono 24 kHz (~48KB/s, 8-13s ≈ 400-600KB, cached forever). The container has no encoder (ffmpeg is HOST-only); adding one = new pinned dep + rebuild (the `httpx` outage, §1). 240 clips ≈ 150MB in a gitignored data dir.
-- **Generation = ONE opus call per HOUR** (a batch converges less than ten single calls; no `temperature` — removed on opus 4.8, SDK `TypeError`/API 400). System prompt = `prompt.voice_preamble()` alone (~1.5K, under opus's 4096-token minimum cacheable prefix, so deliberately no `cache_control`). An off-shape variant (no blank line, not ending `?`, over `MAX_CHARS`=420, echoing the marker) is **dropped, not repaired**; the next top-up fills the gap.
+- **Generation = ONE opus call per HOUR** (a batch converges less than ten single calls; no
+  `temperature` — removed on opus 4.8, SDK `TypeError`/API 400). System prompt =
+  `prompt.voice_preamble()` alone (~1.5K, no `cache_control`: §5). An off-shape variant (no blank
+  line, not ending `?`, over `MAX_CHARS`=420, echoing the marker) is **dropped, not repaired**; the
+  next top-up fills the gap.
 
 ```bash
 docker compose exec api python -m tarot.openings_gen stats
