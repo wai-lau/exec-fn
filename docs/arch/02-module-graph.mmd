@@ -8,14 +8,17 @@ flowchart LR
   routes_nightfall["routes_nightfall.py"]
   routes_cc["routes_cc.py"]
   routes_exec["routes_exec.py"]
+  rd_patch_schedule["rd_patch_schedule.py"]
+  phone_push["phone_push.py"]
   gamesave_store["gamesave_store.py"]
-  LEAF["routes_graph · routes_printer · routes_tts · routes_zombo<br/>(+ their leaf modules)"]
+  LEAF["graph, printer, tts, zombo, oc, legal,<br/>status_notes routes<br/>(+ their leaf modules)"]
   subgraph chatc["Exec chat + monitor"]
     chat["chat"]
     chat_actions["chat_actions"]
     chat_passes["chat_passes"]
     chat_store["chat_store"]
     chat_tools["chat_tools"]
+    owner_note["owner_note"]
     exec_tools["exec_tools"]
     exec_board["exec_board"]
     exec_context["exec_context"]
@@ -37,14 +40,16 @@ flowchart LR
     card_schedule["card_schedule"]
     card_llm["card_llm"]
     morning["morning"]
+    cron_health["cron_health"]
     gcal["gcal"]
   end
-  TAROT["tarot/ package<br/>(12 modules)"]
+  TAROT["tarot/ package<br/>(13 modules)"]
   MTG["mtg/ package<br/>(5 modules)"]
   card_schedule -.-> scheduler
   cc_title -.-> cc_client
   chat --> chat_actions
   chat --> exec_board
+  chat --> owner_note
   chat -.-> nudge
   chat -.-> scheduler
   chat_passes --> chat
@@ -67,6 +72,7 @@ flowchart LR
   hq --> scheduler
   main --> discord_bot
   main --> nudge_loop
+  main --> phone_push
   main --> routers
   main --> routes_api
   main --> routes_cc
@@ -76,10 +82,13 @@ flowchart LR
   main --> routes_views
   main --> TAROT
   TAROT --> LEAF
+  phone_push -.-> monitor_sse
   monitor --> chat
   monitor --> chat_store
   monitor --> monitor_sse
+  monitor --> owner_note
   morning --> chat
+  morning -.-> cron_health
   morning -.-> gcal
   morning -.-> recalibration
   morning -.-> nudge_deadlines
@@ -87,8 +96,10 @@ flowchart LR
   nudge -.-> recalibration
   nudge -.-> scheduler
   nudge_deadlines --> nudge
+  nudge_deadlines -.-> scheduler
   nudge_llm --> chat
   nudge_llm --> nudge
+  nudge_llm --> owner_note
   nudge_loop --> chat_store
   nudge_loop --> monitor_sse
   nudge_loop -.-> nudge
@@ -110,11 +121,13 @@ flowchart LR
   routes_api --> nudge_llm
   routes_api --> nudge_loop
   routes_api --> routers
-  routes_api -.-> scheduler
+  routes_api -.-> rd_patch_schedule
+  rd_patch_schedule -.-> scheduler
   routes_cc --> cc_client
   routes_cc --> cc_title
   routes_cc --> exec_context
   routes_cc --> exec_panel
+  routes_cc --> nudge
   routes_cc --> routers
   routes_chat --> chat_passes
   routes_chat --> chat_store
