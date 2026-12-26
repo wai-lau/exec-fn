@@ -49,15 +49,11 @@ function focusInput() {
   }
 }
 
-const _pre = document.getElementById('input-pre');
-const _post = document.getElementById('input-post');
-const _inputCursor = document.getElementById('input-cursor');
 const _msgInput = document.getElementById('msg-input');
 
-// The caret mirror is shared (chat-dom.js): four surfaces drew the same one,
-// and the panel's copy had already drifted past the WebKit fix.
-const _caret = chatCaret(_msgInput, _pre, _post);
-const renderCaret = _caret.render;
+// The cursor is a box of our own (tarot-cursor.js), redrawn on every change.
+const _cursor = boxCursor(_msgInput, document.getElementById('box-cursor'));
+const renderCaret = _cursor.render;
 
 _msgInput.addEventListener('input', renderCaret);
 
@@ -70,8 +66,8 @@ const _syncInputH = () => {
 };
 new ResizeObserver(_syncInputH).observe(_inputBar);
 _syncInputH();
-_msgInput.addEventListener('blur', () => { _inputCursor.style.display = 'none'; });
-_msgInput.addEventListener('focus', () => { _inputCursor.style.display = ''; renderCaret(); });
+_msgInput.addEventListener('blur', _cursor.hide);
+_msgInput.addEventListener('focus', renderCaret);
 _msgInput.addEventListener('keyup', renderCaret);
 _msgInput.addEventListener('click', renderCaret);
 document.addEventListener('selectionchange', () => {

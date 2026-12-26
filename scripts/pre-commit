@@ -363,12 +363,18 @@ run_capped() {
   fi
 }
 
-TAROT_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^api/tarot/|^api/templates/tarot\.html$|^web/tarot.*\.js$|^web/hosaka-audio\.js$|^web/voice-narrator\.js$|^tests/test_tarot_(progression|recovery|speech)\.py$' || true)
+TAROT_WEB='tarot.*\.js|hosaka-audio\.js|voice-narrator\.js'
+TAROT_TESTS='progression|recovery|speech|cursor'
+TAROT_RE="^api/tarot/|^api/templates/tarot\.html\$|^web/($TAROT_WEB)\$"
+TAROT_RE="$TAROT_RE|^tests/test_tarot_($TAROT_TESTS)\.py\$"
+TAROT_CHANGED=$(printf '%s\n' "$STAGED" | grep -E "$TAROT_RE" || true)
 TAROT_CHANGED="$TAROT_CHANGED$(printf '%s\n' "$STAGED" | grep -E '^web/speech-series\.js$' || true)"
 if [ -n "$TAROT_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping tarot progression tests — no pytest venv."
-  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" "$HOST/tests/test_tarot_progression.py" "$HOST/tests/test_tarot_recovery.py" "$HOST/tests/test_tarot_speech.py" -q; then
+  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" -q \
+      "$HOST/tests/test_tarot_progression.py" "$HOST/tests/test_tarot_recovery.py" \
+      "$HOST/tests/test_tarot_speech.py" "$HOST/tests/test_tarot_cursor.py"; then
     echo ""
     echo "Tarot progression tests failed — commit blocked. A reading can hang."
     exit 1

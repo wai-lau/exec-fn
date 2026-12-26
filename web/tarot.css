@@ -35,10 +35,23 @@ html.kb-open #spread-area { transition: bottom 0.13s ease-out; }
 /* hide the $ prompt while the reader is streaming a reply */
 body.reader-speaking #input-prompt { visibility:hidden; }
 
-/* the querent's caret shows only when it's their turn -- not while the reader
-   streams a turn or the opening is held (a manual tap mustn't blink a caret) */
+/* The querent's cursor is a box (tarot-cursor.js); the browser's own line shows
+   only when the box cannot stand in for it (`line-caret`). Either one shows only
+   on their turn -- not while the reader streams a turn or the opening is held (a
+   manual tap mustn't blink a cursor). */
+#msg-input { caret-color:transparent; }
+#msg-input.line-caret { caret-color:hsl(var(--green-hsl)); }
 body.reader-speaking #msg-input,
 body.opening-pending #msg-input { caret-color:transparent; }
+#box-cursor {
+  position:absolute;
+  background:hsl(var(--green-hsl)); color:hsl(var(--bg-hsl));
+  font-family:var(--font-mono); font-size:var(--reader-fs); font-weight:var(--reader-fw);
+  letter-spacing:var(--tracking-wide); white-space:pre; pointer-events:none; user-select:none;
+}
+#box-cursor[hidden],
+body.reader-speaking #box-cursor,
+body.opening-pending #box-cursor { display:none; }
 #terminal { scrollbar-width:none; -ms-overflow-style:none; inset:0 0 calc(var(--spread-h) + var(--kb-anchor) + var(--status-h) + var(--input-h, 48px)) !important; }
 #terminal::-webkit-scrollbar { display:none; }
 body.no-input #input-bar { opacity:0; visibility:hidden; pointer-events:none; }

@@ -95,7 +95,7 @@ rather than sending. **The mic drops everything heard while a reply streams or t
 value changes in one place. **`web/chat-dom.js` does the same for the markup**: `chatStreamDiv()`
 (the assistant bubble + its waiting cursor) and `chatCaret()` (the contenteditable's drawn caret).
 Keep the caret's try/catch: WebKit throws `IndexSizeError` on a stale selection, which blanks the
-page mid-send.
+page mid-send. `/tarot` draws a box cursor instead (`tarot-cursor.js`, ARCHITECTURE.md §14b-iii).
 
 - **`chat-msg.css`** — the vocabulary (`.msg` roles + markers, markdown, composer, and the `.mic`
   prompt states). **Deliberately position-free**, so the same rules work in a panel that slides in

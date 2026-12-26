@@ -43,6 +43,15 @@ The `$` prompt is the control (`tarot-mic.js` over shared `voice-input.js`, a bi
 
 **The keyboard stays down during a session**: `focusInput()`, `_focusNow()`, `sendMsg()` check `tarotMicActive()` first (focusing the composer raises the keyboard, shrinking the viewport and the spread). `#input-prompt` is a `<span>`, so it must be in the first-gesture arm's control list in tarot-chat.js or `preventDefault()` eats the first tap.
 
+### 14b-iii. The cursor is a box we draw
+
+`tarot-cursor.js` lays one filled cell over the composer at the insertion point, with a dark copy of
+the letter under it (owner rule, 2026-12-26). Safari has no CSS for the caret's shape, so the
+browser's own line is made transparent instead. It returns (`line-caret` on `#msg-input`) while a
+range is selected, because iOS tints the selection handles with `caret-color`. The blink is a timer:
+an animation under the CRT pane repaints the whole pane every frame. `/mtg` and the Exec panel keep
+the browser's line. Pinned by `tests/test_tarot_cursor.py`.
+
 ### 14c. Ambient music, and why the level is measured
 
 `tarot-music.js`, ♫ toggle below reset. A looping track streamed lazily from `web/tarot-ambient.m4a` (gitignored, ~58MB — **the server holds the only copy**), fade-in 4s (`FADE_MS`) on first tap from a random point (desktop; iOS ignores `el.volume`). Loops via `el.loop=true` **plus** an `ended` handler that rewinds and replays (native loop can fail on a progressively-streamed m4a). No ducking.

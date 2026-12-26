@@ -1,7 +1,8 @@
 ## 18. The typewriter and the shared chat surfaces
 
 Shared across `/mtg`, `/tarot` and the Exec panel: look = `chat-msg.css` (+ shell files),
-stream bubble + caret = `chat-dom.js` (`chatStreamDiv`, `chatCaret`), reveal = `typewriter.js`,
+stream bubble + caret = `chat-dom.js` (`chatStreamDiv`, `chatCaret`; `/tarot`
+draws its own box, §14b-iii), reveal = `typewriter.js`,
 voice = `voice-narrator.js` + `voice-ui.js` + `voice-util.js`, mic = `voice-input.js` (engine +
 `bindComposer`). **One copy cannot drift** — a copy is a fix you will forget to apply.
 
