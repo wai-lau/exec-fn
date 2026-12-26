@@ -1,6 +1,9 @@
 ## 18. The typewriter and the shared chat surfaces
 
-Shared across `/mtg`, `/tarot` and the Exec panel (`/cc` folded into the panel): look = `chat-msg.css` (+ shell files), stream bubble + caret = `chat-dom.js` (`chatStreamDiv`, `chatCaret`), reveal = `typewriter.js`, voice = `voice-narrator.js` + `voice-ui.js` + `voice-util.js`, mic = `voice-input.js` (engine + `bindComposer`). **One copy cannot drift** — a copy is a fix you will forget to apply.
+Shared across `/mtg`, `/tarot`, `/oc` and the Exec panel: look = `chat-msg.css` (+ shell files),
+stream bubble + caret = `chat-dom.js` (`chatStreamDiv`, `chatCaret`), reveal = `typewriter.js`,
+voice = `voice-narrator.js` + `voice-ui.js` + `voice-util.js`, mic = `voice-input.js` (engine +
+`bindComposer`). **One copy cannot drift** — a copy is a fix you will forget to apply.
 
 ![Reveal and narration ordering](../arch/18-typewriter-reveal.svg)
 
@@ -11,7 +14,7 @@ Shared across `/mtg`, `/tarot` and the Exec panel (`/cc` folded into the panel):
 | Surface | Speed | Why |
 |---|---|---|
 | `/tarot` (`tarot-stream.js`, `SPEED`) | 1.25 | a reading is paced to be listened to |
-| `/mtg` (`MTG_TYPE_SPEED`), Exec panel (`EXEC_TYPE_SPEED`, `exec-stream.js`) | 5 | read for an answer; a typewriter that lags the eye is latency with a costume on (65ms char -> 13ms) |
+| `/mtg`, `/oc`, Exec panel (`MTG_TYPE_SPEED`, `OC_TYPE_SPEED`, `EXEC_TYPE_SPEED`) | 5 (65ms a character becomes 13) | read for an answer: must not lag |
 
 **The clock and the paint are separate** (`twGuess`): characters come due on the pace above,
 `render` runs at most once a frame with all that is due by then. A render parses the whole reply, so
@@ -22,7 +25,10 @@ types; a shown page that gets none paints every 100 ms. Pinned by
 
 ### 18a-ii. With the voice on, the narrator sets the pace
 
-Those speeds are the SILENT pace (`twGuess`). When narrating, **`twAudio`** keeps the per-character weights for shape but rescales the total to the measured utterance. Only the two surfaces that speak call it, `/tarot` and the Exec panel (`/mtg` has no voice and is `twGuess` only); they differ only in render target and fallback speed (`tarot-stream.js` binds it with `leadMs: 350`).
+Those speeds are the SILENT pace (`twGuess`). When narrating, **`twAudio`** keeps the per-character
+weights for shape but rescales the total to the measured utterance. Only the two surfaces that speak
+call it, `/tarot` and the Exec panel (`/mtg` and `/oc` have no voice and are `twGuess` only); they
+differ only in render target and fallback speed (`tarot-stream.js` binds it with `leadMs: 350`).
 
 - **`leadMs`** (default 0; `/tarot` 350): reveal runs ahead of the voice by a CONSTANT offset, `(el + leadS) / dur` — not a multiplier (proportional lead finishes early). Only moves the target char, never the stall watchdogs.
 - **Text buffers while a voice is coming**: `push()` on a narrating surface doesn't start a reveal; it starts when the utterance does (typing at 5 under a voice races the audio).
