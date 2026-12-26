@@ -16,18 +16,27 @@ flowchart LR
 
 | Layer | What it is |
 |---|---|
-| `.cyber-bg` | phosphor tint — `--cat-social` dialled TOWARDS WHITE (`calc()` on its channels: saturation −40, lightness +25; no new literal) as 4px-period stripes peaking in the gaps between the black lines @ 0.45, plus a centre glow @ 0.06. Static. |
+| `.cyber-bg` | phosphor tint: hard 1px stripes in the gaps between the black lines (2px period) @ 0.45, plus a centre glow @ 0.06. Static. |
 | `.cyber-lines` | **static black scanlines**: `--bg-hsl` @ 0.45, `hard-light`, a hard 1-unit line every 2 units. Notes below. |
-| `.cyber-crt` | **phosphor punch** — `backdrop-filter: brightness(0.85) contrast(1.5)` over the static composite, under the sweep. |
-
-**`.cyber-lines` notes.** The ONE blend layer left. Plain alpha should give the same pixels on
-pure black, but on a real GPU screen the glows banded into steps without it (tried and reverted
-2026-12-14, archaeology §10): keep the blend. Each line is exactly
-1px (owner rule, 2026-11-28; was a soft triangle ramp, kept then because a hard stop aliased into
-moiré). Moiré-safe now because one unit is a whole number of device pixels (10b). After bg so it
-re-blacks the line rows the tint lit.
-**No glass blur.** A `.cyber-blur` pane (`backdrop-filter: blur(0.5px)`) sat between lines and punch until 2026-11-28; Wai chose to drop it. Measured headless, Chromium without a GPU at 1440x900: 8 fps with it, 16 fps without; a horizontal-only SVG blur was 6 fps (an SVG filter misses the browser's fast blur path). At 0.5px the look barely changed.
+| `.cyber-crt` | **phosphor punch** — `backdrop-filter: blur(0.3px) brightness(0.875) contrast(1.4)` over the static composite, under the sweep. |
 | `.cyber-scan` | sweep beam, 480px tall, same whitened hue @ 0.06, plain alpha, `cyber-sweep` 7s linear. The **ONE animated layer**, painted LAST. |
+
+**The tint's hue** is `--cat-social` dialled TOWARDS WHITE (`calc()` on its channels: saturation
+−40, lightness +25), so it adds no new colour literal.
+
+The three colour layers (bg, lines, scan) sit at `opacity: .85` (owner rule, 2026-12-02: a slightly
+less intense stack). Dim them with `opacity`, for the reason in 10c.
+
+**`.cyber-lines` notes.** The ONE blend layer left. Plain alpha should give the same pixels on pure
+black, but on a real GPU screen the glows banded into steps without it (tried and reverted
+2026-12-14, archaeology §10): keep the blend. Each line is exactly 1px (owner rule, 2026-11-28; was
+a soft triangle ramp, kept then because a hard stop aliased into moiré). Moiré-safe now because one
+unit is a whole number of device pixels (10b). After bg so it re-blacks the line rows the tint lit.
+**No separate blur pane.** The blur is 0.3px inside the punch's own filter chain (back since
+2026-12-02), so it rides the same cached backdrop. A `.cyber-blur` pane (`backdrop-filter:
+blur(0.5px)`) sat between lines and punch until 2026-11-28; the owner dropped it. Measured headless,
+Chromium without a GPU at 1440x900: 8 fps with it, 16 fps without; a horizontal-only SVG blur was 6
+fps (an SVG filter misses the browser's fast blur path). At 0.5px the look barely changed.
 
 Hue and opacity are different knobs: dropping a stripe's alpha makes scanlines fainter, not less green.
 
@@ -39,7 +48,12 @@ So the punch caches (its backdrop is bg+lines+static content) and the sweep stay
 
 ### 10b. Zoom-lock
 
-Scanline geometry is `calc(N * var(--crt-u))`, `--crt-u = 1px * var(--crt-scale)`. `web/crt-zoom.js` (loaded via `_CRT_FX`) sets `--crt-scale = max(1, round(baseDPR)) / currentDPR`, so one unit is always a WHOLE number of device pixels (1 at 1x, 3 on an iPhone, 1 at a fractional 125%/150% scale) and holds that on-screen size across browser zoom. Written on load only when it is not 1 (a fractional-DPR screen); pinch-zoom does not change DPR, so it is uncompensated. The `.cyber-bg` stripe is the same: a hard 1-unit green row at units 2-3.
+Scanline geometry is `calc(N * var(--crt-u))`, `--crt-u = 1px * var(--crt-scale)`. `web/crt-zoom.js`
+(loaded via `_CRT_FX`) sets `--crt-scale = max(1, round(baseDPR)) / currentDPR`, so one unit is
+always a WHOLE number of device pixels (1 at 1x, 3 on an iPhone, 1 at a fractional 125%/150% scale)
+and holds that on-screen size across browser zoom. Written on load only when it is not 1 (a
+fractional-DPR screen); pinch-zoom does not change DPR, so it is uncompensated. The `.cyber-bg`
+stripe is the same: a hard 1-unit green row in the second unit of every two.
 
 ### 10b-bis. CRT lite (measured, per machine)
 
@@ -49,7 +63,11 @@ Scanline geometry is `calc(N * var(--crt-u))`, `--crt-u = 1px * var(--crt-scale)
 
 ### 10c. Dimming on the dense pages
 
-`/rd`, `/hq` and `/mtg` keep all four layers ON TOP at `--z-modal`, **dimmed to 0.75** via the shared `web/crt-dim.css` (linked from `rd.html`, `hq.html`, `mtg.html`): `.cyber-bg`/`.cyber-lines`/`.cyber-scan` at `opacity: .75`; punch `brightness(0.8875) contrast(1.375)`. `/tarot` stays at full strength — its CRT is the mood.
+`/rd`, `/hq`, `/mtg` and `/oc` keep all four layers ON TOP at `--z-modal`, **dimmed to 0.65** via
+the shared `web/crt-dim.css` (linked from `rd.html`, `hq.html`, `mtg.html`, `oc.html`):
+`.cyber-bg`/`.cyber-lines`/`.cyber-scan` at `opacity: .65`; punch `blur(0.3px) brightness(0.9)
+contrast(1.3)`. The rule replaces the whole filter chain, so it must repeat the blur. `/tarot` stays
+at full strength — its CRT is the mood.
 
 **Dim with `opacity`, never by rewriting gradient alphas** — a scaled alpha lands off the palette snap scale and the lint rejects it. Paint order is untouched, so the backdrop pane still caches; a card DRAG is the one thing that dirties it per frame.
 
