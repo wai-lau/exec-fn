@@ -1,8 +1,8 @@
 # printer-box — reverse-tunnel the ELEGOO printer to the droplet
 
 Runs on the **home box** (the WSL workstation on the same LAN as the printer),
-not on the droplet. It is what makes `/printer` on wai-lau.net work "when the
-printer is online and this computer is on".
+not on the droplet. It is what makes `/printer` on wai-lau.net work, as long as
+the printer and this computer are both on.
 
 ## What it does
 

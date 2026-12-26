@@ -17,8 +17,8 @@
 const EXEC_SEVEN_DAY_S = 7 * 86400;
 
 // All from /api/cc/limits: the terminal status line's own figures while it is
-// writing them, else the sidecar's (routes_cc._term_status). No ctx/base: Wai,
-// 2026-11-18, "no need for context and base".
+// writing them, else the sidecar's (routes_cc._term_status). No ctx/base
+// (owner rule, 2026-11-18: leave context and base out).
 const execStatusState = { windows: {}, credits: null, alts: null, snoozeUntil: 0 };
 
 // The windows are cached: a freshly opened page had an empty bar until the

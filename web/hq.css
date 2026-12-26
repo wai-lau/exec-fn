@@ -351,7 +351,7 @@ body.hq-dragging .hq-unschedule.drag-over {
 /* A long title clamps at 4 lines before it can push the due line out of the
    card (a six-line title did, 2026-10-06). It does NOT flex-shrink: shrunk, the
    box cut the title mid-line with no ellipsis and the notes drew over the cut
-   line (2026-11-20, "some titles dont even show up"). Hyphens so a word wider
+   line (reported 2026-11-20: some titles were not showing). Hyphens so a word wider
    than a phone card breaks with a hyphen, not as "insulat|ion". */
 .hq-list-row .hq-card-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
