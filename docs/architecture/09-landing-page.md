@@ -2,7 +2,11 @@
 
 `/` is public: no auth, no exec bubble. `_landing_html()` in `routes_views.py`, styles `web/landing.css`, driven by `web/landing-wheel.js`. Logged-in admins (valid `session` cookie) 302 to `/rd`; clicking a section follows the 401 redirect to the right login. An `admin` link sits bottom-right → `/login`.
 
-Eleven sections ordered by icon hue (`_LANDING_HUE_ORDER`): recruiter · security · hosaka · aspira (`/spire`) · graph · nightfall · noodle · printer · ui · mtg · tarot. Each shows its **nav code** (`_NAV_LABELS`, same as the bottom nav, so nightfall reads `12AM` in both), its **title** (`_LANDING_BLURBS`) and one plain line (`_LANDING_DESCS`). Nav parity is pinned by `tests/test_landing_nav_parity.py`.
+Eleven sections ordered by icon hue (`_LANDING_HUE_ORDER`): recruiter · security · tv · aspira
+(`/spire`) · graph · nightfall · noodle · printer · ui · mtg · tarot. Each shows its **nav code**
+(`_NAV_LABELS`, same as the bottom nav, so nightfall reads `12AM` in both), its **title**
+(`_LANDING_BLURBS`) and one plain line (`_LANDING_DESCS`). Nav parity is pinned by
+`tests/test_landing_nav_parity.py`.
 
 ### 9a. One angle drives everything
 
