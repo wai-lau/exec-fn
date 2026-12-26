@@ -5,12 +5,14 @@ Every API route, one line each. Indexed from CLAUDE.md and
 
 - POST `/api/morning`: retrospective, purge stale notes, archive activity_log, reset chat (4:30 AM
   cron)
+- GET `/api/nightly`: **Public.** `{at}` of the last finished morning run (`null` before one); open
+  pages reload when it moves.
 - GET `/api/rd/log`: Today's activity log (last 20 entries)
 - GET `/api/rd`: Returns rd.json; `?id=<card>` returns that card alone, in the same shape
 - PATCH `/api/rd`: **Merge-by-id, NOT whole-array replace** (`helpers._merge_cards`): clients send
   only touched cards + fields; omitted fields (esp. server-owned `nudge`) are preserved. Runs
-  schedule side-effects (`_apply_patch_schedule`), recurring revival, monitor debounce.
-  **ARCHITECTURE.md §20h**.
+  schedule side-effects (`rd_patch_schedule.apply_patch_schedule`), recurring revival, monitor
+  debounce. **ARCHITECTURE.md §20h**.
 - POST `/api/rd/{card_id}/schedule`: Drop a card on a /rd calendar day (`{date}`); keeps an existing
   clock time; 409 if it would defer an active nudge. **ARCHITECTURE.md §8**.
 - POST `/api/rd/{card_id}/recalc`: Owner-only. Rebuild/recalculate the card's nudge breakdown
@@ -117,11 +119,11 @@ Every API route, one line each. Indexed from CLAUDE.md and
   `/api/oc/attached` (the session every device rejoins); POST `/api/oc/abort`,
   `/api/oc/chat` (SSE): **Owner-only.** opencode on Wai's desktop via the 8133 tunnel
   (`routes_oc.py`, `oc_client.py`). ARCHITECTURE.md §20l.
-- GET `/api/hosaka/voices`: Owner-only. Proxies the TTS upstream's `/v1/voices` list (empty list on
-  upstream error).
-- GET `/api/hosaka/health`: Guest-or-full. Probes the TTS upstream → `{ok:true}` or 503
-  `{ok:false,detail}`. Liveness = a real response (the reverse-tunnel port stays bound when the home
-  server is down). `/hosaka` polls it to show "TTS server offline".
+- GET `/api/hosaka/voices`: Owner-only. Merges the `/v1/voices` lists of both TTS upstreams (home
+  box and piper); an upstream that fails adds nothing.
+- GET `/api/hosaka/health`: Guest-or-full. Probes both TTS upstreams → `{ok, home, piper}`, 503 when
+  neither answers. Liveness = a real response (the reverse-tunnel port stays bound when the home
+  server is down). `/hosaka` polls it to say what is offline. **ARCHITECTURE.md §4a**.
 - GET/POST `/api/hosaka/mode`: **Owner-only.** GET → `homo`/`lomo`/`unavailable` (box emo/idle read
   lomo; dead TTS or unreachable box → `unavailable`; 90s grace after a switch). POST `{action:
   homo|lomo, force?}`; 409 if it would cut off users. **ARCHITECTURE.md §4b-ii**.
