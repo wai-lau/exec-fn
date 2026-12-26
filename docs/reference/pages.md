@@ -69,8 +69,9 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
 - `/hosaka`: **Owner-only** (since 2026-11-10; `/api/hosaka/health` + both sockets stay
   guest-or-full for `/tarot`) TTS page (default voice `charlie`) streaming from the home GPU box via
   a same-origin WS proxy (`routes_tts.py`). Presence count (`/ws/hosaka/presence`; `/tarot` readers
-  count too) and an owner-only GPU-mode strip (`web/gpu-mode.{css,js}`): nomo (sends `idle`, glados
-  only) / lomo (nicole + glados) / homo (all) that live-syncs over SSE. **ARCHITECTURE.md §4**.
+  count too) and an owner-only GPU-mode strip (`web/gpu-mode.{css,js}`): lomo (nicole + glados) /
+  homo (all), or "unavailable" when the home server is down; it live-syncs over SSE.
+  **ARCHITECTURE.md §4**.
 - `/oc`: **Owner-only.** Chat with opencode on Wai's desktop (the /mtg shell; rejoins the
   last attached session, else a tappable list; `/new`, `/exit`, `/stop`).
   Unlinked from the nav. ARCHITECTURE.md §20l.
