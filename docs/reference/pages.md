@@ -72,9 +72,6 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
   count too) and an owner-only GPU-mode strip (`web/gpu-mode.{css,js}`): lomo (nicole + glados) /
   homo (all), or "unavailable" when the home server is down; it live-syncs over SSE.
   **ARCHITECTURE.md §4**.
-- `/oc`: **Owner-only.** Chat with opencode on Wai's desktop (the /mtg shell; rejoins the
-  last attached session, else a tappable list; `/new`, `/exit`, `/stop`).
-  Unlinked from the nav. ARCHITECTURE.md §20l.
 - `/printer`: Wai's ELEGOO Centauri Carbon, reverse-proxied from the home LAN (`routes_printer.py`,
   `printer_proxy.py`, `printer_camera.py`, `printer_status.py`). **Owner**: the full SPA (drives the
   machine). **Guest**: read-only camera (pulled via `/printer/frame`, ~10fps) + job strip, no

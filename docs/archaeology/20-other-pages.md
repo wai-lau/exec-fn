@@ -13,3 +13,6 @@
 - 20i: tall cards (recurring + notes + 5-step breakdown) used to push the action buttons out of reach when they were inside the one scrolling box; each of the three footer fixes was a separate bug (a `90vh` box in iOS's large viewport drops its bottom below the visible area; invisible to headless WebKit, which has no browser chrome). An unstyled `textarea` fell through to chrome.css's phosphor-green page default (green bar on an orange card); a `currentColor` thumb changed hue per card; Chrome 121+ lets the standard scrollbar prop override the webkit thumb without the `@supports` guard.
 
 
+- `/oc` (2026-12-11 to 2026-12-26, removed at the owner's request): a phone page that drove opencode
+  on the desktop through a reverse SSH tunnel to the droplet's port 8133 (`routes_oc.py`,
+  `oc_client.py`, `oc-box/`). Its keyboard readout, `?kbdebug`, moved to `/mtg`.

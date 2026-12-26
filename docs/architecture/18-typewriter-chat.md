@@ -1,6 +1,6 @@
 ## 18. The typewriter and the shared chat surfaces
 
-Shared across `/mtg`, `/tarot`, `/oc` and the Exec panel: look = `chat-msg.css` (+ shell files),
+Shared across `/mtg`, `/tarot` and the Exec panel: look = `chat-msg.css` (+ shell files),
 stream bubble + caret = `chat-dom.js` (`chatStreamDiv`, `chatCaret`), reveal = `typewriter.js`,
 voice = `voice-narrator.js` + `voice-ui.js` + `voice-util.js`, mic = `voice-input.js` (engine +
 `bindComposer`). **One copy cannot drift** — a copy is a fix you will forget to apply.
@@ -14,7 +14,7 @@ voice = `voice-narrator.js` + `voice-ui.js` + `voice-util.js`, mic = `voice-inpu
 | Surface | Speed | Why |
 |---|---|---|
 | `/tarot` (`tarot-stream.js`, `SPEED`) | 1.25 | a reading is paced to be listened to |
-| `/mtg`, `/oc`, Exec panel (`MTG_TYPE_SPEED`, `OC_TYPE_SPEED`, `EXEC_TYPE_SPEED`) | 5 (65ms a character becomes 13) | read for an answer: must not lag |
+| `/mtg`, Exec panel (`MTG_TYPE_SPEED`, `EXEC_TYPE_SPEED`) | 5 (65ms a character becomes 13) | read for an answer: must not lag |
 
 **The clock and the paint are separate** (`twGuess`): characters come due on the pace above,
 `render` runs at most once a frame with all that is due by then. A render parses the whole reply, so
@@ -28,7 +28,7 @@ types; a shown page that gets none paints every 100 ms. Pinned by
 Those speeds are the SILENT pace (`twGuess`). When narrating, **`twAudio`** (a whole
 utterance) or `twSeries` (a reply still being written, 18a-iii) keeps the per-character
 weights for shape but rescales the total to the measured utterance. Only the two surfaces that speak
-call it, `/tarot` and the Exec panel (`/mtg` and `/oc` have no voice and are `twGuess` only); they
+call it, `/tarot` and the Exec panel (`/mtg` has no voice and is `twGuess` only); they
 differ only in render target and fallback speed (`tarot-stream.js` binds it with `leadMs: 350`).
 
 - **`leadMs`** (default 0; `/tarot` 350): reveal runs ahead of the voice by a CONSTANT offset, `(el + leadS) / dur` — not a multiplier (proportional lead finishes early). Only moves the target char, never the stall watchdogs.

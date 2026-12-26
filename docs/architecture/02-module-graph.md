@@ -24,16 +24,16 @@ other this way).
   no project module; `auth.py` 9 (`routers`, `routes_views`, `routes_nightfall`,
   `routes_exec`, `routes_graph`, `routes_printer`, `routes_tts`, `tarot.routes`,
   `rate_limit`); `rate_limit.py` 2 (`tarot.routes`, `mtg.routes`);
-  `pages.py` 8 (`routes_views`, `routes_graph`, `routes_printer`, `routes_tts`,
-  `routes_zombo`, `routes_oc`, `routes_legal`, the unlinked `routes_emet`);
+  `pages.py` 7 (`routes_views`, `routes_graph`, `routes_printer`, `routes_tts`,
+  `routes_zombo`, `routes_legal`, the unlinked `routes_emet`);
   `app_paths.py` 5. Counts are for `api/` alone; the spire app adds its own.
 - **Collapsed subsystems:** `tarot/*` (13 modules: `routes -> agent -> tools -> lookup -> cards`,
   plus `prompt`, `spreads`, `state_echo`, `openings`, `openings_gen`, `openings_loop`, `prefetch`,
   `voice_synth`) and `mtg/*` (5: `routes -> agent -> prompt/tools -> lookup`; `mtg.agent` also takes
-  its error event from `tarot.agent`, undrawn). `LEAF` = seven route modules (`routes_graph`,
-  `routes_printer`, `routes_tts`, `routes_zombo`, `routes_oc`, `routes_legal`,
+  its error event from `tarot.agent`, undrawn). `LEAF` = six route modules (`routes_graph`,
+  `routes_printer`, `routes_tts`, `routes_zombo`, `routes_legal`,
   `routes_status_notes`) and their own leaves (`graph_*`, `printer_*`, `tts_routing`,
-  `gpu_mode_client`, `oc_client`); the seven route modules import `routers` and are imported by
+  `gpu_mode_client`); the six route modules import `routers` and are imported by
   `main`. `tarot/*` also imports `tts_routing` and `gpu_mode_client` (the `TAROT --> LEAF` edge).
 - `chat` is NOT imported by `routes_chat` (it goes through `chat_passes`).
 - `scheduler` is reached from `card_schedule`, `morning`, `chat`, `nudge`,

@@ -63,8 +63,8 @@ stripe is the same: a hard 1-unit green row in the second unit of every two.
 
 ### 10c. Dimming on the dense pages
 
-`/rd`, `/hq`, `/mtg` and `/oc` keep all four layers ON TOP at `--z-modal`, **dimmed to 0.65** via
-the shared `web/crt-dim.css` (linked from `rd.html`, `hq.html`, `mtg.html`, `oc.html`):
+`/rd`, `/hq` and `/mtg` keep all four layers ON TOP at `--z-modal`, **dimmed to 0.65** via
+the shared `web/crt-dim.css` (linked from `rd.html`, `hq.html`, `mtg.html`):
 `.cyber-bg`/`.cyber-lines`/`.cyber-scan` at `opacity: .65`; punch `blur(0.3px) brightness(0.9)
 contrast(1.3)`. The rule replaces the whole filter chain, so it must repeat the blur. `/tarot` stays
 at full strength — its CRT is the mood.

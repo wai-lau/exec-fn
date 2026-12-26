@@ -1,5 +1,5 @@
 // ?kbdebug: a live readout of the keyboard geometry, for chasing iOS gaps
-// above the soft keyboard from a phone screenshot (2026-12-11, /oc). Inert
+// above the soft keyboard from a phone screenshot (2026-12-11, /mtg). Inert
 // without the query flag. Numbers are CSS px.
 (function () {
   if (!new URLSearchParams(location.search).has('kbdebug')) return;

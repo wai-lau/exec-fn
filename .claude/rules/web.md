@@ -91,7 +91,7 @@ rather than sending. **The mic drops everything heard while a reply streams or t
 
 ### Chat surfaces (shared CSS)
 
-`/mtg`, `/tarot`, `/oc` and the **Exec panel** are ONE transcript look in four stacked files, so a
+`/mtg`, `/tarot` and the **Exec panel** are ONE transcript look in four stacked files, so a
 value changes in one place. **`web/chat-dom.js` does the same for the markup**: `chatStreamDiv()`
 (the assistant bubble + its waiting cursor) and `chatCaret()` (the contenteditable's drawn caret).
 Keep the caret's try/catch: WebKit throws `IndexSizeError` on a stale selection, which blanks the
@@ -104,7 +104,7 @@ page mid-send.
   pages' rules the last word over the panel's.
 - **`chat.css`** — the full-page shell only: non-scrolling body, `#terminal` pinned to the window,
   `#input-bar` above the keyboard.
-- **`chat-doc.css`** — `/mtg` and `/oc`: the document palette + the `--kb-anchor`/`--input-h`
+- **`chat-doc.css`** — `/mtg`: the document palette + the `--kb-anchor`/`--input-h`
   terminal inset.
 - **`chat-reader.css`** — `/tarot` only: the neon reader mood, plus one size and leading for text
   and composer (`--reader-fs`, `--reader-lh`).
@@ -125,8 +125,8 @@ File split, the jump table and the gutter rules: **ARCHITECTURE.md §18**.
 ## Typewriter
 
 `web/typewriter.js`: every chat surface reveals a reply character by character: `twAudio` paces to
-the measured utterance when the voice is on; `twGuess` is the silent pace (`/tarot` 1.25, `/mtg`,
-`/oc` and the Exec panel 5; `/tarot` leads the voice by 350ms). Markdown SYNTAX is jumped, never
-typed, and costs zero reveal time. The waiting indicator is a blinking block. Each surface **awaits
-the reveal before its settle pass**, but narration must start BEFORE that await. A reveal must never
-hang — every failure path ends at the guessed pace. **ARCHITECTURE.md §18**.
+the measured utterance when the voice is on; `twGuess` is the silent pace (`/tarot` 1.25, `/mtg` and
+the Exec panel 5; `/tarot` leads the voice by 350ms). Markdown SYNTAX is jumped, never typed, and
+costs zero reveal time. The waiting indicator is a blinking block. Each surface **awaits the reveal
+before its settle pass**, but narration must start BEFORE that await. A reveal must never hang —
+every failure path ends at the guessed pace. **ARCHITECTURE.md §18**.
