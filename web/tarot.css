@@ -217,7 +217,10 @@ body.reader-speaking .tarot-card[data-next="true"] {
   0%,100% { outline:1px solid hsl(var(--green-hsl) / 0.12); }
   50%     { outline:2px solid hsl(var(--green-hsl) / 0.45); }
 }
-.msg.event { color:hsl(var(--green-hsl) / 0.45); font-style:italic; font-size: var(--fs-sm); margin: var(--space-2) auto; }
+.msg.event {
+  color:hsl(var(--green-hsl) / 0.45); font-style:italic;
+  font-size: var(--reader-fs); margin: var(--space-2) auto;
+}
 .msg.event::before { content:"~ "; opacity:0.5; }
 
 /* a failed turn's line and its one action (tarot-view.js showTurnFailed) */
@@ -236,7 +239,7 @@ body.opening-pending .msg.assistant { display:none; }
    on, audio not yet unlocked) -- removed once the turn fires */
 .begin-hint {
   color:hsl(var(--green-hsl) / 0.45); font-style:italic;
-  font-size: var(--fs-sm); text-align:center; margin:auto;
+  font-size: var(--reader-fs); text-align:center; margin:auto;
   animation:begin-hint-pulse 1.8s ease-in-out infinite;
 }
 
@@ -339,7 +342,7 @@ body.opening-pending .msg.assistant { display:none; }
    (querent white, reader green). Same family/size/weight, line-height, tracking,
    and glow, so the two voices read as one hand in two colours. */
 .msg.user {
-  line-height: var(--lh-relaxed); letter-spacing: var(--tracking-wide);
+  line-height: var(--reader-lh); letter-spacing: var(--tracking-wide);
   text-shadow: 0 0 4px hsl(var(--green-hsl) / 0.12), 0 0 10px hsl(var(--green-hsl) / 0.12);
 }
 
