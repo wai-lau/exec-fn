@@ -19,7 +19,7 @@ handles the reasoning, the scheduling and the voice.
 | **Nudge loop** | Splits a task into prep steps that back-schedule to finish before the event, then nudges you once at each step's start time. Moving a due date means answering "what happens if this slips?" first |
 | **Morning pipeline** | 4:30 AM cron. Retrospective over yesterday, pulls durable facts into a long-term profile, imports GCal, restacks the day |
 | **Exec voice** | Every reply is read aloud in a GLaDOS register over a streamed TTS backend |
-| **Side apps** | A Magic: The Gathering rules assistant, a tarot reader in Rachel Pollack's voice, and an embedded browser RPG |
+| **Side apps** | A Magic: The Gathering rules assistant, a tarot reader, a browser RPG, a tower defence game, encrypted scheduling polls |
 
 ## Stack
 
