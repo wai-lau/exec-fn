@@ -21,12 +21,13 @@ Source of truth is `scripts/pre-commit`; `.git/hooks/pre-commit` symlinks to it 
 | fixture resolution (§13e) | staged `tests/*.py` or `api/*.py` | stale/renamed fixture reference |
 | page smoke + admin-tier guard (§13d) | staged `api/*.py` or templates | a broken route; a `protected` route open to guest/anon |
 | repo gates, by `REPO_NAME` | `spire`: staged `web/aspira-*.js`, `aspira.html` or `scripts/spire-smoke/` → `scripts/spire-smoke/smoke.mjs`. `cc-sidecar`: staged `.mjs` → `node --check` + every `*.test.mjs` | blank/throwing game; failing sidecar suite |
-| tarot progression (WebKit, `run_capped`) | staged `api/tarot/`, `tarot.html`, `web/tarot*.js`, `hosaka-audio.js`, or its test | a reading that can hang |
+| tarot progression, recovery, speech (WebKit) | staged tarot files, `hosaka-audio.js`, `voice-narrator.js` or their tests | a reading that can hang |
 | exec-voice (WebKit, `run_capped`) | staged `exec-voice.js`, `exec-voice-listener.js`, `voice-util.js`, `exec-bubble.js`, `hosaka-audio.js`, `api/pages.py`, or its test | Exec not speaking in its voice |
+| noodle smoke (WebKit) | `noodle`: staged `web/`, `api/` or `test_noodle_browser_smoke.py` | a poll that cannot be made, voted on or reopened |
 | instruction-file size cap | staged `CLAUDE.md` or `.claude/rules/*.md` | a staged blob over 25000 chars |
 
 Non-blocking: a reminder when `api/*.py`/templates are staged without a docs file (`CLAUDE.md`,
-`.claude/rules/`, `ARCHITECTURE.md`, `ARCHAEOLOGY.md`, `docs/`).
+`.claude/rules/`, `.claude/skills/`, `ARCHITECTURE.md`, `ARCHAEOLOGY.md`, `docs/`).
 
 **The pre-push hook** is `scripts/pre-push` (`.git/hooks/pre-push` symlinks to it; the same
 `install-hooks.sh`). It runs the owner's `~/bin/public-leak-check pre-push <remote> <url>`,
