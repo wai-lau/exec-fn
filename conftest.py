@@ -84,11 +84,17 @@ def pytest_configure(config):
 
 @pytest.fixture(scope="session")
 def base_url() -> str:
-    """Probe the live app once; skip the whole suite if it isn't reachable."""
+    """Probe the live app once; skip the whole suite if it isn't reachable.
+
+    Another project on the same port FAILS it: on 2026-12-26 one held :8080 here,
+    and its answers read as dozens of broken exec-fn routes."""
     try:
-        httpx.get(f"{BASE_URL}/login", timeout=5.0)
+        login = httpx.get(f"{BASE_URL}/login", timeout=5.0)
     except httpx.HTTPError as e:
         pytest.skip(f"app not reachable at {BASE_URL}: {e}")
+    if "/exec-skull.svg" not in login.text:
+        pytest.fail(f"{BASE_URL} is not exec-fn (its /login has no exec-skull icon). "
+                    "Set SMOKE_BASE_URL to a running exec-fn.", pytrace=False)
     return BASE_URL
 
 
