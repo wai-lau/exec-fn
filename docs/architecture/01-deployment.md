@@ -160,8 +160,12 @@ shim `scripts/pre-commit` (a verbatim copy of `scripts/subrepo-pre-commit`) and
 ship). The shim:
 - **as a submodule here** -> `exec`s this repo's `scripts/pre-commit`;
 - **cloned alone** -> sparse-pulls ONLY `scripts/tooling-paths.txt` into the
-  gitignored `.exec-fn/` (at most hourly, `--depth 1 --filter=blob:none`,
-  `--ff-only`), clearing `GIT_DIR`/`GIT_INDEX_FILE` for its git calls. A
+  gitignored `.exec-fn/` (`--depth 1 --filter=blob:none`), clearing
+  `GIT_DIR`/`GIT_INDEX_FILE` for its git calls. It refreshes at most hourly,
+  counted from the last refresh that WORKED (its own stamp file); a failed one
+  prints git's reason and is tried again at the next commit. It moves the copy to
+  exec-fn's master outright, so a rewritten history does not strand it, and never
+  moves a `.exec-fn` that is a symlink (`tests/test_subrepo_shim_refresh.py`). A
   tooling-only copy runs the lints; tests and eslint (needs this repo's
   `node_modules`) are skipped with a note.
 

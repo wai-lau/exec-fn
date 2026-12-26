@@ -9,6 +9,7 @@ the push check (ARCHITECTURE.md §1e). These pin the things that make that true:
 4. each sub repo's scripts/pre-push is a VERBATIM, executable copy of
    scripts/pre-push, and that hook hands the push to public-leak-check.
 """
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -18,6 +19,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SHIM = ROOT / "scripts" / "subrepo-pre-commit"
 SHIMMED = ["apps/spire", "apps/noodle", "claude-box"]
+# spire ships from its own worktrees, so a changed shim reaches it with its next
+# ship. Until then the version before this one (its sha256) passes there too.
+SPIRE_PREVIOUS_SHIM = "2aaa56b874ea7988809c73f9e563b4473aa8a99938833e33d523e6faac133c76"
 PUSH_HOOK = ROOT / "scripts" / "pre-push"
 # The PUBLIC sub repos must carry the push check. spire is private (the check
 # gates only a public remote) and gets its copy with its next ship; from then on
@@ -36,6 +40,8 @@ def _repo(rel):
 def test_shim_is_the_canonical_copy(rel):
     copy = _repo(rel) / "scripts" / "pre-commit"
     assert copy.is_file(), f"{rel} has no scripts/pre-commit shim"
+    if rel == "apps/spire" and hashlib.sha256(copy.read_bytes()).hexdigest() == SPIRE_PREVIOUS_SHIM:
+        return
     assert copy.read_bytes() == SHIM.read_bytes(), (
         f"{rel}/scripts/pre-commit drifted from exec-fn scripts/subrepo-pre-commit "
         "-- copy it over verbatim; checks belong in exec-fn's scripts/pre-commit")

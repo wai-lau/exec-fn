@@ -21,16 +21,30 @@ fi
 tgit() { env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX git -C "$T" "$@"; }
 T="$ROOT/.exec-fn"
 URL="${EXEC_FN_URL:-https://github.com/wai-lau/exec-fn}"
-if [ ! -d "$T/.git" ]; then
+# A copy is fresh only once the UPDATE worked: git writes FETCH_HEAD before that,
+# so its age would hide a failed update for an hour.
+STAMP="$T/.git/tooling-refreshed"
+# Not a pull: the copy moves to exec-fn's master even when that history was rewritten.
+refresh() {
+  tgit -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 fetch -q --depth 1 origin master \
+    && tgit checkout -q -B master FETCH_HEAD && touch "$STAMP"
+}
+if [ -L "$T" ]; then
+  exec "$T/scripts/pre-commit" "$@"  # someone's own checkout: run it, never move it
+elif [ ! -d "$T/.git" ]; then
   echo "exec-fn tooling: first use -- pulling the lint files into .exec-fn/ (gitignored)"
   env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE git clone -q --depth 1 \
     --filter=blob:none --no-checkout "$URL" "$T"
   tgit sparse-checkout set --no-cone /scripts/tooling-paths.txt
   tgit checkout -q
-elif [ -z "$(find "$T/.git/FETCH_HEAD" -mmin -60 2>/dev/null)" ]; then
-  tgit pull -q --ff-only 2>/dev/null \
-    || echo "NOTE: could not refresh exec-fn tooling; using the copy in .exec-fn/"
+  touch "$STAMP"
+elif [ -z "$(find "$STAMP" -mmin -60 2>/dev/null)" ]; then
+  WHY="$(refresh 2>&1)" || {
+    echo "NOTE: could not refresh exec-fn tooling; using the copy in .exec-fn/. git said:"
+    echo "$WHY" | head -5 | sed 's/^/  /'
+  }
 fi
 # shellcheck disable=SC2046  # one pattern per line, none with spaces
-tgit sparse-checkout set --no-cone $(grep -v '^[[:space:]]*#' "$T/scripts/tooling-paths.txt")
+tgit sparse-checkout set --no-cone $(grep -v '^[[:space:]]*#' "$T/scripts/tooling-paths.txt") \
+  || echo "NOTE: could not update the list of tooling files in .exec-fn/"
 exec "$T/scripts/pre-commit" "$@"
