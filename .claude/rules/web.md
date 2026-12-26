@@ -54,7 +54,7 @@ landing by `tests/test_landing_nav_parity.py`. Icons are GENERATED traced pixel-
 re-font via `.nav-label.glyph`, sized by `transform`, never `font-size`. Standalone launch adds `F5`
 (guest nav always). **Exec is NOT a nav entry** — a floating bubble (`#exec-bubble`) under the CRT
 stack, hidden while its panel is open: on `/rd`+`/hq` it toggles the panel, elsewhere navigates to
-`/hq?exec=open`; guests get none, and `/aspira` has none (it covered the build buttons). The panel
+`/hq?exec=open`; guests get none, and `/spire` has none (it covered the build buttons). The panel
 speaks (`exec-voice.js`), listens (`exec-mic.js`) and carries NO todo list (2026-11-20) — the
 scratch list (`exec-todos.js`) lives only beside the calendar on `/rd`. Non-`full_height` pages
 scroll inside `.page-scroll`. **ARCHITECTURE.md §12**.
@@ -79,10 +79,9 @@ that can lose its voice (hence `tarotVoice.probeHome()` and the offline note). E
 line to say with no gesture yet shows the `[ tap to hear Exec ]` overlay (`web/voice-gate.js`),
 because iOS's silent-switch loop pauses Wai's music. **ARCHITECTURE.md §4c**.
 
-**OFF means off, not muted** (changed 2026-09-20 — the `/tarot` button used to be a volume mute that
-kept narrating and kept pacing the reveal to audio nobody could hear). Nothing is synthesized, no
-socket opens, `speak()` returns a DEAD controller, and the surface types at its own fast pace. One
-flag, no second state to keep in sync.
+**OFF means off, not muted**: a muted narrator would still pace the reveal to audio nobody hears.
+Nothing is synthesized, no socket opens, `speak()` returns a DEAD controller, and the surface types
+at its own fast pace. One flag, no second state to keep in sync.
 
 **Voice goes both ways on both surfaces.** `voice-input.js` is the mic engine + `bindComposer`;
 `exec-mic.js`/`tarot-mic.js` are thin bindings. A final result ARMS a send 1s out (`SEND_DELAY_MS`)
@@ -91,12 +90,11 @@ rather than sending. **The mic drops everything heard while a reply streams or t
 
 ### Chat surfaces (shared CSS)
 
-`/mtg`, `/tarot` and the **Exec panel** are ONE transcript look in four stacked files — they used to
-be three near-copies of the same forty lines, drifting a value at a time. **`web/chat-dom.js` is the
-same argument in markup**: `chatStreamDiv()` (the assistant bubble + its waiting cursor) and
-`chatCaret()` (the contenteditable's drawn caret) had four copies each, and the panel's caret was
-still missing the try/catch the other three grew after WebKit threw `IndexSizeError` on a stale
-selection and blanked the page mid-send. One copy cannot drift.
+`/mtg`, `/tarot`, `/oc` and the **Exec panel** are ONE transcript look in four stacked files, so a
+value changes in one place. **`web/chat-dom.js` does the same for the markup**: `chatStreamDiv()`
+(the assistant bubble + its waiting cursor) and `chatCaret()` (the contenteditable's drawn caret).
+Keep the caret's try/catch: WebKit throws `IndexSizeError` on a stale selection, which blanks the
+page mid-send.
 
 - **`chat-msg.css`** — the vocabulary (`.msg` roles + markers, markdown, composer, and the `.mic`
   prompt states). **Deliberately position-free**, so the same rules work in a panel that slides in
@@ -105,9 +103,10 @@ selection and blanked the page mid-send. One copy cannot drift.
   pages' rules the last word over the panel's.
 - **`chat.css`** — the full-page shell only: non-scrolling body, `#terminal` pinned to the window,
   `#input-bar` above the keyboard.
-- **`chat-doc.css`** — `/mtg`: the document palette + the `--kb-anchor`/`--input-h` terminal inset.
-- **`chat-reader.css`** — `/tarot` only: the neon reader mood, `--lh-relaxed` over the dense shared
-  default.
+- **`chat-doc.css`** — `/mtg` and `/oc`: the document palette + the `--kb-anchor`/`--input-h`
+  terminal inset.
+- **`chat-reader.css`** — `/tarot` only: the neon reader mood, plus one size and leading for text
+  and composer (`--reader-fs`, `--reader-lh`).
 
 **One gutter.** Every marker (`>` `$` `#` `~` `+`) hangs in a fixed `1ch` column (`--chat-gutter`);
 `.msg:has(> .msg-mark)::before { content: none }` must sit AFTER the role markers. Dense by design
@@ -125,8 +124,8 @@ File split, the jump table and the gutter rules: **ARCHITECTURE.md §18**.
 ## Typewriter
 
 `web/typewriter.js`: every chat surface reveals a reply character by character: `twAudio` paces to
-the measured utterance when the voice is on; `twGuess` is the silent pace (`/tarot` 1.25,
-`/mtg`/Exec panel 5; `/tarot` leads the voice by 350ms). Markdown SYNTAX is jumped, never typed, and
-costs zero reveal time. The waiting indicator is a blinking block. Each surface **awaits the reveal
-before its settle pass**, but narration must start BEFORE that await. A reveal must never hang —
-every failure path ends at the guessed pace. **ARCHITECTURE.md §18**.
+the measured utterance when the voice is on; `twGuess` is the silent pace (`/tarot` 1.25, `/mtg`,
+`/oc` and the Exec panel 5; `/tarot` leads the voice by 350ms). Markdown SYNTAX is jumped, never
+typed, and costs zero reveal time. The waiting indicator is a blinking block. Each surface **awaits
+the reveal before its settle pass**, but narration must start BEFORE that await. A reveal must never
+hang — every failure path ends at the guessed pace. **ARCHITECTURE.md §18**.

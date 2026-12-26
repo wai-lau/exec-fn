@@ -2,7 +2,7 @@
 name: deploy
 description: >-
   Use after pushing exec-fn from the local checkout (~/src/exec-fn) to put the change live on
-  the droplet, or when a rebuild of the container is needed. Not for the droplet claude, whose
+  the droplet, rebuilding the container when its inputs changed. Not for the droplet claude, whose
   edits in /exec-fn are already live.
 ---
 
@@ -25,8 +25,9 @@ nothing (`api/` hot-reloads, `web/` and templates are read per request).
   whose they are; `--discard` overrides only when they are known to be throwaway.
 - **No `sudo` on the git half**: only docker needs it; the tree belongs to the deploy user
   (chowned back on 2026-09-12).
-- **Rebuild only if** `Dockerfile`, `requirements.txt`, `entrypoint.sh`, `worker-watchdog.sh` or
-  `exec-fn.cron` changed: on the droplet, `cd /exec-fn && docker compose up -d --build`.
+- **It rebuilds the image itself** when `api/Dockerfile`, `requirements.txt`, `entrypoint.sh`,
+  `worker-watchdog.sh` or `exec-fn.cron` changed. By hand, only to rebuild with none of them
+  changed: on the droplet, `cd /exec-fn && sudo docker compose up -d --build api`.
 
 ## Check it live
 

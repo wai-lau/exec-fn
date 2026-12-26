@@ -22,19 +22,19 @@ Loads when an Exec chat, monitor or Discord file is touched. Routes:
 Bound in `chat_tools._TOOL_HANDLERS`; schemas in `chat._chat_tools()`. Exec sees every rd + hq card
 and the archives/exile moves of the last 7 days (`exec_board.py`, **ARCHITECTURE.md §7e**).
 
-**The Exec panel runs on the /cc sidecar** since 2026-09-28 (phase 3): it posts Wai's words to
+**The Exec panel runs on the /cc sidecar**: it posts Wai's words to
 `/api/cc/query` and replays `/api/cc/exec-history` (the /cc thread + chat.json's nudges/comments by
 time) — one conversation behind both doors; the SDK keeps real tool calls in the thread, so no
 two-pass guard there. **ARCHITECTURE.md §7f**.
 
-**Every Discord Exec turn is TWO PASSES** (`api/chat_passes.py`; the web panel used it until phase
-3): **ACT** (tools on, its text DISCARDED, tool rounds until it stops) then **REPLY** (`tool_choice:
-none`, streamed, reports only what the tool results show). A reply that finds a requested action
-missing answers `[redo: …]` instead — never shown, sent back to the act pass as an `[auto-check, not
-from Wai]` note (stripped before save), at most 2 times. Why: history is flattened without tool
-calls, so a single pass learned to SAY "Added X" without calling anything (2026-09-24, two hang-out
-cards that never existed, with an invented card id). Cost: ~9s to first text on an action turn vs
-~2s on a question. **ARCHITECTURE.md §5**.
+**Every Discord Exec turn is TWO PASSES** (`api/chat_passes.py`): **ACT** (tools on, its text
+DISCARDED, tool rounds until it stops) then **REPLY** (`tool_choice: none`, streamed, reports only
+what the tool results show). A reply that finds a requested action missing answers `[redo: …]`
+instead — never shown, sent back to the act pass as an `[auto-check, not from Wai]` note (stripped
+before save), at most 2 times. Why: history is flattened without tool calls, so a single pass
+learned to SAY "Added X" without calling anything (2026-09-24, two hang-out cards that never
+existed, with an invented card id). Cost: ~9s to first text on an action turn vs ~2s on a question.
+**ARCHITECTURE.md §5**.
 
 - `create_card`: Add card. Default column `rd`; pass `column="hq"` for today. If `due_date` given,
   runs `card_schedule.apply_schedule` → `scheduler.schedule_to_day()` (rd→hq on due day if in
@@ -110,7 +110,7 @@ without `discord.py` installed) import fine: `import discord` is deferred *insid
   both; `{thinking}` events are ignored. **No edits to the nudge/monitor call sites.**
 - **Inbound** — `on_message` from the owner's user-id, in a DM only, runs `exec_reply()`: loads the
   shared `chat.json` history, runs the same TWO-PASS turn (`chat_passes.run_turn`, collected not
-  streamed; see Exec chat tools below) with the same `_build_chat_system_prompt` + `_chat_tools`
+  streamed; see Exec chat tools above) with the same `_build_chat_system_prompt` + `_chat_tools`
   (full parity — can create/schedule/decompose cards), persists via `_save_chat`, and replies in the
   DM. So the phone and the web bubble are one conversation. Sync helpers go through
   `asyncio.to_thread`; replies are chunked to Discord's 2000-char cap.

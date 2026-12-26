@@ -1,11 +1,11 @@
 ---
 paths:
   - "scripts/**"
-  - "Dockerfile"
+  - "api/Dockerfile"
   - "docker-compose.yml"
-  - "entrypoint.sh"
+  - "api/entrypoint.sh"
   - "api/worker-watchdog.sh"
-  - "exec-fn.cron"
+  - "api/exec-fn.cron"
   - "bootstrap.sh"
   - "status-box/**"
   - "api/scripts/**"

@@ -100,14 +100,19 @@ ARCHITECTURE.md / ARCHAEOLOGY.md. Pre-commit blocks CLAUDE.md or any `.claude/ru
 | Docker | Single container, `TZ=America/New_York` set in compose |
 | Cron | Inside container — fires `POST /api/morning` at 4:30 AM ET |
 
-**When testing TTS, switch the GPU to `homo` first** (`POST /api/hosaka/mode {"action":"homo"}`) — on `idle` the models load on demand and first-byte latency is ~4.6s of cold load, which reads as broken and hides the real number; loaded it is **0.36s** (measured 2026-09-10, nicole/kokoro). From a box that was fully OFF the first synth is worse still: **10.3s** to first audio, with the next two at 704ms / 433ms (measured 2026-09-20).
+**When testing TTS, switch the GPU to `homo` first** (`POST /api/hosaka/mode {"action":"homo"}`): on
+`idle` the models load on demand, and those seconds of loading hide the real latency (about 0.4 s
+loaded). Numbers: **ARCHITECTURE.md §4a**.
 
 Models: `claude-opus-4-8` for reasoning, chat, voice, and the nudge graph; `claude-haiku-4-5` for
 two cheap classification calls — NL date-parse (`card_llm.parse_date_natural`) and gcal event
 batch-classify (`gcal._haiku_classify_batch`). Auth: `ANTHROPIC_API_KEY` in `.env` — these are
 pay-per-token API calls, NOT a Claude subscription.
 
-**Prompt caching** (`cache_control: ephemeral`, 5-min TTL) on the static system prefixes of **Tarot**, **MTG** and **Exec chat**. **Opus will not cache a prefix under 4096 tokens — silently.** Rule when editing any of them: the marker goes on a byte-stable block, anything per-turn goes elsewhere. Call sites + token counts: **ARCHITECTURE.md §5**.
+**Prompt caching** (`cache_control: ephemeral`, 5-min TTL) on the static system prefixes of
+**Tarot**, **MTG** and **Exec chat**. **Opus 4.8 will not cache a prefix under 1,024 tokens —
+silently.** Rule when editing any of them: the marker goes on a byte-stable block, anything per-turn
+goes elsewhere. Call sites + token counts: **ARCHITECTURE.md §5**.
 
 ---
 
