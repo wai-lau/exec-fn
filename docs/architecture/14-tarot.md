@@ -124,7 +124,15 @@ owner's own readings are saved on the server. Pinned by `tests/test_tarot_recove
 Owner decision, 2026-12-07: speak in segments while the reply streams, provided a test shows no
 glitches. Measured the same day on a real High Priestess turn (real Opus, real kokoro, headless browser, a one-off probe script): first spoken word **2.3s** in Chromium and **3.4s** in WebKit, against **5.4s** for the whole-reply path, and **zero gaps** between segments across 3 runs (4 to 5 segments each). The whole-reply path waited for the full reply, then synthesized it all.
 
-- **Cutting** (`tarotSpeechCutter`, web/tarot-speech.js): a segment ends at sentence punctuation (plus closing quote/bracket/marker) or a blank line, and only once more text follows it, so the LAST sentence always waits for the stream's end. That is what keeps a deal turn's flip invite unspoken: `stripDealInvite` runs on the final text before the held tail is pushed. The first segment waits for 40 chars.
+- **Cutting** (`speechCutter`, web/speech-series.js, shared with the Exec panel, §18a-iii): a
+  segment ends at sentence punctuation (plus closing quote/bracket/marker) or a blank line, and only
+  once more text follows it, so the LAST sentence always waits for the stream's end. That is what
+  keeps a deal turn's flip invite unspoken: `stripDealInvite` runs on the final text before the held
+  tail is pushed. The first segment waits for 40 chars.
+- **There is no thinking to shorten** (measured 2026-12-26, 36 calls over four kinds of turn): the
+  reader runs without extended thinking, so its first word comes at 0.9s and its first full sentence
+  at 1.7s at every effort level (high 0.91/1.66, medium 0.88/1.75, low 0.90/1.69). Left at the
+  default. Kokoro then starts in 0.5s.
 - **Speaking** (`series()`, voice-narrator.js): one segment in flight at a time, the next sent on the previous `{end}` (the proxy cuts an upstream that is still generating, `routes_tts._ws_dispatch`); everything queued meanwhile is merged into one request (each request pays the upstream's start-up). `player.speak({append:true})` (hosaka-audio.js) keeps the playhead, so segments play back to back; `onSchedule(at, dur)` reports each chunk on the audio clock. The speaking flag (the mic's mute) drops when the last scheduled chunk has played.
 - **Revealing** (`twSeries`): each segment maps its text slice onto its own chunk span; within it, the usual weighted pace; text not yet in a playing segment stays hidden. A segment with no audio after 12s, or drained audio and no new chunk for 2.5s, ends at the guessed pace, like `twAudio`.
 - **Only for a live, unheld turn.** A held turn (the opening, a resumed turn) keeps the whole-reply path: its text is all there before the gesture.

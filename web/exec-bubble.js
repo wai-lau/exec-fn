@@ -114,6 +114,8 @@
     if (msgInput) msgInput.focus();
     setTimeout(function () { if (msgInput) msgInput.focus(); }, 240);
     fetch('/api/monitor/flush', { method: 'POST' }).catch(function () {});
+    // A message is likely: start the agent (claude-box/warm.mjs).
+    fetch('/api/cc/warm', { method: 'POST' }).catch(function () {});
   }
 
   // Closing ends any voice session: a mic left open behind a hidden panel is

@@ -125,16 +125,20 @@
   // reader had stopped talking.
   function finishUtterance(S) {
     const remainMs = Math.max(0, (S.player.audioDuration() - S.player.elapsed()) * 1000);
-    setTimeout(() => {
-      S.speaking = false;
-      // The mics dim their dot while the page talks; tell them the speaker is
-      // clear, or the dot stays dim until the next thing it says.
-      if (S.idleEvent) document.dispatchEvent(new Event(S.idleEvent));
-      if (!S.queue) return;                   // a reader turn has nothing behind it
-      if (!S.on) { S.queued = []; return; }   // turned off mid-queue: drop the backlog
-      const next = S.queued.shift();
-      if (next) doSpeak(S, next.text, next.ctl);
-    }, remainMs);
+    setTimeout(() => release(S), remainMs);
+  }
+
+  // The speaker is free: say so, and let the next in line go.
+  function release(S) {
+    S.speaking = false;
+    // The mics dim their dot while the page talks; tell them the speaker is
+    // clear, or the dot stays dim until the next thing it says.
+    if (S.idleEvent) document.dispatchEvent(new Event(S.idleEvent));
+    if (!S.queue) return;                   // a reader turn has nothing behind it
+    if (!S.on) { S.queued = []; return; }   // turned off mid-queue: drop the backlog
+    const next = S.queued.shift();
+    if (next && next.start) next.start();   // a series that waited its turn
+    else if (next) doSpeak(S, next.text, next.ctl);
   }
 
   function settle(S, ctl, msg) {
@@ -214,37 +218,45 @@
   // straight after it on the same audio clock, so the next sentence is ready
   // while this one plays.
   //
-  // The returned object is what a reveal paces off (tarot-speech.js):
+  // The returned object is what a reveal paces off (speech-series.js):
   //   segs[i] = {from, to, chunks:[[at, dur]...], sent, ended}  text offsets
   //            are the caller's, so it can map audio back onto its text
   //   now()   the audio clock;  ok / error;  done = every segment {end}ed
+  //   waiting on a queueing narrator (Exec): something else is being said, and
+  //           this starts when that ends
   // null when the voice is off or locked: the caller reveals at its own pace.
   function series(S) {
     if (!S.on || !ready(S)) return null;
     const ser = {
-      segs: [], ok: true, error: null, done: false, closed: false,
+      segs: [], ok: true, error: null, done: false, closed: false, waiting: false,
       now: () => S.player.now(),
     };
     let next = 0;
     let inflight = false;
+    let started = false;   // the speaker is ours, from the first segment sent
     // The speaking flag drops when the LAST chunk has played. finishUtterance
     // reads the player's single-utterance clock, which a gap between segments
     // throws off, so the series times it from its own chunk schedule.
     function idleAfterPlayout() {
       let end = 0;
       for (const seg of ser.segs) for (const [at, d] of seg.chunks) end = Math.max(end, at + d);
-      setTimeout(() => {
-        S.speaking = false;
-        if (S.idleEvent) document.dispatchEvent(new Event(S.idleEvent));
-      }, Math.max(0, (end - S.player.now()) * 1000));
+      setTimeout(() => release(S), Math.max(0, (end - S.player.now()) * 1000));
     }
     function failSeries(reason) {
       if (!ser.ok) return;
       ser.ok = false;
       ser.error = reason;
       ser.done = true;
+      if (!started) return;   // never spoke: what is playing is someone else's
       S.player.flush();
       idleAfterPlayout();
+    }
+    // Behind whatever is being said now. One that failed while it waited hands
+    // its turn straight on.
+    function waitTurn() {
+      if (ser.waiting) return;
+      ser.waiting = true;
+      S.queued.push({ start: () => { ser.waiting = false; if (ser.ok) pump(); else release(S); } });
     }
     // Everything queued since the last send goes out as ONE request: each
     // request pays the upstream's fixed start-up, and the text is already here.
@@ -259,9 +271,11 @@
       mergeQueued();
       const seg = ser.segs[next];
       if (!seg) {
-        if (ser.closed && !ser.done) { ser.done = true; idleAfterPlayout(); }
+        if (ser.closed && !ser.done) { ser.done = true; if (started) idleAfterPlayout(); }
         return;
       }
+      if (!started && S.queue && S.speaking) { waitTurn(); return; }
+      started = true;
       inflight = true;
       seg.sent = performance.now();
       S.speaking = true;

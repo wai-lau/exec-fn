@@ -43,7 +43,7 @@ _DECORATOR = re.compile(
 _SAFE_EMPTY_POST = {"/api/cc/query"}
 
 # Never fired: in the failure case these mutate real state.
-_STRUCTURAL_ONLY = {"/api/cc/new", "/api/cc/resume", "/api/cc/interrupt"}
+_STRUCTURAL_ONLY = {"/api/cc/new", "/api/cc/resume", "/api/cc/interrupt", "/api/cc/warm"}
 
 
 def _cc_routes():

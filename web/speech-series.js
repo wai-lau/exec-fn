@@ -1,16 +1,17 @@
-// The reader speaks while the reply is still being written.
+// A reply is spoken while it is still being written: /tarot's reader, and Exec
+// in its panel (exec-stream.js) since 2026-12-26.
 //
-// It used to wait for the whole reply, then synthesize all of it: a card turn
+// The reader used to wait for the whole reply, then synthesize all of it: a card turn
 // was ~5-7s of a blinking cursor plus the voice's own start-up (measured
 // 2026-12-07 on a High Priestess turn), every time. Now the first sentence goes
 // to the voice the moment it is complete, and each later stretch goes when the
 // one before it has been synthesized (voice-narrator.js series), so it is ready
 // before the voice reaches it.
 //
-// Two pieces, both in tarot's global scope (classic scripts, loaded after
-// typewriter.js and before tarot-stream.js):
-//   tarotSpeechCutter  decides what text is ready to say
-//   twSeries           reveals the text in step with the segments as they play
+// Two pieces, in the page's global scope (a classic script, loaded after
+// typewriter.js and before the page's own stream file):
+//   speechCutter  decides what text is ready to say
+//   twSeries      reveals the text in step with the segments as they play
 'use strict';
 
 // A sentence ends at . ! ? (or …), plus any closing quote, bracket or emphasis
@@ -18,20 +19,28 @@
 // LAST sentence always waits for the end of the stream: it may be the deal
 // turn's flip invite, which the page strips (stripDealInvite) and so must never
 // have been said.
-const TAROT_SENTENCE_END = /[.!?…]["'”’)\]*_]*\s+(?=\S)|\n\s*\n(?=\S)/g;
+const SPEECH_SENTENCE_END = /[.!?…]["'”’)\]*_]*\s+(?=\S)|\n\s*\n(?=\S)/g;
 // The first segment waits for at least this much text: a lone "Yes." starts the
 // voice on a fragment and then leaves it waiting on the next.
-const TAROT_FIRST_SEG_CHARS = 40;
+const SPEECH_FIRST_SEG_CHARS = 40;
 
-function tarotSpeechCutter(ser) {
+/** Is `text` inside something the voice must get whole or not at all: a [bracket]
+ *  (Exec's answer row, a link's words) or a ``` fence? Half of one would be read out. */
+function speechOpenSpan(text) {
+  if ((text.match(/^```/gm) || []).length % 2) return true;
+  return text.lastIndexOf('[') > text.lastIndexOf(']');
+}
+
+function speechCutter(ser) {
   let said = 0;
   function cutPoint(text) {
-    TAROT_SENTENCE_END.lastIndex = said;
+    SPEECH_SENTENCE_END.lastIndex = said;
     let cut = -1;
     let m;
-    while ((m = TAROT_SENTENCE_END.exec(text))) {
+    while ((m = SPEECH_SENTENCE_END.exec(text))) {
       const end = m.index + m[0].length;
-      if (said > 0 || end - said >= TAROT_FIRST_SEG_CHARS) cut = end;
+      if (said === 0 && end < SPEECH_FIRST_SEG_CHARS) continue;
+      if (!speechOpenSpan(text.slice(said, end))) cut = end;
     }
     return cut;
   }
@@ -61,7 +70,7 @@ function twSeries(state, render, ser, opts) {
   const o = opts || {};
   const baseMs = o.baseMs || TW_BASE_MS;
   const leadS = (o.leadMs || 0) / 1000;
-  const FIRST_AUDIO_MS = 12000;  // a cold kokoro measured 10.3s to first audio
+  const FIRST_AUDIO_MS = o.firstAudioMs || 12000;  // a cold kokoro measured 10.3s
   const STALL_MS = 2500;         // audio drained and nothing new arriving
   const weights = new Map();     // seg -> cumulative weights of its slice
   let done = false;
@@ -119,6 +128,9 @@ function twSeries(state, render, ser, opts) {
     if (state.cancelled) return;
     if (!ser.ok) { bail(ser.error); return; }
     if (stalled()) { bail('no audio'); return; }
+    // Its turn to speak is behind another utterance, maybe a minute long: show
+    // the words now, and let the voice say them when it gets there.
+    if (ser.waiting) { twGuess(state, render, { speed: o.speed, baseMs, onDone: finish }).start(); return; }
     const now = ser.now() + leadS;
     const n = Math.min(target(now), state.buffered.length);
     if (n > state.displayed.length) { state.displayed = state.buffered.slice(0, n); render(state.displayed); }

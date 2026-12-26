@@ -160,6 +160,13 @@ async def cc_new():
     return JSONResponse(await cc_client.new_conversation())
 
 
+@protected.post("/api/cc/warm")
+async def cc_warm():
+    """The panel opened: start the agent's process before the message comes, so
+    the first one does not wait for it (web/exec-bubble.js)."""
+    return JSONResponse(await cc_client.warm())
+
+
 @protected.post("/api/cc/interrupt")
 async def cc_interrupt():
     """Stop the run in flight. Closing the stream no longer does: a run

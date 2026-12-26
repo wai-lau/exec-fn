@@ -1,4 +1,4 @@
-"""/tarot speaks while the reply is still being written (tarot-speech.js).
+"""/tarot speaks while the reply is still being written (speech-series.js).
 
 A stub voice with a FAKE series replaces tarot-voice.js: each pushed segment is
 "scheduled" on a clock it owns, a little after the previous one ends, so the

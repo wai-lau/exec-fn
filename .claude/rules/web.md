@@ -66,8 +66,9 @@ scroll inside `.page-scroll`. **ARCHITECTURE.md §12**.
 player lifecycle, the persisted on/off, the iOS unlock, the queue, and the controller a typewriter
 paces to), **`web/voice-ui.js` + `voice-ui.css`** (the `.voice-mute` toggle and the tap-to-replay
 glyph, deliberately position-free like chat-msg.css), `web/voice-util.js` (markdown → spoken prose)
-and `web/typewriter.js` (`twGuess`/`twAudio`). `exec-voice.js` and `tarot-voice.js` are BINDINGS
-over that core, holding only what is genuinely theirs.
+and `web/typewriter.js` (`twGuess`/`twAudio`), and `web/speech-series.js` (a reply spoken sentence
+by sentence while it is written; **ARCHITECTURE.md §18a-iii**). `exec-voice.js` and `tarot-voice.js`
+are BINDINGS over that core, holding only what is genuinely theirs.
 
 **Which voice, and from which machine, is the load-bearing difference.** Exec speaks **`glados` on
 `piper`, which is a container on THIS droplet** — its voice works with the home box asleep. `/tarot`

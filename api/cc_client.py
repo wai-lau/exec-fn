@@ -201,11 +201,24 @@ async def new_conversation() -> dict:
         return {"ok": False, "detail": str(exc)}
 
 
+async def warm() -> dict:
+    """Have the sidecar start the next turn's process now (claude-box/warm.mjs)."""
+    if not _TOKEN:
+        return {"ok": False, "detail": "CC_SIDECAR_TOKEN unset"}
+    try:
+        async with httpx.AsyncClient(timeout=_HEALTH_TIMEOUT) as client:
+            r = await client.post(f"{_CC_URL}/warm", headers=_headers())
+            r.raise_for_status()
+            return r.json()
+    except Exception as exc:
+        return {"ok": False, "detail": str(exc)}
+
+
 async def stream_query(prompt: str, images: list | None = None, files: list | None = None):
     """Yield already-encoded SSE frames from the sidecar, passed straight through.
 
-    The sidecar's event vocabulary (session/text/thinking/tool/tool_result/done/
-    error) is exactly what the browser renders, so relaying the frames verbatim
+    The sidecar's event vocabulary (session/text_delta/text/thinking/tool/
+    tool_result/done/error) is exactly what the browser renders, so relaying the frames verbatim
     keeps one schema instead of three. Failures are injected as an `error` frame
     rather than raised: the response has already begun streaming by then, so an
     exception would truncate the body with no explanation on the page.

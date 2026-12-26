@@ -157,10 +157,13 @@ Every API route, one line each. Indexed from CLAUDE.md and
   page must still open and accept a message.
 - POST `/api/cc/interrupt`: **Owner-only.** Stops the run in flight (sidecar `/interrupt`) → `{ok,
   stopped}`. Hanging up no longer stops one. **ARCHITECTURE.md §7k**.
+- POST `/api/cc/warm`: **Owner-only.** The panel opened: the sidecar starts the next turn's process
+  (claude-box S-16) → `{ok, warm}`.
 - POST `/api/cc/new`: **Owner-only.** Ends the current conversation by dropping the sidecar's
   session pointer. Non-destructive — the previous transcript stays on disk.
-- POST `/api/cc/query`: **Owner-only.** `{prompt, images?}` → SSE relayed verbatim from the sidecar.
-  400 empty, 413 over limits. Failures arrive as an `error` FRAME, never raised.
+- POST `/api/cc/query`: **Owner-only.** `{prompt, images?}` → SSE relayed verbatim from the sidecar:
+  `text_delta` as words are written, then the whole block as `text`. 400 empty, 413 over limits.
+  Failures arrive as an `error` FRAME, never raised.
 - GET `/api/exec/prompt`: **Sidecar token only.** Exec's static system prompt
   (`chat._CHAT_STATIC_PREFIX`) for the sidecar agent; the per-turn board rides in the user message
   as an `<exec-context>` block (`exec_context.wrap`, stripped from history by the sidecar).

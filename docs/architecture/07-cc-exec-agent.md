@@ -29,7 +29,13 @@ Claude Code cannot run in the app container (`python:3.12-slim`: no node, no `cl
 
 Container side: `cc_client.py` (transport, `x-cc-token` = `CC_SIDECAR_TOKEN`) + `routes_cc.py` + `routes_exec.py` (the reverse path, §7c-bis). Sidecar endpoints, install, limits: claude-box S-1. A logged-out sidecar answers a per-request `Not logged in` text frame; on load the panel states the sidecar's state once as a `.msg.sys.warn` line (`execAnnounceState`, `web/exec-term.js`: `sidecar offline` / `cc-agent not logged in`). Signing back in is the sidecar's job (claude-box S-2); the link arrives as markdown in an ordinary `text` frame.
 
-**Routes** (`routes_cc.py`, all on `protected`): `GET /api/cc/health`, `/sessions`, `/title`, `/limits`, `/history`, `/exec-history`; `POST /api/cc/resume`, `/new`, `/interrupt`, `/query`. `/query` validates (400 empty prompt+images+files; 413 over 32K chars of text / 4 images / 5MB base64 each / 4 files / 6MB each / 20MB attachments), prepends `exec_context.wrap()`, and returns `cc_client.stream_query` as SSE with `X-Accel-Buffering: no`. Failures are injected as an `error` FRAME, never raised (the response has begun streaming). `/api/cc/sessions` prefers the cached rolling title over the SDK's summary, read-only (forty rows must not fire forty haiku calls).
+**Routes** (`routes_cc.py`, all on `protected`): `GET /api/cc/health`, `/sessions`, `/title`,
+`/limits`, `/history`, `/exec-history`; `POST /api/cc/resume`, `/new`, `/interrupt`, `/warm`,
+`/query`. `/query` validates (400 empty prompt+images+files; 413 over 32K chars of text / 4 images /
+5MB base64 each / 4 files / 6MB each / 20MB attachments), prepends `exec_context.wrap()`, and
+returns `cc_client.stream_query` as SSE with `X-Accel-Buffering: no`. Failures are injected as an
+`error` FRAME, never raised (the response has begun streaming). `/api/cc/sessions` prefers the
+cached rolling title over the SDK's summary, read-only (forty rows must not fire forty haiku calls).
 
 **A busy sidecar waits instead of failing** (`cc_client.stream_query`): the sidecar runs one turn at
 a time; after a 429 it polls the sidecar's `/health` every `_BUSY_POLL_S` (0.5s), and sends the body

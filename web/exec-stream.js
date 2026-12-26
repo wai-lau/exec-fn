@@ -1,9 +1,11 @@
 /* One Exec turn, streamed: the reveal, the frames, and how a reply is laid out.
  *
  * The frames are the sidecar's own vocabulary, relayed verbatim by
- * /api/cc/query: session / text / thinking / tool / tool_result / limits /
- * done / busy / error. The container puts the board in front of Wai's words
- * (exec_context.wrap), so only her words are sent.
+ * /api/cc/query: session / text_delta / text / thinking / tool / tool_result /
+ * limits / done / busy / error. text_delta is a reply's words as they are
+ * written; the `text` that ends the block is the same words, whole.
+ * The container puts the board in front of Wai's words (exec_context.wrap), so
+ * only her words are sent.
  *
  * Layout: an assistant bubble opens up front to carry the cursor, and anything
  * that is not prose (a tool call, a thought) CLOSES it -- an empty one is
@@ -24,13 +26,18 @@ function execVoiceOn() {
   return !!(window.execVoice && execVoice.isOn() && execVoice.ready());
 }
 
-/** The reveal for one bubble. SILENT = twGuess at SPEED 5; SPOKEN = twAudio,
- *  the same weights rescaled to the measured utterance. With the voice on,
- *  push() only buffers: the reveal begins when the utterance does, or the text
- *  would finish before it had been read out. */
+// Piper starts within about 0.6 s (measured 2026-12-26). Past this the voice is
+// not coming, and the words are shown without it.
+const EXEC_FIRST_AUDIO_MS = 4000;
+
+/** The reveal for one bubble. SILENT = twGuess at SPEED 5. SPOKEN = each
+ *  sentence goes to the voice as soon as it is written (speech-series.js), and
+ *  the words appear in step with it. */
 function execTyper(body, cur) {
   const tw = { buffered: '', displayed: '', serverDone: false, cancelled: false };
   let typing = null;
+  let cutter = null;
+  let ser = null;
 
   function render(shown) {
     // Only diagrams whose closing fence has arrived: a half-written one flickers.
@@ -46,29 +53,39 @@ function execTyper(body, cur) {
     }
     return typing;
   }
+  /** Queued behind other speech the reveal takes the guessed pace: its own
+   *  audio may be a minute away. */
+  function startVoice() {
+    const behind = execVoice.isSpeaking();
+    ser = execVoice.series();
+    if (!ser) return;
+    cutter = speechCutter(ser);
+    if (behind) { startGuess(); return; }
+    typing = new Promise((resolve) => {
+      twSeries(tw, render, ser, { speed: EXEC_TYPE_SPEED, firstAudioMs: EXEC_FIRST_AUDIO_MS,
+                                  onDone: resolve }).start();
+    });
+  }
   function push(text) {
     tw.buffered = text;
-    if (!execVoiceOn()) startGuess();
+    if (!cutter && !typing && execVoiceOn()) startVoice();
+    if (cutter) cutter.feed(text);
+    else startGuess();
   }
-  /** Speak finished prose, pacing the reveal to it when THIS utterance is next
-   *  to play. Queued behind other speech, or a dead controller, takes the
-   *  guessed pace: its audio may be a minute away. */
-  function speakAndPace(text) {
+  /** The prose is final: the voice gets what it has not been given yet. */
+  function finishSpeech(text) {
     tw.serverDone = true;
-    if (!text || !window.execVoice) { startGuess(); return; }
-    const queuedBehind = execVoice.isSpeaking();
-    const ctl = execVoice.speak(text);
-    if (ctl.ok && !queuedBehind && !typing) {
-      typing = new Promise((resolve) => {
-        twAudio(tw, render, ctl, { speed: EXEC_TYPE_SPEED, onDone: resolve }).start();
-      });
-    } else {
-      startGuess();
-    }
+    if (cutter) cutter.end(text);
+    else if (text && window.execVoice) execVoice.speak(text);   // locked: it asks for its tap
   }
   function done() { tw.serverDone = true; return startGuess(); }
-  function cancel() { tw.cancelled = true; }
-  return { push, speakAndPace, done, cancel };
+  /** Stop revealing. A reply cut off before its end stops talking too: left open,
+   *  its series would hold the speaker for good. */
+  function cancel() {
+    tw.cancelled = true;
+    if (ser && !tw.serverDone) ser.abort('stopped');
+  }
+  return { push, finishSpeech, done, cancel };
 }
 
 /** The SSE body as parsed frames. A chunk can split a frame (even mid-UTF-8),
@@ -112,7 +129,8 @@ function execAppendReceipt(body, text) {
  *  turn fires several non-prose frames in a row, and the second must not act
  *  on a bubble the first already closed. */
 function execBubbles() {
-  const t = { div: null, body: null, cur: null, typer: null, text: '', last: null };
+  // `whole` is the finished blocks; `text` adds the one still being written.
+  const t = { div: null, body: null, cur: null, typer: null, text: '', whole: '', last: null };
   t.open = function () {
     // The cursor may still be parked on a tool line; one cursor per turn.
     if (t.cur) t.cur.remove();
@@ -127,13 +145,19 @@ function execBubbles() {
       // Settle it now and say it now: this prose is finished, and the voice
       // reading it is what fills the wait for the tool that closed it.
       execRender(t.body, t.text);
-      if (window.execVoice) execVoice.speak(t.text);
+      t.typer.finishSpeech(t.text);
       t.last = { div: t.div, body: t.body, text: t.text };
     } else {
       t.div.remove();
     }
     t.typer.cancel();
-    t.div = null; t.typer = null; t.text = '';
+    t.div = null; t.typer = null; t.text = t.whole = '';
+  };
+  t.write = function (text) {
+    if (!text) return;
+    if (!t.div) t.open();
+    t.text = text;
+    t.typer.push(text);
   };
   t.park = function (el) { if (el && t.cur) el.appendChild(t.cur); };
   return t;
@@ -142,10 +166,11 @@ function execBubbles() {
 /** One frame. Returns the done-line when the frame is `done`. */
 function execOnFrame(data, t) {
   execStatusOn(data);
-  if (data.type === 'text') {
-    if (!t.div) t.open();
-    t.text += data.text;
-    t.typer.push(t.text);
+  if (data.type === 'text_delta') {
+    t.write((data.first ? t.whole : t.text) + data.text);
+  } else if (data.type === 'text') {
+    t.whole += data.text;
+    t.write(t.whole);
   } else if (data.type === 'thinking') {
     if (data.text) { t.close(); t.park(execAddMsg('think', data.text)); }
   } else if (data.type === 'tool') {
@@ -224,7 +249,7 @@ async function execStreamResponse(prompt, imgs, files) {
     if (!ended) throw new Error(taken ? 'stream cut' : 'connection dropped — send again');
     // The text is final HERE: speak before awaiting the reveal, never after,
     // or a long answer is read aloud to a screen that finished saying it.
-    if (t.typer) { t.typer.speakAndPace(t.text); await t.typer.done(); }
+    if (t.typer) { t.typer.finishSpeech(t.text); await t.typer.done(); }
     const settled = execSettle(t);
     execFinishTools();
     if (receipt) execAppendReceipt(settled, receipt);

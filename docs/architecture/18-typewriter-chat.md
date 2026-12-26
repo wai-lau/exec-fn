@@ -25,7 +25,8 @@ types; a shown page that gets none paints every 100 ms. Pinned by
 
 ### 18a-ii. With the voice on, the narrator sets the pace
 
-Those speeds are the SILENT pace (`twGuess`). When narrating, **`twAudio`** keeps the per-character
+Those speeds are the SILENT pace (`twGuess`). When narrating, **`twAudio`** (a whole
+utterance) or `twSeries` (a reply still being written, 18a-iii) keeps the per-character
 weights for shape but rescales the total to the measured utterance. Only the two surfaces that speak
 call it, `/tarot` and the Exec panel (`/mtg` and `/oc` have no voice and are `twGuess` only); they
 differ only in render target and fallback speed (`tarot-stream.js` binds it with `leadMs: 350`).
@@ -35,7 +36,30 @@ differ only in render target and fallback speed (`tarot-stream.js` binds it with
 - **Syntax costs ZERO reveal time** (`twWeights`): jumped in one frame (18b) and `VoiceUtil.stripMarkdown` never speaks it.
 - **Every failure path ends at the guessed pace** (a hung reveal freezes the page): dead controller (voice off, never unlocked, upstream gone) types immediately; `FIRST_AUDIO_MS` 12000 (first synth from a fully-off GPU box measured 10.3s, 2026-09-20); `STALL_MS` 2500 with `el` capped at what was buffered.
 - A QUEUED utterance (`voice-narrator.js` queues so a monitor comment can't cut off a reply) takes the guessed pace.
-- **Narration starts with the reveal, not after it**: in `execStreamResponse()` (`exec-stream.js`), `speakAndPace(text)` (calls `execVoice.speak`) sits BEFORE `await t.typer.done()` once the read loop ends. Safe because `speak()` is fire-and-forget. `addMsg()` (nudges, monitor) renders instantly and speaks immediately; a bubble closed mid-turn by a tool frame (`execBubbles.close`) is also settled and spoken at once, unpaced.
+- `addMsg()` (nudges, monitor) renders instantly and speaks immediately; a bubble closed mid-turn by
+  a
+  tool frame (`execBubbles.close`) is settled at once while its voice goes on, unpaced.
+
+### 18a-iii. Exec's words show, and are spoken, as they are written
+
+Since 2026-12-26 (owner request: shorten the wait around the thinking). A reply used to arrive one
+finished block at a time and be spoken only once all of it was there.
+
+- **Frames**: `text_delta` `{text, first?}` carries the words as the model writes them; `text` still
+  follows with the whole block, so a reader that takes each `text` as one message (the Pi's chat)
+  needs no change. `first` opens a block: the page goes back to the finished blocks (`t.whole`), so
+  a block the API restarts is not shown twice.
+- **Voice**: each finished sentence goes to the narrator's `series()` and `twSeries` reveals the
+  words with it, the machinery `/tarot` has used since 2026-12-07 (§14g), now in
+  `web/speech-series.js`. The cutter never cuts inside a `[bracket]` or a code fence, or half an
+  answer row would be read out. Words are held at most 4s for a voice that does not come
+  (`EXEC_FIRST_AUDIO_MS`; piper starts in 0.4 to 0.6s).
+- **The queue**: Exec's narrator queues, so a series behind another line WAITS (`ser.waiting`) and
+  the
+  words are typed at the silent pace meanwhile. A reply cut off before its end aborts its series:
+  one
+  left open holds the speaker, and with it the mic, for good.
+- Pinned by `tests/test_exec_words_browser.py`, which feeds a held-open stream one frame at a time.
 
 ### 18b. Everything that is SYNTAX rather than prose is jumped
 
@@ -53,7 +77,12 @@ differ only in render target and fallback speed (`tarot-stream.js` binds it with
 
 ### 18d. Reveal state contract
 
-`tarot-stream.js` is `/tarot`'s binding of the shared engine (guessed / audio modes), not a second engine. **The state object is shared and mutable by contract** — caller appends to `buffered` and sets `serverDone`, the engine owns `displayed`. **Each surface must await the reveal before its settle pass** (markdown + SVG in the panel, rule-citation linkifying on `/mtg`) — settling mid-type prints the whole reply and types over it. Exec glue: `exec-stream.js` (`execTyper`: `push`/`speakAndPace`/`done`) and `exec-bubble-assets.js` (markdown).
+`tarot-stream.js` is `/tarot`'s binding of the shared engine (guessed / audio modes), not a second
+engine. **The state object is shared and mutable by contract** — caller appends to `buffered` and
+sets `serverDone`, the engine owns `displayed`. **Each surface must await the reveal before its
+settle pass** (markdown + SVG in the panel, rule-citation linkifying on `/mtg`) — settling mid-type
+prints the whole reply and types over it. Exec glue: `exec-stream.js` (`execTyper`:
+`push`/`finishSpeech`/`done`) and `exec-bubble-assets.js` (markdown).
 
 ### 18e. Three surfaces, one transcript look (four stacked files)
 

@@ -147,10 +147,10 @@ async function streamResponse(holdForGesture = null, retry = null) {
   let voiceCtl = null;
   if (!willNarrate && !holdForGesture) tw.guessed();
   // Voice on and nothing held: speak while the reply is still being written
-  // (tarot-speech.js). A held turn (the opening, a resumed turn) keeps the
+  // (speech-series.js). A held turn (the opening, a resumed turn) keeps the
   // whole-reply path -- its text is all here before the gesture anyway.
   const ser = (willNarrate && !holdForGesture && tarotVoice.series) ? tarotVoice.series() : null;
-  const cutter = ser ? tarotSpeechCutter(ser) : null;
+  const cutter = ser ? speechCutter(ser) : null;
   let seriesDone = false;
   if (ser) tw.series(ser, () => { seriesDone = true; });
 

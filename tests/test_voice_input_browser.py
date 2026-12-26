@@ -209,7 +209,7 @@ def tarot(browser, base_url, admin_headers):
     # The opening turn is held for the first gesture when the voice is on; tap
     # to start it, then let it settle so the mic is not "busy" on a live turn.
     pg.mouse.click(200, 400)
-    # The tap unlocks the voice, so the opening is spoken (tarot-speech.js):
+    # The tap unlocks the voice, so the opening is spoken (speech-series.js):
     # wait for its one utterance to go out, then end it the way the upstream
     # would, so the reader is not still "speaking" (which the mic reads as a
     # moment to drop what it hears) for the rest of the fixture.

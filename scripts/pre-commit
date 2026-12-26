@@ -412,6 +412,7 @@ run_capped() {
 }
 
 TAROT_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^api/tarot/|^api/templates/tarot\.html$|^web/tarot.*\.js$|^web/hosaka-audio\.js$|^web/voice-narrator\.js$|^tests/test_tarot_(progression|recovery|speech)\.py$' || true)
+TAROT_CHANGED="$TAROT_CHANGED$(printf '%s\n' "$STAGED" | grep -E '^web/speech-series\.js$' || true)"
 if [ -n "$TAROT_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping tarot progression tests — no pytest venv."
@@ -428,10 +429,17 @@ fi
 # scripts / their wiring / this test are staged. Skips cleanly (no pytest venv,
 # no WebKit, or app down), same as the tarot suite.
 VOICE_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^web/exec-voice\.js$|^web/exec-voice-listener\.js$|^web/voice-util\.js$|^web/exec-bubble\.js$|^web/hosaka-audio\.js$|^api/pages\.py$|^tests/test_exec_voice_browser\.py$' || true)
+# The words and the voice of a reply still being written (ARCHITECTURE.md §18a-iii).
+VOICE_CHANGED="$VOICE_CHANGED$(printf '%s\n' "$STAGED" \
+  | grep -E '^web/(exec-stream|speech-series|voice-narrator|typewriter)\.js$|^tests/test_exec_w' \
+  || true)"
 if [ -n "$VOICE_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping exec-voice tests — no pytest venv."
-  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" "$HOST/tests/test_exec_voice_browser.py" -q; then
+  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" \
+      run_capped "$PYTEST" \
+      "$HOST/tests/test_exec_voice_browser.py" "$HOST/tests/test_exec_words_browser.py" \
+      "$HOST/tests/test_exec_panel_stream_browser.py" -q; then
     echo ""
     echo "Exec-voice tests failed — commit blocked. The voice may be broken."
     exit 1

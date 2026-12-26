@@ -65,6 +65,7 @@ window.execVoice = (function () {
 
   return {
     speak: n.speak,
+    series: n.series,
     ready: n.ready,
     unlock: n.unlock,
     armUnlock: n.armUnlock,

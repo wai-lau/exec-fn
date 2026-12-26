@@ -259,6 +259,7 @@ def _build_nav(active=None, guest=False):
                   '<script src="/exec-bubble-drag.js?v=7"></script>'
                   '<script src="/exec-todos.js?v=10"></script>'
                   '<script src="/typewriter.js?v=9"></script>'
+                  '<script src="/speech-series.js?v=1"></script>'
                   '<script src="/exec-choices.js?v=8"></script>'
                   '<script src="/voice-input.js?v=3"></script>'
                   '<script src="/exec-mic.js?v=2"></script>'
