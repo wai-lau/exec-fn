@@ -40,9 +40,12 @@ copy (§13h).
 - **Browser suites run capped**: `run_capped` wraps pytest in `systemd-run --user --scope -p
   MemoryMax=...` (bare fallback where unavailable) so a WebKit spike kills the scope, not the
   site. 700M on a box under 8 GB (the droplet), 2G above it; `BROWSER_MEM_MAX` overrides.
-- **ESLint** lints the template inline scripts on every commit whenever the host has
-  `node_modules` (a tooling-only copy skips with a note). On staged `web/*.js`,
-  `max-lines-per-function: 100` is a ratchet: only the files a commit touches must comply.
+- **ESLint** (`scripts/lint-js.sh`, sourced by the hook) lints the template inline scripts on every
+  commit whenever the host has `node_modules`. A tooling-only copy (13h) borrows them, and the
+  config, from the exec-fn checkout that owns the repo: that is a linked worktree of an app, where
+  ESLint was skipped until 2026-12-26. A repo cloned alone has no owner and skips with a note. On
+  staged `web/*.js`, `max-lines-per-function: 100` is a ratchet: only the files a commit touches
+  must comply.
 - **Line length** is the owner's `~/bin/line-length-check` (looked up on PATH, then `~/bin`):
   100 chars, a lone URL or path exempt, repo skips in the root `.line-length`. It gates added
   lines only, so the linters do not fail old code: `ruff.toml` sets 100 with `E501` ignored,

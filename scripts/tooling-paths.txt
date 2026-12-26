@@ -10,6 +10,7 @@
 /scripts/lint-colors.py
 /scripts/lint-scale.py
 /scripts/lint-swallowed.py
+/scripts/lint-js.sh
 /scripts/render-mermaid.py
 /scripts/palette-baseline.json
 /scripts/raw-color-baseline.json
