@@ -12,7 +12,7 @@ their own file because they are the part that GROWS — the algorithms are
 general, and what changes when an icon does not read is almost always an entry
 in that table rather than a rule.
 
-**Two modes.** Fifteen icons are traced in their OWN COLOURS: the tile is
+**Two modes.** Seventeen icons are traced in their OWN COLOURS: the tile is
 dropped (which is what makes the file transparent) and every other colour is
 painted as itself, with the ink taking the tile's colour so each icon keeps a
 rim of the identity the tile used to carry. That is the default, and it is the
@@ -23,23 +23,27 @@ deal of machinery trying to reconstruct.
 Eight stay on the LINE-ART path (`LINE_ART` in `icon_config.py`): `turbo`,
 `bitman`, `printer`, `wizard`, `data-file`, `data-doctor`, `sentinel`, `bug`. Where a
 source is heavily dithered the full-colour trace reproduces the dither
-faithfully, and faithful is not always what an icon wants — these seven were
+faithfully, and faithful is not always what an icon wants. These eight were
 each judged by eye against their colour version and kept. Everything below this line describes
 that path.
+
+The tables in `icon_config.py` still hold entries for icons that have since moved to the
+full-colour trace (`watchman`, `wardenpp`, `hack2`, `fiddle`, `laser-satellite`, `boss-original`,
+`boss-green`). The full-colour trace reads none of them.
 
 ---
 
 Each source is a subject drawn in black linework on a flat coloured tile. That
 linework is what gets traced, pixel for pixel. An earlier pass drew lookalikes
 by hand instead and they were the wrong shapes wearing the right colours; the
-rule now is that no shape in here comes from anywhere but the pixels, and no
-step smooths them afterwards.
+rule now is that a shape comes from the pixels, apart from the two icons listed under
+"Drawn, not traced", and no step smooths them afterwards.
 
 ## The contract
 
 - **It stays pixel art.** One source pixel is one viewBox unit, so the
-  viewBox is the source's own grid (`0 0 27 27`, and `0 0 64 64` for the
-  downsampled favicon), every coordinate in the path is an integer, and the
+  viewBox is the source's own grid (`0 0 27 27`, `0 0 32 32` for `data-file`, and
+  `0 0 64 64` for the downsampled favicon), every coordinate in the path is an integer, and the
   staircases are the point rather than something to sand off.
 - `shape-rendering="crispEdges"` on the root. Without it the renderer
   antialiases every pixel edge that misses a device pixel — at the nav's 20px
@@ -48,13 +52,14 @@ step smooths them afterwards.
   nothing here; this is the vector one.
 - A non-square source (`bitman`, 27x26) is centred in a square viewBox, never
   stretched to fill it.
-- One `<path>`, `fill-rule="evenodd"`, filled with a flat colour and no
-  stroke. Every loop — outer edges and the holes inside them — is in that one
-  path, and evenodd subtracts the holes without anyone tracking winding.
+- One `<path>` for the linework, `fill-rule="evenodd"`, filled with a flat colour and no
+  stroke. Every loop, outer edges and the holes inside them, is in that one path, and evenodd
+  subtracts the holes without anyone tracking winding. A painted body (`FILL_PAINT`), an accent or
+  a glyph is a path of its own.
 - Transparent. No backdrop rect; the tile is dropped, not drawn.
-- The fill is the SOURCE PNG's tile colour, sampled from its border ring —
-  fiddle's `#0090fc`, watchman's `#ff258a`. The tile was the icon's identity
-  and it is the one thing that survives dropping it.
+- The fill is the SOURCE PNG's tile colour, sampled from its border ring (sentinel's `#fc9800`,
+  bug's `#84fc00`), unless `ICON_COLOUR` names another. The tile was the icon's identity and it is
+  the one thing that survives dropping it.
 - A tile too close to the site background has its BRIGHTNESS inverted: if its
   HSL lightness is within 25 points of `--bg-hsl`'s (`0 0% 0%`, so: under
   25%), L becomes 100-L with hue and saturation untouched. Measured and fixed
@@ -79,15 +84,15 @@ The only per-icon decision. In order:
 3. **Nothing darker than the tile** means the tile is the dark thing and the
    art is the light shape on it — `favicon`, a white skull on black. Then the
    whole non-tile silhouette is the linework.
-4. **`data-file` and `data-doctor` are named exceptions.** They are the two
-   flat vector sources, drawn as adjacent blocks of colour with no outline
-   anywhere in them, so there is nothing to trace and rule 2 finds the darkest
+4. **`data-file` is a named exception** (`EDGE_TRACED`). It is a flat vector
+   source, drawn as adjacent blocks of colour with no outline
+   anywhere in it, so there is nothing to trace and rule 2 finds the darkest
    *block*: for `data-file` that is the sliver of dark back sheet behind the
-   page stack, traced perfectly, reading as a comma. For these the line the
+   page stack, traced perfectly, reading as a comma. Here the line the
    artist never drew is derived — a pixel is ink where its neighbour is a
    different enough colour — which produces the same 1px outline the pixel-art
    icons carry explicitly. Named and not detected on purpose: every statistic
-   that separates these two also misfiles several that were fine
+   that separates it also misfiles several that were fine
    (`data-file`'s mask is 98% boundary pixels, identical to a real outline),
    and a wrong guess silently mangles a good icon.
 
@@ -138,26 +143,21 @@ Two tables, both short and both deliberate:
   lightning bolt and the bolt is yellow; `data-doctor`'s case is white on a
   blue tile.
 - `ICON_ACCENT` — a second filled path in its own colour, for a feature whose
-  COLOUR IS ITS MEANING. `data-doctor`'s cross is red (a medical cross that
-  is not red is a plus sign) and re-centred on the case, since the source
-  paints it on an isometric face and lifted flat it just reads as crooked.
-  `wardenpp`'s two rank crosses are gold, across the three source shades that
-  make them up. `wizard`'s moon and stars are filled in the icon's own colour
-  (`None`) — outlining them draws a ring around a 10px crescent and nothing
-  at all around a 2px star.
+  COLOUR IS ITS MEANING. On this path only `wizard` uses it: the moon and stars are painted in
+  their two source colours, cream and pale blue, where the source put them. Outlining them drew
+  a ring around a 10px crescent and nothing at all around a 2px star.
 
 ## Drawn, not traced
 
 `ICON_GLYPH` shapes are rasterised onto the SAME pixel grid as the trace, so
-the result is still pixel art, and painted over it. `GLYPH_ONLY` names the
-icons where the trace is discarded and the glyphs are the whole picture --
-`data-file`, `data-doctor` and `laser-satellite`, each of which was tuned
+the result is still pixel art. `GLYPH_ONLY` names the
+icons where the trace is discarded and the glyphs are the whole picture:
+`data-file` and `data-doctor`, each of which was tuned
 several times and never read at icon size:
 
 | icon | drawn as | why the trace could not do it |
 |---|---|---|
 | `data-doctor` | case, handle, red cross, face-on | the source is isometric and paints the cross on one slanted FACE: five red cells smeared down-left, and a lumpy hexagon for the case |
-| `laser-satellite` | two hexagons with a pentagon face | its dice are faceted and the facets are dithered, so every floor either lost the facets or drew the dither with them |
 | `data-file` | three sheets + text rules | the sheets overlap in the source, so two of them only ever traced as the sliver that is not hidden -- a stack where two papers had no outline of their own. The back two are drawn as the part that SHOWS rather than as whole rectangles: three full rectangles cross each other's insides and put a sheet edge through the text |
 
 **Paper is not see-through.** A glyph marked `solid` blocks every glyph
@@ -173,25 +173,10 @@ the linework where no interior rule reaches it. The test counts all EIGHT
 neighbours: a four-way version calls a diagonal outline speckle and deletes
 the whole hat.
 
-The rest are overlays on a trace that otherwise stands:
-
-| icon | glyph | why |
-|---|---|---|
- the source paints its cross on an isometric FACE — in the pixels it is five red cells smeared down-left, a cross only to someone who already knows it is one |
-| `watchman` | eyelids, iris ring, green pupil | the eyeball traces as a clean ring, but the iris is dithered green-on-olive and the pupil is two dark cells, so the inside came out as scribble. Its interior pass is off (`NO_INTERIOR`) |
-| `boss-original`, `boss-green` | one mouth rule | a 6px band of dark red at row 18 — neither linework nor big enough to survive the floor that calms the stippled skin |
-| `wizard` | white crescent | the source spends a handful of cells on the moon, which at 27px is a smudge beside the stars |
-| `data-file` | three sheets + four text rules | the source writes text as a GRID of little grey blocks, which at icon size is noise; dropped, the page was bare |
-
-`NO_INTERIOR` turns the interior pass off entirely for `watchman` and for
-`bitman`/`printer`, the same biting sphere, whose inside is nothing but dither
-— every floor that left its mouth readable also left speckle around it. Black
-linework only.
-
-An accent's `strip` drops the black ring the source drew AROUND those pixels:
-`wardenpp`'s rank crosses and `hack2`'s 2.0 readout are both boxed in the
-source, and inked with the rest of the linework that ring renders in the
-icon's own colour and puts the feature in a box it never had.
+`NO_INTERIOR` turns the interior pass off entirely for `wizard` and for
+`bitman`/`printer`, the same biting sphere, whose inside is nothing but dither:
+every floor that left its mouth readable also left speckle around it. Black
+linework only, over a painted body for the two spheres.
 
 `DROP_COLOURS` throws a colour away before anything else looks at the image —
 `data-file`'s drop shadow is a solid dark slab, not a dither, so no size or
@@ -218,15 +203,15 @@ only reduction applied. An earlier version also ran Chaikin corner-cutting to
 round the staircases off; smoothing a pixel grid is the opposite of keeping
 it, and it cost 4x the bytes to do it (120KB for the set against 26KB).
 
-Sources over 64px are nearest-downsampled first (only `favicon`, at 261px):
+Sources over 64px are nearest-downsampled first (only `favicon`, at 512px):
 the art is flat colour, and at 20px nothing is lost that the viewBox would
 have kept.
 
 ## Notes
 
-`favicon.svg` is the skull, not the site's `.ico`. `printer`/`bitman` and
-`boss-original`/`boss-green` come out as identical pairs of shapes in
-different colours, because that is exactly what their PNGs are. `ped-logo`
+`favicon.svg` is the skull, not the site's `.ico`. `boss-original` and `boss-green`
+are the same shapes in different colours, because that is what their PNGs are. `printer` and
+`bitman` come out identical: `ICON_COLOUR` gives both the gold of the sphere they share. `ped-logo`
 (a wordmark) and the `qr-*` code are skipped: not icons.
 
 The nav serves these at `/icons/<name>.svg` (`_NAV_ICONS` in `api/pages.py`).
