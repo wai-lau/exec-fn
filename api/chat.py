@@ -161,8 +161,9 @@ def _active_nudge_block(cards: list) -> str:
 
 # Static, never-per-request slice of the exec system prompt — identity + voice +
 # global rules. Built once at import. With the exec tools it forms a ~6.5K-token
-# prefix (6,494 measured 2026-10-14, ARCHITECTURE.md §5) that clears opus's 4096 cache minimum, so a cache_control
-# marker on this block caches tools+this together. EVERYTHING that varies
+# prefix (6,494 measured 2026-10-14, ARCHITECTURE.md §5) that clears Opus 4.8's
+# 1,024-token cache minimum, so a cache_control marker on this block caches
+# tools+this together. EVERYTHING that varies
 # per-request (TODAY, activity log, card lists, schedule, context, nudge block)
 # is appended AFTER this in a second, unmarked system block — that's what keeps
 # the cached prefix byte-stable across turns. TODAY used to sit near the top and

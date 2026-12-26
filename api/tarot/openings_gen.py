@@ -9,9 +9,10 @@ as a .wav beside the index (openings.py).
 The system prompt here is the reader's VOICE preamble only -- not the whole
 reading system (the framework chapters, the phase machinery, the tools). A
 first turn needs the register and the time-of-day table; the rest would be ~10K
-tokens of context the model never uses. It is also under opus's 4096-token
-minimum cacheable prefix, so there is deliberately no cache_control marker:
-below that floor it silently would not cache anyway (CLAUDE.md § Prompt caching).
+tokens of context the model never uses. At ~1.5K tokens it is only
+just over Opus 4.8's 1,024-token minimum cacheable prefix, and there are at most
+24 calls a night, so there is deliberately no cache_control marker
+(ARCHITECTURE.md §5).
 
 CLI (run in the container, which has the SDK and the tunnel):
     docker compose exec api python -m tarot.openings_gen stats
