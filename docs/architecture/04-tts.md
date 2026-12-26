@@ -13,6 +13,14 @@ Every voice in the app — the `/hosaka` SPEAK page, the `/tarot` reader, and th
 - **Piper upstream**: `TTS_PIPER_UPSTREAM` (default `hosaka-piper:8123`), a compose service (`docker-compose.yml`, image `hosaka-piper:latest`, no published ports, pronunciation lexicon bind-mounted read-only). `tts_routing.pick_upstream` sends an utterance with `backend == "piper"` **or a voice in `PIPER_VOICES` (`glados`)** there, everything else to the home box — glados never reaches the home box, even with no or a wrong `backend` (Wai, 2026-11-25). Server-side synthesis (`tarot/voice_synth.py`) routes through the same `pick_upstream`.
 - **Voices**: `/api/hosaka/voices` queries both upstreams concurrently and merges (`merge_voices`: piper voices from piper, the rest from home; an upstream error yields `[]`).
 - **Health**: `/api/hosaka/health` → `{ok, home, piper}`, 200 if EITHER answers (glados alone is still ok), else 503. Liveness (`_live`) is a real `/v1/voices` response, **never a bound port** — the tunnel listener stays bound with the home box off. `/hosaka` shows "Wai's GPU offline -- glados only" when `home` is false (`applyHealth` in `tts.js`). Probe timeouts: 3s (`_live`), 5s (voices), 4s (mode fetch), 15s (mode switch).
+- **Load the models before timing anything** (`POST /api/hosaka/mode {"action":"homo"}`):
+  otherwise the number is the cold load, not the voice.
+
+  | Home box state | First audio | Measured |
+  |---|---|---|
+  | models loaded | 0.36s (nicole, kokoro) | 2026-09-10 |
+  | on, models not loaded | about 4.6s | 2026-09-10 |
+  | fully off before the request | 10.3s, then 704ms and 433ms for the next two | 2026-09-20 |
 
 **Every utterance ends in a terminal frame.** Normally the upstream's own `{"type":"end"}`/`{"type":"error"}` clears `busy[url]`. If the upstream stream just ends mid-utterance (home box crash, tunnel drop, server restart), `_pump_to_client`'s `finally` synthesizes `{"type":"error","detail":"tts upstream closed mid-utterance"}` and evicts the dead connection so the next utterance reconnects. Load-bearing for `/tarot`: its typewriter paces off the audio clock and waits on a terminal frame. The guard is the pure `tts_routing.died_mid_utterance` (unit-tested), which fires **only** for the live connection on that url — a stale socket `_ws_dispatch` cut on purpose to start a new utterance must not error the one that replaced it. A failed send/connect answers `{"type":"error","detail":"tts upstream unreachable"}` for that utterance only and evicts the connection; a live glados connection survives a home-box death.
 
