@@ -9,14 +9,18 @@
    needs and which now live in chat-msg.css.
    Palette tokens come from chrome.css :root. */
 
-/* The reading's type: the transcript and the composer share one size and one
-   leading (owner rule, 2026-12-26: text 3-4 sizes bigger, lines a bit closer). */
+/* The reading's type: the transcript and the composer share one size, one weight
+   and one leading. Owner rule, 2026-12-26: a bolder cut of the font, at a size
+   halfway between the old 15.5px and the 20px of that day (17.76px); lines closer
+   than the old 1.6. Strokes: 1.56px at 400 and 20px, 1.99px at 700 and 17.76px. */
 :root {
-  --reader-fs: var(--fs-xl);
+  --reader-fs: calc((var(--fs-sm) + var(--fs-xl)) / 2);
+  --reader-fw: var(--fw-bold);
   --reader-lh: var(--lh-snug);
 }
 
-#terminal, #input-prompt, #msg-input { font-size: var(--reader-fs); }
+#terminal, #input-prompt, #msg-input { font-size: var(--reader-fs); font-weight: var(--reader-fw); }
+.msg.sys, .msg-ts, .msg-ref { font-weight: var(--fw-normal); }
 
 /* nav sits above the ambient cyber animations */
 .exec-nav { z-index: 9995 !important; }
@@ -30,10 +34,14 @@
 
 /* reader voice: more breathing room than the shared dense default */
 .msg.assistant {
-  font-weight: var(--fw-normal); line-height: var(--reader-lh);
+  font-weight: var(--reader-fw); line-height: var(--reader-lh);
   color: hsl(var(--green-hsl)) !important;
 }
 .msg.assistant p { margin: 0 0 var(--space-3); }
+/* All of it is bold, so an emphasised word is told apart by a stronger glow. */
+.msg.assistant strong {
+  text-shadow: 0 0 2px hsl(var(--green-hsl)), 0 0 9px hsl(var(--green-hsl) / 0.8);
+}
 .msg.assistant a { color: hsl(var(--cyan-hsl) / 0.45) !important; text-decoration: underline !important; }
 .msg.assistant a:hover { color: hsl(var(--cyan-hsl)) !important; }
 .msg.assistant hr { margin: var(--space-3) 0 var(--space-6); }

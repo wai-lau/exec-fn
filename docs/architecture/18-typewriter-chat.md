@@ -96,7 +96,7 @@ prints the whole reply and types over it. Exec glue: `exec-stream.js` (`execType
 | `chat-msg.css` | the vocabulary: `.msg` roles + markers, markdown in a reply, blink cursor, composer, `.mic` states. **Deliberately position-free** (nothing fixed, no viewport sizing, no keyboard awareness) so it works in a sliding panel and a pinned terminal |
 | `chat.css` | full-page shell only: non-scrolling body, `#terminal` pinned, `#input-bar` above the keyboard; composer MERGED into the scrollback |
 | `chat-doc.css` | `/mtg`: document palette, full-width scrollback, `--kb-anchor` + `--input-h` terminal inset |
-| `chat-reader.css` | `/tarot`: neon reader mood, one size and leading for text and composer (`--reader-fs`, `--reader-lh`) |
+| `chat-reader.css` | `/tarot`: neon reader mood, one size, weight and leading (`--reader-fs`/`-fw`/`-lh`); all bold, so emphasis is a glow |
 
 `chat-msg.css` is also injected on `/rd`+`/hq` by `exec-bubble-assets.js` (`chat-msg`, `voice-ui`, `exec-term`, `exec-bubble`, in that order) — **order is the cascade**.
 
