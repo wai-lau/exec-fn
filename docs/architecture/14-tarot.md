@@ -101,9 +101,8 @@ The probe is a real one-line synth through the querent's path (`voice_synth.prob
 |---------|---------|
 | `OK first_audio=…` | the voice answered |
 | `OK SLOW …` | answered, but first audio over `SLOW_MS` (2500ms) on a box that should be warm |
-| `voice down (mode=idle\|emo)` | hosaka-server deliberately stopped — expected, not a fault |
 | `voice unreachable (mode=gone)` | the box didn't answer at all: asleep, off, or tunnel down |
-| `FAIL (mode=homo)` | the box claims loaded models and served nothing — the one worth shouting about |
+| `FAIL (mode=…)` | the box answered but its voice did not: a real fault in every mode, since nicole stays loaded in all of them |
 
 The same pass tops every hour back up to ten (`openings_gen.backfill`), skipped when there's no voice to render with.
 

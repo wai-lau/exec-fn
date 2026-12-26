@@ -40,21 +40,17 @@ def _log_path(now: datetime):
 def _verdict(probe: dict, mode: str) -> str:
     """One line, leading with the word a tired reader needs to see first.
 
-    Three ways to be quiet, and they are not the same thing. Under emo/idle
-    hosaka-server is deliberately stopped and a failing probe is the EXPECTED
-    state, not a fault (gpu_mode_client.effective_mode says the same from the
-    other direction). `gone` is not that: the box did not decline, it did not
-    answer at all -- it is asleep, off, or its reverse tunnel is down, and the
-    line says so rather than calling it a deliberate stop. Under homo the box
-    claims loaded models and served nothing, the failure worth shouting about."""
+    Two ways to fail, and they are not the same thing. `gone`: the box did not
+    answer at all -- it is asleep, off, or its reverse tunnel is down. Any other
+    mode means the box answered but its voice did not, which is a real fault:
+    nicole stays loaded in every GPU mode, so no mode stops the reader's voice
+    on purpose."""
     if probe["ok"]:
         slow = "  SLOW" if (probe["first_ms"] or 0) > SLOW_MS else ""
         return (f"OK{slow}  first_audio={probe['first_ms']}ms total={probe['total_ms']}ms "
                 f"audio={probe['audio_s']}s")
     if mode == "gone":
         return f"voice unreachable (mode=gone) -- home box or its tunnel is down: {probe['error']}"
-    if mode in ("idle", "emo"):
-        return f"voice down (mode={mode}) -- hosaka-server stopped, expected: {probe['error']}"
     return f"FAIL (mode={mode}): {probe['error']}"
 
 

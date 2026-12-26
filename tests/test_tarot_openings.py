@@ -98,7 +98,7 @@ def test_drop_oldest_drops_by_creation_order():
     assert [c["id"] for c in idx["hours"]["03"]] == [_clip(3)["id"]]
 
 
-# ── the nightly verdict: three ways to be quiet, not one ─────────────────────
+# ── the nightly verdict: unreachable, or a real fault ───────────────────────
 def _probe(ok=False, error="tts upstream unreachable", first_ms=None):
     return {"ok": ok, "error": error, "first_ms": first_ms, "total_ms": 500, "audio_s": 2.2}
 
@@ -113,9 +113,11 @@ def test_slow_first_audio_is_flagged_but_still_ok():
     assert _verdict(_probe(ok=True, error=None, first_ms=4000), "homo").startswith("OK  SLOW")
 
 
-def test_a_deliberately_stopped_server_is_not_a_fault():
-    assert _verdict(_probe(), "idle").startswith("voice down (mode=idle)")
-    assert _verdict(_probe(), "emo").startswith("voice down (mode=emo)")
+def test_a_down_voice_is_a_fault_in_every_mode_the_box_answers_in():
+    """nicole stays loaded in every GPU mode, so idle and emo no longer stop
+    the reader's voice on purpose: a box that answers with no voice is broken."""
+    for mode in ("idle", "emo", "lomo", "homo"):
+        assert _verdict(_probe(), mode).startswith(f"FAIL (mode={mode})")
 
 
 def test_an_unreachable_box_is_reported_as_unreachable_not_as_stopped():
