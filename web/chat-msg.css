@@ -222,6 +222,8 @@
 #exec-idisp, #exec-icursor { display: none; }
 
 /* Typed text reads like the .msg.user it becomes; the caret stays green.
+   No sideways scroll: the space at a wrap hangs past the edge, and put a scrollbar
+   under the text.
    max-height caps a big paste so it scrolls instead of growing the bar tall
    enough to collapse the transcript above it. */
 #msg-input,
@@ -231,7 +233,7 @@
   font-family: var(--font-mono); font-weight: var(--fw-normal); font-size: var(--fs-sm);
   line-height: var(--lh-tight); min-height: 1.2em;
   padding: 0; outline: none; position: relative;
-  max-height: 35vh; overflow-y: auto; overflow-wrap: anywhere;
+  max-height: 35vh; overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere;
 }
 
 #msg-input:empty::before,
