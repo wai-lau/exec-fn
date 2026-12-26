@@ -46,9 +46,12 @@ Since 2026-12-26 (owner request: shorten the wait around the thinking). A reply 
 finished block at a time and be spoken only once all of it was there.
 
 - **Frames**: `text_delta` `{text, first?}` carries the words as the model writes them; `text` still
-  follows with the whole block, so a reader that takes each `text` as one message (the Pi's chat)
-  needs no change. `first` opens a block: the page goes back to the finished blocks (`t.whole`), so
-  a block the API restarts is not shown twice.
+  follows with the whole block. `first` opens a block: the page goes back to the finished blocks
+  (`t.whole`), so a block the API restarts is not shown twice.
+- **The Pi's chat reads the same stream** (monitoring repo, since 2026-12-26), so tell that project
+  before changing it. It relies on: `first` empties what it holds; a block's pieces and its `text`
+  hold the same words (it speaks only the part of `text` it has not spoken yet); and `/api/cc/warm`
+  keeps a process at least 2 minutes, since it calls again only after 120s.
 - **Voice**: each finished sentence goes to the narrator's `series()` and `twSeries` reveals the
   words with it, the machinery `/tarot` has used since 2026-12-07 (§14g), now in
   `web/speech-series.js`. The cutter never cuts inside a `[bracket]` or a code fence, or half an
