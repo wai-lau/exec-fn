@@ -309,12 +309,12 @@ async def _ws_dispatch(ws, conns, pumps):
             continue
 
 
-# Active audio listeners: every open /ws/hosaka socket (Speak in progress or
-# just holding the connection) -- this is who a hosaka-killing GPU-mode switch
-# actually cuts off. Distinct from _presence above (which is /hosaka-PAGE-only
-# and misses /tarot + Exec voice, both of which stream audio here without ever
-# opening a /hosaka tab). No broadcast reads this set, so no lock is needed --
-# add/discard are the only operations.
+# Active audio listeners: every open /ws/hosaka socket (Speak in progress or just
+# holding the connection) -- who may hear a GPU-mode switch, which the strip asks
+# about first (needs_user_confirm). Distinct from _presence above, which is
+# /hosaka-PAGE-only and misses /tarot + Exec voice, both of which stream audio
+# here without ever opening a /hosaka tab. No broadcast reads this set, so no
+# lock is needed -- add/discard are the only operations.
 _audio_conns: set[WebSocket] = set()
 
 

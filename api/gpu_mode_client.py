@@ -1,7 +1,7 @@
 """Owner-only client for the home-box gpu-mode service (port 8124, reached over
 the SSH reverse tunnel at 172.17.0.1:8124). Pure guard logic + thin async
 proxies; the route layer (routes_tts.py) owns auth + the active-audio-listener
-count (who would actually be cut off by a hosaka-killing switch)."""
+count (who is listening while the switch happens)."""
 
 import os
 
@@ -33,9 +33,13 @@ def effective_mode(reported: str, tts_live: bool) -> str:
 
 
 def needs_user_confirm(action: str, presence_count: int, force: bool) -> bool:
-    """True iff this switch would cut off connected users and the caller has not
-    already confirmed. Both actions restart hosaka-server (homo loads Charlie,
-    lomo drops it), so both cut every open stream for the restart."""
+    """True iff someone is connected and the caller has not already confirmed.
+
+    A switch rarely cuts anyone off: since 2026-12-26 hosaka-server loads and
+    drops Charlie while it runs, so homo stops no stream and lomo lets a Charlie
+    stream already playing finish. The home box still restarts the server, which
+    cuts every stream, when it cannot ask it to switch (no token, the call
+    failed, or the server started without Charlie and glados for Qwen)."""
     return action in ACTIONS and presence_count > 0 and not force
 
 

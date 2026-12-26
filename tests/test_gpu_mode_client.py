@@ -7,7 +7,7 @@ from gpu_mode_client import effective_mode, needs_user_confirm  # noqa: E402
 
 
 def test_both_actions_with_users_need_confirm():
-    # homo and lomo both restart hosaka-server (always-on nicole): either cuts listeners.
+    # Either can still restart hosaka-server, when the box cannot switch Charlie in place.
     assert needs_user_confirm("homo", presence_count=1, force=False) is True
     assert needs_user_confirm("lomo", presence_count=2, force=False) is True
 

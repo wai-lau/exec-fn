@@ -41,7 +41,13 @@ Client-side belts (a frame can also be lost browser↔droplet): `hosaka-audio.js
 `GET`/`POST /api/hosaka/mode` and `GET /api/hosaka/mode/stream` are on **`protected`** (owner-only; guests must never flip the GPU). They proxy the home-box `gpu-mode` service at `GPU_MODE_UPSTREAM` (default `172.17.0.1:8124`, over the same tunnel) with `Authorization: Bearer $GPU_MODE_TOKEN` (must match the home box's token; read from the environment, empty by default). GET returns `homo`/`lomo`/`unavailable`. POST `{"action": "homo"|"lomo", "force"?: bool}` (else 400; `gpu_mode_client.ACTIONS`). The box itself still has `/emo` and `/idle` for its own shell use; the strip does not send them.
 
 - **nicole is always on at the home box** (hosaka 2026-11-25): hosaka-server runs in every box mode with nicole + glados, and only homo adds Charlie. So the box's `emo`/`idle`/`lomo` all serve the same voices, and `effective_mode` shows all three as `lomo`.
-- **Kill-switch guard**: both actions restart hosaka-server (homo loads Charlie, lomo drops it), so both cut active listeners. `needs_user_confirm` checks `_audio_conns` (every open `/ws/hosaka` socket, incl. `/tarot` and Exec voice, not just `/hosaka`-page `_presence`) and returns `409 {detail:"active_users", count}` unless `force`.
+- **Switch guard**: a switch asks first when someone is connected. It rarely cuts anyone off: since
+  2026-12-26 hosaka-server loads and drops Charlie while it runs, so homo stops no stream and lomo
+  lets a playing Charlie stream finish. The box restarts the server, cutting every stream, only when
+  it cannot ask it to switch (no token, a failed call, or a start without Charlie for Qwen).
+  `needs_user_confirm` checks `_audio_conns` (every open `/ws/hosaka` socket, incl. `/tarot` and
+  Exec voice, not just `/hosaka`-page `_presence`) and returns `409 {detail:"active_users", count}`
+  unless `force`.
 - **Reported mode is corrected against reality**: the box's `/mode` is its *intent* and outlives the truth (hosaka-server dies, box still says `homo`). `_current_mode()` probes `/mode` and `_live(TTS_UPSTREAM)` concurrently, and `gpu_mode_client.effective_mode` reports `unavailable` when the TTS is not answering or the box is unreachable (`fetch_mode` -> `gone`). A switch sets a 90s grace (`_HOMO_GRACE_S`) assuming live, since models must load before `/v1/voices` answers (a nicole-only start answers in about 20s since hosaka went HF-offline).
 - **Live sync**: a POST pushes instantly to `_mode_subscribers`; changes made at the home box (watchdog restart, another device) never touch that queue, so the SSE stream's keepalive tick doubles as a poll of the real mode (`_MODE_POLL_S` = 15s) and emits on change; unchanged → a `: keepalive` comment.
 - **UI**: owner-only `#gpu-mode` strip on `/hosaka` (`web/gpu-mode.{css,js}`). Two buttons (owner rule, 2026-11-26: the toggle has only two modes, lomo and homo; when the home server is down it shows "unavailable"):
