@@ -14,9 +14,15 @@ Fixed to the bottom of every page that carries one (`/spire` passes `show_nav=Fa
 | `HSK` | `/hosaka` | owner |
 | `3DP` | `/printer` | guest read-only / owner control |
 | `NDL` | `/noodle` | guest (app submodule `apps/noodle`; poll pages are public by link) |
+| `TV` | `https://tv.wai-lau.net` | its own site (Jellyfin on the home PC, 2026-11-20) |
 | `CV` | `/recruiter` | public |
 
-Two lists in `pages.py`: `_NAV_LINKS` (owner, all 14) and `_GUEST_NAV_LINKS` (11: everything but `rd`/`hq`/`debug`), plus `_NAV_HREFS`, `_NAV_ICONS`, `_NAV_LABELS`. The guest nav also carries the `F5` refresh item (§12b). `tests/test_landing_nav_parity.py` scrapes the rendered landing and the rendered guest nav and asserts every landing link has a guest-nav entry (one direction: `/zombo` is unlinked on purpose, the landing's `admin` link is not a nav entry). Add a nav entry in all four tables, and the guest list if guest-reachable.
+Two lists in `pages.py`: `_NAV_LINKS` (owner, all 15) and `_GUEST_NAV_LINKS` (11: everything but
+`rd`/`hq`/`debug`/`hosaka`), plus `_NAV_HREFS`, `_NAV_ICONS`, `_NAV_LABELS`. The guest nav also
+carries the `F5` refresh item (§12b). `tests/test_landing_nav_parity.py` scrapes the rendered
+landing and the rendered guest nav and asserts every landing link has a guest-nav entry (one
+direction: `/zombo` is unlinked on purpose, the landing's `admin` link is not a nav entry). Add a
+nav entry in all four tables, and the guest list if guest-reachable.
 
 ### 12f. The nav icons are traced, not drawn — and stay pixel art
 
