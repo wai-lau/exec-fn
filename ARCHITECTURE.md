@@ -283,6 +283,7 @@ every `§N` reference still resolves here, then one click to the file.
 - [20j. `/status` (status-box/)](docs/architecture/20-other-pages.md#20j-status-status-box)
 - [20k. `/exec` + `/privacy` (Google OAuth verification)](docs/architecture/20-other-pages.md#20k-exec--privacy-google-oauth-verification)
 - [20l. `/oc` — opencode on the desktop](docs/architecture/20-other-pages.md#20l-oc)
+- [20m. Phone notifications](docs/architecture/20-other-pages.md#20m-phone-notifications)
 
 ## 21. noodle — moved to its own repo
 

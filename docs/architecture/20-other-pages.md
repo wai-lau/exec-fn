@@ -4,7 +4,11 @@
 
 ![Auth tiers and 401 routing](../arch/20-auth-tiers.svg)
 
-- `session` (`POST /login`, `API_KEY`) = full. `guest_session` (`POST /guest`, Cloudflare Turnstile via `auth.verify_turnstile`, secret `TURNSTILE_SECRET`) = guest set: `/mtg`, `/tarot`, `/nightfall`, `/graph`, `/UI`, `/security`, `/printer` (read-only), `/zombo` (unlinked), `/noodle`, `/spire` (`/aspira` 301s to it). Pages only, never control routes. Open (no cookie): the landing, `/recruiter`, the login/guest pages and `/noodle/<slug>` polls.
+- `session` (`POST /login`, `API_KEY`) = full. `guest_session` (`POST /guest`, Cloudflare Turnstile
+  via `auth.verify_turnstile`, secret `TURNSTILE_SECRET`) = guest set: `/mtg`, `/tarot`,
+  `/nightfall`, `/graph`, `/UI`, `/security`, `/printer` (read-only), `/zombo` (unlinked),
+  `/noodle`, `/noodle-tc`, `/spire` (`/aspira` 301s to it). Pages only, never control routes. Open
+  (no cookie): the landing, `/recruiter`, the login/guest pages and `/noodle/<slug>` polls.
 - Guest token = a random `secrets.token_urlsafe(32)` PER GUEST, issued at `POST /guest`
   (`auth.issue_guest_token`, 2026-12-09; it was one token derived from `TURNSTILE_SECRET`, shared by
   every guest). The server stores only `sha256(token) -> expiry` in `data/guest_sessions.json`
@@ -18,7 +22,11 @@
   rotating `API_KEY` ends owner
   sessions). Guest tokens are stored, so restart-stable too; delete one line of
   `data/guest_sessions.json` to end one guest's session, the file to end all.
-- **Three places that must stay in sync** or a gated page bounces guests to the admin login: `_GUEST_NEXT_ALLOWED` (routes_views.py; other `next` values clamp to `/mtg`), the 401 handler's prefix tuple in `main.py` (`/mtg /tarot /hosaka /graph /UI /security /nightfall /zombo /aspira /spire`, with `/printer` and `/noodle` matched EXACTLY so owner-only sub-paths still go to `/login`), and the router tiers (`public` / `protected` / `guest_protected`, `routers.py`).
+- **Three places that must stay in sync** or a gated page bounces guests to the admin login:
+  `_GUEST_NEXT_ALLOWED` (routes_views.py; other `next` values clamp to `/mtg`), the 401 handler's
+  prefix tuple in `main.py` (`/mtg /tarot /graph /UI /security /nightfall /zombo /aspira /spire`,
+  with `/printer`, `/noodle` and `/noodle-tc` matched EXACTLY so owner-only sub-paths still go to
+  `/login`), and the router tiers (`public` / `protected` / `guest_protected`, `routers.py`).
 - The owner login form (`web/index.html`) carries a `username` input for password managers.
 - **Security headers, every response** (`api/security_headers.py`): `Strict-Transport-Security: max-age=31536000` (no includeSubDomains/preload), `X-Frame-Options: SAMEORIGIN` (printer iframe), `X-Content-Type-Options: nosniff`; a response that sets its own value keeps it. `CacheControlMiddleware` doesn't overwrite a page's `no-store`. Pinned by `tests/test_smoke.py::test_every_response_carries_the_security_headers`.
 - **No API schema pages:** `/docs`, `/redoc` and `/openapi.json` are off (`main.py`, 2026-12-22).
@@ -26,10 +34,15 @@
 
 ### 20b. `/hq`
 
-7-day planning (`scheduled_day`). Today's timeline = tall LEFT column; other 6 days = full-width **rows** (`buildBoard`/`dayRowHtml`), vertical day-label spine + horizontal list (`.hq-list-row`, card `flex-basis` 1/3 so >=3 show, `--fs-2xs`). Rows region reserves `--nav-h`.
+7-day planning (`scheduled_day`). Today's timeline = tall LEFT column; other 6 days = full-width
+**rows** (`buildBoard`/`dayRowHtml`), vertical day-label spine + horizontal list (`.hq-list-row`,
+card `flex-basis` 1/3 capped at 180px, so >=3 show and a wide screen fits more, `--fs-2xs`). Rows
+region reserves `--nav-h`.
 
 ![/hq sync paths](../arch/20-hq-sync.svg)
 
+- **Reminders are a line, not a card**: one thin line each at the top of their day (`remLinesHtml`,
+  `hq-board.js`), in the look of the `/rd` reminders bar.
 - **Tight row labels shed parts** (`web/hq-row-label.js`, `fitRowLabels`, run after
   `buildBoard` and on resize): a label that would not fit with 15% slack loses the month,
   then the day number; the weekday stays. One level for all six rows (the tightest label
@@ -106,9 +119,10 @@ order}`, plus `column` when it changed; card-dialog the edited card, with `nudge
 breakdown step was edited in that dialog; hq timeline the mutated card); the server shallow-merges
 onto disk by id, so omitted fields (esp. server-owned `card["nudge"]`) survive. A sent `nudge`
 replaces wholesale. Unknown id = new card. Side-effects run on the merged list:
-`_apply_patch_schedule` (routes_api.py: hq<->rd moves; re-pin `dir_start_min` to `event_time - prep`
-via `scheduler.timed_start_min` when a timed due_date or `prep_time` changes, a plain drag is left
-alone), recurring revival on archived `recur_type` cards, monitor debounce if significant.
+`apply_patch_schedule` (`rd_patch_schedule.py`: hq<->rd moves; re-pin `dir_start_min` to
+`event_time - prep` via `scheduler.timed_start_min` when a timed due_date or `prep_time` changes, a
+plain drag is left alone), recurring revival on archived `recur_type` cards, monitor debounce if
+significant.
 
 ### 20i. The card dialog
 
@@ -210,3 +224,19 @@ Desktop side: `qwen serve` (mates) runs `opencode serve` inside the qwen bwrap s
 config and session database as the TUI; `qwen attach` makes the desktop TUI a client of it, so
 the TUI and /oc share one live session (`oc-box/README.md`).
 
+### 20m. Phone notifications
+
+`api/phone_push.py`. Two things reach the owner's phone, through her own ntfy server (owner request,
+2026-11-24):
+
+| What | Topic | Limits |
+|---|---|---|
+| every Exec comment (nudges and monitor comments) | `NTFY_TOPIC`, default `exec` | none; cut at 4,000 characters |
+| unhandled server errors | `intake`, tagged `to-errors`, so the fixer sees them first | one per matched route every 15 min, 20 a day |
+
+- `run_phone_push` is a lifespan task that listens on the same fan-out as the Discord bridge
+  (`monitor_sse._monitor_subscribers`), so no nudge or monitor call site knows about it.
+- An error is grouped by the route's template (`route_name`), never by the path the caller typed: a
+  caller could otherwise spend the day's alerts on made-up ids and put text in them.
+- Off unless `NTFY_URL` and `NTFY_TOKEN` are both set in the environment. A send that fails is
+  dropped: a notification never breaks a request or the loop.
