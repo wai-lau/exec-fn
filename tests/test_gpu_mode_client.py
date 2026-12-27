@@ -3,21 +3,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
-from gpu_mode_client import effective_mode, needs_user_confirm  # noqa: E402
-
-
-def test_both_actions_with_users_need_confirm():
-    # Either can still restart hosaka-server, when the box cannot switch Charlie in place.
-    assert needs_user_confirm("homo", presence_count=1, force=False) is True
-    assert needs_user_confirm("lomo", presence_count=2, force=False) is True
-
-
-def test_no_users_no_confirm():
-    assert needs_user_confirm("lomo", presence_count=0, force=False) is False
-
-
-def test_force_bypasses_confirm():
-    assert needs_user_confirm("homo", presence_count=3, force=True) is False
+from gpu_mode_client import effective_mode  # noqa: E402
 
 
 # effective_mode -- the strip shows homo, lomo or unavailable. /mode reports the

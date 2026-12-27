@@ -72,18 +72,13 @@
       } catch { el.hidden = true; }
     }
 
-    async function post(action, force) {
+    // One tap switches, also while someone is listening (owner rule, 2026-12-27).
+    async function post(action) {
       const r = await fetch('/api/hosaka/mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, force: !!force }),
+        body: JSON.stringify({ action }),
       });
-      if (r.status === 409) {
-        const info = (await r.json()).detail || {};
-        const n = info.count != null ? info.count : 'some';
-        if (confirm(n + ' user(s) streaming -- switch anyway?')) return post(action, true);
-        return; // cancelled
-      }
       if (r.status === 501) { // box is up but lacks this action
         alert(action + ' is not on the home computer yet -- nothing changed');
         await refresh();
@@ -94,7 +89,7 @@
     }
 
     for (const b of buttons) {
-      b.addEventListener('click', () => { if (!b.disabled) post(b.dataset.mode, false); });
+      b.addEventListener('click', () => { if (!b.disabled) post(b.dataset.mode); });
     }
     load();
   }

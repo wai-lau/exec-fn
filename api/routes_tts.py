@@ -17,8 +17,8 @@ from fastapi import HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from auth import SESSION_TOKEN, is_guest_session
-from gpu_mode_client import (ACTIONS, GPU_MODE_TOKEN, GPU_MODE_UPSTREAM, UnsupportedMode, effective_mode, fetch_mode,
-                             needs_user_confirm, switch_mode)
+from gpu_mode_client import (ACTIONS, GPU_MODE_TOKEN, GPU_MODE_UPSTREAM, UnsupportedMode,
+                             effective_mode, fetch_mode, switch_mode)
 from pages import _render_page, _tmpl
 from routers import guest_protected, protected, public
 from tts_routing import (PIPER_UPSTREAM, TTS_UPSTREAM, died_mid_utterance, merge_voices,
@@ -115,13 +115,11 @@ async def gpu_mode_get():
 
 @protected.post("/api/hosaka/mode")
 async def gpu_mode_post(request: Request):
+    """Switch at once, whoever is listening (owner rule, 2026-12-27: one tap switches)."""
     body = await request.json()
     action = body.get("action")
-    force = bool(body.get("force"))
     if action not in ACTIONS:
         raise HTTPException(status_code=400, detail="bad action")
-    if needs_user_confirm(action, len(_audio_conns), force):
-        raise HTTPException(status_code=409, detail={"detail": "active_users", "count": len(_audio_conns)})
     try:
         mode = await switch_mode(GPU_MODE_UPSTREAM, GPU_MODE_TOKEN, action)
     except UnsupportedMode:
@@ -211,9 +209,8 @@ async def _pump_to_client(ws, conns, upstream, url, busy):
 # speaks over that one but never opens this). A /tarot reader is a person on the
 # voice backend, so they count even though /tarot renders no count of its own.
 # The broadcast {count} is the TOTAL including the receiving tab; each client
-# subtracts its own socket to show "N other people speaking". This set is the
-# source of truth for that display only, NOT for the GPU-mode kill-switch guard
-# (see _audio_conns below); we re-broadcast the count on every join/leave.
+# subtracts its own socket to show "N other people speaking"; we re-broadcast the
+# count on every join/leave.
 _presence: set[WebSocket] = set()
 # Serializes broadcasts so two concurrent join/leave events can't interleave
 # their sends -- without this, a broadcast computed with a smaller/staler
@@ -309,15 +306,6 @@ async def _ws_dispatch(ws, conns, pumps):
             continue
 
 
-# Active audio listeners: every open /ws/hosaka socket (Speak in progress or just
-# holding the connection) -- who may hear a GPU-mode switch, which the strip asks
-# about first (needs_user_confirm). Distinct from _presence above, which is
-# /hosaka-PAGE-only and misses /tarot + Exec voice, both of which stream audio
-# here without ever opening a /hosaka tab. No broadcast reads this set, so no
-# lock is needed -- add/discard are the only operations.
-_audio_conns: set[WebSocket] = set()
-
-
 @public.websocket("/ws/hosaka")
 async def ws_tts(ws: WebSocket):
     if (ws.cookies.get("session") != SESSION_TOKEN
@@ -325,7 +313,6 @@ async def ws_tts(ws: WebSocket):
         await ws.close(code=1008)
         return
     await ws.accept()
-    _audio_conns.add(ws)
     conns: dict[str, object] = {}  # upstream url -> open websocket
     pumps: list = []  # upstream->client pump tasks
     try:
@@ -333,7 +320,6 @@ async def ws_tts(ws: WebSocket):
     except Exception:
         pass
     finally:
-        _audio_conns.discard(ws)
         for t in pumps:
             t.cancel()
         # Snapshot: a cancelled pump's finally pops its own entry out of `conns`,

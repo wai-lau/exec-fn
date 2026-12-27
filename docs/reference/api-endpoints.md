@@ -120,7 +120,7 @@ Every API route, one line each. Indexed from CLAUDE.md and
   server is down). `/hosaka` polls it to say what is offline. **ARCHITECTURE.md §4a**.
 - GET/POST `/api/hosaka/mode`: **Owner-only.** GET → `homo`/`lomo`/`unavailable` (box emo/idle read
   lomo; dead TTS or unreachable box → `unavailable`; 90s grace after a switch). POST `{action:
-  homo|lomo, force?}`; 409 if someone is listening. **ARCHITECTURE.md §4b-ii**.
+  homo|lomo}` switches at once. **ARCHITECTURE.md §4b-ii**.
 - GET `/api/hosaka/mode/stream`: **Owner-only** SSE: `{mode}` on every switch + a 15s poll of the
   real mode.
 - WS `/ws/hosaka`: TTS audio proxy; closes 1008 without a `session`/`guest_session` cookie. **Every
