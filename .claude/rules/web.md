@@ -130,3 +130,11 @@ the Exec panel 5; `/tarot` leads the voice by 350ms). Markdown SYNTAX is jumped,
 costs zero reveal time. The waiting indicator is a blinking block. Each surface **awaits the reveal
 before its settle pass**, but narration must start BEFORE that await. A reveal must never hang —
 every failure path ends at the guessed pace. **ARCHITECTURE.md §18**.
+
+## A page that breaks
+
+`web/page-report.js` goes in the `<head>` of every page (`asset_version.add_reporter`). It reports
+script errors, a page that never finishes loading and a reply that never starts. **A new chat calls
+`window.pageReportReply?.()` when it sends, and what that returns at the first word. A new page's
+path goes in `page_errors.PAGES`.** Give a script loaded from JS its `?v=`, or its errors go
+unreported. **ARCHITECTURE.md §20n**.

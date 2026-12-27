@@ -224,3 +224,6 @@ Every API route, one line each. Indexed from CLAUDE.md and
 - GET `/api/noodle-polls/created`: **Owner-only.** `{days:{YYYY-MM-DD: n}}` -- polls created per
   day, counted as they are made (`noodle/stats.py`); feeds the owner's chart on `/noodle`.
   **apps/noodle ARCHITECTURE.md noodle §21i**.
+- POST `/api/page-error`: Public. A page reports that it broke: `{page, kind, file, line, v}`, each
+  on a fixed list, else 400; 10 an hour per address, 200 in all. **ARCHITECTURE.md §20n**.
+- GET `/api/page-errors`: **Owner-only.** The counted reports, newest first.

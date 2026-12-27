@@ -404,6 +404,23 @@ if [ -n "$VOICE_CHANGED" ]; then
   fi
 fi
 
+# ── error reports (WebKit) — the script on every page that says when one breaks. ──
+# Breaks a page on purpose and reads what it would send (ARCHITECTURE.md §20n).
+REPORT_CHANGED=$(printf '%s\n' "$STAGED" \
+  | grep -E '^web/page-report\.js$|^api/asset_version\.py$|^tests/test_page_report_browser\.py$' \
+  || true)
+if [ -n "$REPORT_CHANGED" ]; then
+  if [ -z "$PYTEST" ]; then
+    echo "NOTE: skipping error-report tests — no pytest venv."
+  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" \
+      "$HOST/tests/test_page_report_browser.py" -q; then
+    echo ""
+    echo "Error-report tests failed — commit blocked."
+    echo "A broken page may go unnoticed, or say too much."
+    exit 1
+  fi
+fi
+
 # ── noodle smoke (WebKit) — a noodle commit that touches the page or server. ──
 # Makes a poll with real typing + taps, votes as host and guest, and reopens
 # the SAVED old poll (api/data/noodle-smoke-poll.json) to prove polls made on

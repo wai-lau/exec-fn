@@ -222,6 +222,7 @@ async function execStreamResponse(prompt, imgs, files) {
   let taken = false;   // the sidecar has the turn: any frame but `waiting`
   let ended = false;   // a frame that closes a turn: done / error / busy
   let lost = false;    // the stream died under a run that goes on (exec-resync.js)
+  const began = window.pageReportReply?.();   // page-report.js: says so when no reply starts
   try {
     const r = await fetch('/api/cc/query', {
       method: 'POST', signal,
@@ -239,7 +240,7 @@ async function execStreamResponse(prompt, imgs, files) {
       throw new Error(msg);
     }
     for await (const data of execFrames(r.body)) {
-      if (data.type !== 'waiting') taken = true;
+      if (data.type !== 'waiting') { taken = true; began?.(); }
       if (data.type === 'done' || data.type === 'error' || data.type === 'busy') ended = true;
       receipt = execOnFrame(data, t) || receipt;
     }
@@ -263,6 +264,7 @@ async function execStreamResponse(prompt, imgs, files) {
     lost = taken && execRunWasLost(e);
     if (!lost) execAddMsg('sys warn', execStopNote(e));
   }
+  began?.();
   execStreaming = false;
   execRunEnd();
   execTermEl.dispatchEvent(new CustomEvent('exec:reply-done'));

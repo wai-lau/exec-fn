@@ -16,7 +16,11 @@ absolute ones (the og:image). A URL whose file is not under the static dirs
 (nightfall's bundle, a typo) is left exactly as written. Hashes are cached per
 (path, mtime_ns, size), and the list of web folders is read once per process, so a
 page costs one stat per asset it names (and per folder tried before it).
+
+Every page also gets the error reporter here (REPORTER, page_errors.py): this is the one place
+all of them pass, noodle's and Spire's included.
 """
+import base64
 import hashlib
 import re
 from functools import lru_cache
@@ -28,7 +32,9 @@ _EXT = r"css|js|mjs|woff2|woff|ttf|otf|png|jpe?g|webp|gif|svg|ico|mp3|m4a|wav|js
 _REF = re.compile(
     r"(?P<pre>[\"'(=\s]|https://wai-lau\.net)"
     r"(?P<url>/[\w./-]+\.(?:" + _EXT + r"))\?v=[\w.-]*")
-_cache: dict[str, tuple[int, int, str]] = {}
+_cache: dict[str, tuple[int, int, str, str]] = {}
+REPORTER = "/page-report.js"
+_HEAD = re.compile(r"<head(?:\s[^>]*)?>", re.I)
 
 
 @lru_cache(maxsize=1)
@@ -52,16 +58,24 @@ def _find(url: str) -> Path | None:
 
 def version(url: str) -> str | None:
     """8 hex of the served file's sha256, or None when it is not a static file."""
+    hashes = _hashes(url)
+    return hashes and hashes[0]
+
+
+def _hashes(url: str) -> tuple[str, str] | None:
+    """(version, sha384 for an integrity attribute) of the served file."""
     p = _find(url)
     if p is None:
         return None
     st = p.stat()
     hit = _cache.get(str(p))
     if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
-        return hit[2]
-    h = hashlib.sha256(p.read_bytes()).hexdigest()[:8]
-    _cache[str(p)] = (st.st_mtime_ns, st.st_size, h)
-    return h
+        return hit[2], hit[3]
+    data = p.read_bytes()
+    out = (hashlib.sha256(data).hexdigest()[:8],
+           base64.b64encode(hashlib.sha384(data).digest()).decode())
+    _cache[str(p)] = (st.st_mtime_ns, st.st_size, *out)
+    return out
 
 
 def rewrite(html: str) -> str:
@@ -69,6 +83,17 @@ def rewrite(html: str) -> str:
         v = version(m.group("url"))
         return m.group(0) if v is None else f"{m.group('pre')}{m.group('url')}?v={v}"
     return _REF.sub(sub, html)
+
+
+def add_reporter(html: str) -> str:
+    """The error reporter as the first script of a whole page (a partial has no <head>). With an
+    integrity hash, because every script of a noodle page has one."""
+    hashes = _hashes(REPORTER)
+    if hashes is None:
+        return html
+    v, sri = hashes
+    tag = f'<script src="{REPORTER}?v={v}" integrity="sha384-{sri}"></script>'
+    return _HEAD.sub(lambda m: m[0] + tag, html, count=1)
 
 
 class VersionedAssetsMiddleware:
@@ -102,7 +127,7 @@ class VersionedAssetsMiddleware:
                 return
             body = b"".join(chunks)
             try:
-                body = rewrite(body.decode("utf-8")).encode("utf-8")
+                body = add_reporter(rewrite(body.decode("utf-8"))).encode("utf-8")
             except UnicodeDecodeError:
                 pass
             start["headers"] = [(k, v) for k, v in start["headers"]

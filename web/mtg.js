@@ -124,6 +124,7 @@ async function streamResponse() {
     });
   };
 
+  const began = window.pageReportReply?.();   // page-report.js: says so when no reply starts
   try {
     const r = await fetch('/api/mtg/chat', {
       method:'POST',
@@ -140,6 +141,7 @@ async function streamResponse() {
     while (true) {
       const {done, value} = await reader.read();
       if (done) break;
+      began?.();
       buf += dec.decode(value, {stream:true});
       const lines = buf.split('\n');
       buf = lines.pop();
@@ -186,6 +188,7 @@ async function streamResponse() {
     note.style.color = 'hsl(var(--orange-glow-hsl) / 0.8)';
   }
 
+  began?.();
   streaming = false;
 }
 

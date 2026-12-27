@@ -14,16 +14,17 @@ other this way).
   every other `routes_*` module imports `routers` for its tier and is imported by
   `main` (except the unlinked `routes_emet`, which imports `routers` but nothing
   imports it). Undrawn: `main` also imports `routes_aspira` from the spire app,
-  `routes_nightfall` (for `GameFiles`), `security_headers`, `asset_version` and
-  `log_masking`; `routes_views` also imports `security`.
+  `routes_nightfall` (for `GameFiles`), `security_headers`, `asset_version`,
+  `log_masking` and `page_errors` (which takes `phone_push`, `rate_limit` and `asset_version`);
+  `routes_views` also imports `security`.
 - **App submodules** (`apps/spire/api`, `apps/noodle/api`) sit outside `api/`;
   `app_paths` puts them on `sys.path`. Not drawn (§1e); `noodle` imports no other
   app module.
-- **Shared base, not drawn** (edges would bury the graph): `helpers.py` has 29
-  inbound edges (27 top-level, late ones from `gcal` and `nudge_loop`) and imports
-  no project module; `auth.py` 9 (`routers`, `routes_views`, `routes_nightfall`,
+- **Shared base, not drawn** (edges would bury the graph): `helpers.py` has 30
+  inbound edges (28 top-level, late ones from `gcal` and `nudge_loop`) and imports
+  no project module; `auth.py` 10 (`page_errors`, `routers`, `routes_views`, `routes_nightfall`,
   `routes_exec`, `routes_graph`, `routes_printer`, `routes_tts`, `tarot.routes`,
-  `rate_limit`); `rate_limit.py` 2 (`tarot.routes`, `mtg.routes`);
+  `rate_limit`); `rate_limit.py` 3 (`page_errors`, `tarot.routes`, `mtg.routes`);
   `pages.py` 7 (`routes_views`, `routes_graph`, `routes_printer`, `routes_tts`,
   `routes_zombo`, `routes_legal`, the unlinked `routes_emet`);
   `app_paths.py` 5. Counts are for `api/` alone; the spire app adds its own.

@@ -4,6 +4,10 @@ Owner decisions, newest first, in plain words. (The exact answers are kept priva
 
 | When | Decision | Question it settled |
 |---|---|---|
+| 2026-12-27 | Every page reports its own errors, in fixed words only; the first report wakes Claude. | Should a page that breaks in someone's browser report it? |
+| 2026-12-27 | The lomo / homo switch on /hosaka switches on one tap, also while someone listens. | Should the switch still ask first? |
+| 2026-12-27 | A finished card put back in r&d has no day; a monthly card returns to its 29th to 31st. | Fix two date faults on cards? |
+| 2026-12-27 | Old quotes, nightfall's source and a photo leave exec-fn's public history; quotes leave noodle's. | Clean the old versions too? |
 | 2026-12-22 | The phone nav is two rows in a browser tab too; its labels, the search box and system lines are brighter. | Make small text easier to read? |
 | 2026-12-22 | /security labels and noodle's small captions grow; 3 and 4 am on /hq scroll clear of the nav. | Same question, the other rows. |
 | 2026-12-22 | /tarot and /mtg together answer at most 120 guest messages an hour. | Should guest chat have a shared limit? |

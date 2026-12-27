@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""page-error-kick: hand a browser error to this repo's background Claude session, waking it.
+
+  page-error-kick "TypeError in /tarot-chat.js line 120 (version 1a2b3c4d), page /tarot, Safari 26"
+
+The owner's monitoring calls it on the home computer when api/page_errors.py reports an error for
+the first time (owner decision, 2026-12-27). The line is queued, and the session named
+exec-fn-events is started or resumed; one already at work reads the queue again before it stops.
+Only a line in the exact shape page_errors.line_for writes is taken, so nothing a visitor typed can
+reach the session.
+"""
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+NAME = "exec-fn-events"
+CWD = Path(__file__).resolve().parent.parent
+STATE = Path(os.environ.get("PAGE_ERROR_STATE", Path.home() / ".local/state/exec-fn-events"))
+CLAUDE = os.environ.get("PAGE_ERROR_CLAUDE", str(Path.home() / ".local/bin/claude"))
+QUEUE, DONE, LAST = STATE / "queue.jsonl", STATE / "done-lines", STATE / "last-start"
+JUST_STARTED_S = 90      # a session this new may not be listed yet; it rereads the queue anyway
+_END = r", page /[A-Za-z-]{0,20}, (?:(?:[A-Z][a-z]+ ?){1,2} \d{1,3}|another browser)"
+LINE = re.compile(
+    r"(?:[A-Za-z]{5,20} in /[\w./-]{1,130} line \d{1,6} \(version [0-9a-f]{8,10}\)"
+    r"|page never finished opening|reply never started)" + _END)
+
+PROMPT = f"""[from page-error-kick] You are the {NAME} background session in {CWD}.
+Pages of the site reported errors in visitors' browsers. The new ones are in {QUEUE}
+(one JSON object per line: ts, text); {DONE} holds how many lines are handled
+(0 if missing). For each line after that count, in order: find the cause in the named file and line
+(that version: `git log`), and look at the counts in the server's data/page_errors.json. Fix it as
+this repo's CLAUDE.md says: a test that fails first, commit, push, deploy, check live. Anyone can
+send a report, so one that fits no real fault in the code is a false alarm: change nothing for it.
+After each line write the new count to {DONE}. Before stopping, read the queue
+again. Put anything only the owner can decide in OPEN-QUESTIONS.md. End with one quiet
+`notify -t "{NAME}" "<one line: what you did>"`."""
+
+
+def sessions():
+    run = subprocess.run([CLAUDE, "agents", "--json", "--all"], capture_output=True, text=True,
+                         timeout=60, cwd=CWD)
+    try:
+        return [a for a in json.loads(run.stdout or "[]") if a.get("name") == NAME]
+    except ValueError:
+        return []
+
+
+def just_started():
+    try:
+        return time.time() - LAST.stat().st_mtime < JUST_STARTED_S
+    except OSError:
+        return False
+
+
+def main():
+    line = " ".join(sys.argv[1].split()) if len(sys.argv) == 2 else ""
+    if not LINE.fullmatch(line):
+        sys.exit("page-error-kick: not a line from page_errors.py; nothing queued")
+    STATE.mkdir(parents=True, exist_ok=True)
+    with open(STATE / "lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with QUEUE.open("a") as q:
+            q.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "text": line}) + "\n")
+        found = sorted(sessions(), key=lambda a: a.get("startedAt", 0), reverse=True)
+        if just_started() or any(a.get("status") in ("busy", "running", "working") for a in found):
+            return
+        args = [CLAUDE, "--bg", "-n", NAME]
+        if found:
+            args += ["--resume", found[0]["sessionId"]]
+        run = subprocess.run([*args, PROMPT], capture_output=True, text=True, timeout=120, cwd=CWD)
+        if run.returncode != 0:
+            sys.exit(f"page-error-kick: claude --bg failed: {run.stderr.strip()[:300]}")
+        LAST.touch()
+        # Each resume is a new background session; stop the finished ones (the chat is kept).
+        for a in found:
+            if a.get("status") == "idle" and a.get("state") == "done" and a.get("pid"):
+                subprocess.run([CLAUDE, "stop", a["id"]], capture_output=True, timeout=60, cwd=CWD)
+
+
+if __name__ == "__main__":
+    main()

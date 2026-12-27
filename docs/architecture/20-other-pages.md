@@ -175,3 +175,45 @@ Public, no nav, no CRT fx (`routes_legal.py`, `templates/exec_about.html` + `pri
   caller could otherwise spend the day's alerts on made-up ids and put text in them.
 - Off unless `NTFY_URL` and `NTFY_TOKEN` are both set in the environment. A send that fails is
   dropped: a notification never breaks a request or the loop.
+
+### 20n. Browser error reports
+
+A page that breaks says so (owner decision, 2026-12-27). `web/page-report.js` runs first on every
+page and posts to `/api/page-error` (`api/page_errors.py`), which counts the report and, the first
+time, wakes the Claude chat of this repo.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  P["page breaks"] -->|"page, kind, file, line, version"| S["/api/page-error"]
+  S -->|"not on the lists"| X["refused"]
+  S -->|"counted"| D["page_errors.json"]
+  S -->|"first time today"| M["monitoring"]
+  M -->|"page-error-kick"| C["exec-fn-events"]
+```
+
+- **When:** a script throws or a promise is lost, the page has not finished loading after 45 s, or
+  a chat (`/tarot`, `/mtg`, the Exec panel) has no first word after 60 s (44 s on `/tarot`, just
+  before that page gives up). At most 3 reports per page load. A hidden tab, a phone that slept, a
+  request cut off by a reload and code that is not ours are left out.
+- **What is sent:** the page's first path word, the kind of error from a fixed list, our file, its
+  line and its `?v=`. Never the error's wording, the full link (a noodle link holds its key),
+  cookies or a Referer. The server adds the browser's name and version from its own list.
+- **What is taken:** only values on those lists and the name of a file this site serves; one field
+  more or a wrong one and the whole report is refused. So a stranger can raise a false alarm but
+  cannot put words in front of a Claude that can act. 1 KB each, 10 an hour from one address and
+  200 from everyone; the address is not stored.
+- **Kept** in `data/page_errors.json`: a count per error, the newest 500, for 30 days. Owner-only
+  `GET /api/page-errors` lists them.
+- **Wake-up:** one line to the owner's monitoring (`phone_push.send`, topic `intake`, title
+  `exec-fn page error`) for an error in a file's current version, once a day per error and 3 a day
+  in all. Monitoring checks the line's shape again and runs `scripts/page-error-kick` on the home
+  computer, which queues it and starts or resumes the background session `exec-fn-events`.
+- **Where it is added:** `asset_version.add_reporter`, the one step every HTML response passes, so
+  noodle's and Spire's pages have it too. The tag carries an integrity hash because every script of
+  a noodle page must. Only the proxied printer app and nightfall's own bundle page are left out.
+- **Safari drops `?v=` from the addresses in a stack**, so the version is read from the page's own
+  `<script>` tag. A script without a version is not reported, nor is inline code.
+- **It cannot see** a tab that is frozen or closed, a phone without a connection, or a page that
+  looks wrong without an error.
+- The test suite's requests (`x-ratelimit-exempt`) are checked but never counted.

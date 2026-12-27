@@ -81,6 +81,7 @@ async function readTurn(st, pendingSys, onText) {
   const bump = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), TAROT_IDLE_MS); };
   let pendingDeal = null;
   let sawDone = false;
+  const began = window.pageReportReply?.(TAROT_IDLE_MS - 1000);   // page-report.js
   bump();
   try {
     const r = await fetch('/api/tarot/chat', {
@@ -97,6 +98,7 @@ async function readTurn(st, pendingSys, onText) {
       const {done, value} = await reader.read();
       if (done) break;
       bump();
+      began?.();
       buf += dec.decode(value, {stream: true});
       const lines = buf.split('\n');
       buf = lines.pop();
@@ -118,6 +120,7 @@ async function readTurn(st, pendingSys, onText) {
     throw e;
   } finally {
     clearTimeout(idle);
+    began?.();
   }
   if (!sawDone) throw new Error('the connection dropped');
   return pendingDeal;
