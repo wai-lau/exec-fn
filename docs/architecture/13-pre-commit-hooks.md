@@ -55,7 +55,11 @@ copy (§13h).
   100 chars, a lone URL or path exempt, repo skips in the root `.line-length`. It gates added
   lines only, so the linters do not fail old code: `ruff.toml` sets 100 with `E501` ignored,
   ESLint `max-len` is a warning. A host without the checker warns loudly and the commit goes on.
-- **Pytest scope**: `$HOST/tests/` plus every `apps/*/tests`; `PYTEST` = host `.venv`, else PATH, else empty (each pytest gate then skips cleanly). Smoke needs the live app on :8080 (`SMOKE_BASE_URL`); it skips if down.
+- **Pytest scope**: `$HOST/tests/` plus every `apps/*/tests`; `PYTEST` = host `.venv`, else PATH,
+  else empty (each pytest gate then skips cleanly). Smoke needs a running copy of the site and
+  skips if it is down. Which copy: `SMOKE_BASE_URL` in the shell, else in `.env`, else :8080
+  (`conftest.smoke_target`). A computer where another project holds :8080 publishes its copy
+  elsewhere in `docker-compose.override.yml` and names that address in `.env`.
 - **Shared lint plumbing.** `scripts/lintkit.py`: file discovery via `api/app_paths.py` (`web_dirs()`/`template_dirs()` — the SAME lists the static mount, `pages._tmpl` and `/api/ui/usage` use, so lints scan what is served, apps included; `LINT_APP_ROOT` adds a committing sub repo's own tree), comment stripping, baseline I/O, `--update`.
 
 ### 13h. One hook for every repo (sub repos carry only a shim)

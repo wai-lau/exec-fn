@@ -3,7 +3,8 @@
 These run against the LIVE app (the running container on :8080), not an
 imported FastAPI instance — a smoke test's job is to prove the deployed
 artifact actually serves: real templates render, graphify-out data is
-present, routes are wired. Override the target with SMOKE_BASE_URL.
+present, routes are wired. Override the target with SMOKE_BASE_URL
+(in the shell, or in .env for good).
 
 Admin auth uses the Bearer-token path (`Authorization: Bearer <API_KEY>`), which
 both require_auth and require_guest_auth accept. The guest tier is no longer a
@@ -22,7 +23,6 @@ from pathlib import Path
 import httpx
 import pytest
 
-BASE_URL = os.environ.get("SMOKE_BASE_URL", "http://localhost:8080")
 # Root conftest (moved up from tests/ on 2026-10-14) so the fixtures reach the
 # app submodules' suites too (apps/*/tests -- ARCHITECTURE.md §1e). The api/
 # modules + every apps/*/api go on sys.path here, once, the way the container
@@ -58,6 +58,12 @@ def _key(name: str) -> str | None:
     return None
 
 
+def smoke_target() -> str:
+    """The running copy to test. A computer whose copy is not on :8080 names it in its .env."""
+    return _key("SMOKE_BASE_URL") or "http://localhost:8080"
+
+
+BASE_URL = smoke_target()
 API_KEY = _key("API_KEY")
 
 # ── rate-limit exemption: tests from this box must never fail on a limiter ───

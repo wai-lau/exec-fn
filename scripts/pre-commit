@@ -277,7 +277,7 @@ if [ -n "$SRC_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping page smoke tests — no pytest. Run:"
     echo "      python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt"
-  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" "$PYTEST" $TEST_DIRS -q -x -m "not browser"; then
+  elif ! "$PYTEST" $TEST_DIRS -q -x -m "not browser"; then
     echo ""
     echo "Page smoke tests failed — commit blocked. A page route is broken."
     exit 1
@@ -372,7 +372,7 @@ TAROT_CHANGED="$TAROT_CHANGED$(printf '%s\n' "$STAGED" | grep -E '^web/speech-se
 if [ -n "$TAROT_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping tarot progression tests — no pytest venv."
-  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" -q \
+  elif ! run_capped "$PYTEST" -q \
       "$HOST/tests/test_tarot_progression.py" "$HOST/tests/test_tarot_recovery.py" \
       "$HOST/tests/test_tarot_speech.py" "$HOST/tests/test_tarot_cursor.py"; then
     echo ""
@@ -394,8 +394,7 @@ VOICE_CHANGED="$VOICE_CHANGED$(printf '%s\n' "$STAGED" \
 if [ -n "$VOICE_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping exec-voice tests — no pytest venv."
-  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" \
-      run_capped "$PYTEST" \
+  elif ! run_capped "$PYTEST" \
       "$HOST/tests/test_exec_voice_browser.py" "$HOST/tests/test_exec_words_browser.py" \
       "$HOST/tests/test_exec_panel_stream_browser.py" -q; then
     echo ""
@@ -412,7 +411,7 @@ REPORT_CHANGED=$(printf '%s\n' "$STAGED" \
 if [ -n "$REPORT_CHANGED" ]; then
   if [ -z "$PYTEST" ]; then
     echo "NOTE: skipping error-report tests — no pytest venv."
-  elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" \
+  elif ! run_capped "$PYTEST" \
       "$HOST/tests/test_page_report_browser.py" -q; then
     echo ""
     echo "Error-report tests failed — commit blocked."
@@ -430,7 +429,7 @@ if [ "$REPO_NAME" = "noodle" ]; then
   if [ -n "$NOODLE_CHANGED" ]; then
     if [ -z "$PYTEST" ]; then
       echo "NOTE: skipping noodle smoke — no pytest venv."
-    elif ! SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://localhost:8080}" run_capped "$PYTEST" "$REPO_ROOT/tests/test_noodle_browser_smoke.py" -q; then
+    elif ! run_capped "$PYTEST" "$REPO_ROOT/tests/test_noodle_browser_smoke.py" -q; then
       echo ""
       echo "noodle smoke failed — commit blocked. A poll cannot be made, voted on, or an old one reopened."
       exit 1
