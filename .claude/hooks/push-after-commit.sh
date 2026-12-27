@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PostToolUse(Bash) — push to origin after a commit, without being asked.
 #
-# Standing rule (memory: feedback_always_push_after_commit): (wording removed). Doing it here makes it deterministic instead of something
+# Standing rule (memory: feedback_always_push_after_commit): push after every
+# commit without asking. Doing it here makes it deterministic instead of something
 # the model has to remember at the end of a long turn.
 #
 # The test is the invariant, not this command's exit status: if HEAD is ahead of

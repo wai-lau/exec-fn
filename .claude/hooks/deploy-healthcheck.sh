@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PostToolUse(Bash) — after anything that deploys, prove the live site answers.
 #
-# Standing rule (memory: feedback_check_after_deploy): Wai asked (wording removed) right after a deploy. She wants the change confirmed live, not "pushed".
+# Standing rule (memory: feedback_check_after_deploy): owner rule: after a
+# deploy the change is confirmed live, not only pushed.
 # Doing the curl here means the evidence is always in hand before the report.
 #
 # Triggers: commit / push (on the droplet the working tree IS production),

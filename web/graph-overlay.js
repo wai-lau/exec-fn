@@ -267,7 +267,7 @@
   // the phase is named and then a macrotask is YIELDED before it starts. Setting
   // the text and blocking in the same turn paints neither: the bar would sit
   // where it was through the one pause a visitor actually notices, which is
-  // exactly what was reported — (wording removed).
+  // exactly what was reported: it fills at once, then stops.
   // Centre the tapped node in what is LEFT of the window, not in the window.
   //
   // The node info panel covers the right-hand side, so vis centring on the

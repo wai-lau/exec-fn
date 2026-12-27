@@ -6,7 +6,15 @@ Current design: [ARCHITECTURE.md §7](../architecture/07-cc-exec-agent.md). **Th
 
 **Every tool line expands to something** (fixed 2026-09-15). An empty result used to render nothing at all, which left the line without its fold class or click handler: tapping it did nothing, and nothing distinguished an empty result from a broken page — how WebFetch got reported as unexpandable. Empty now folds as `[ no output ]`, and the end-of-turn pass (and the interrupt path) folds `[ no result returned ]` under any call still waiting. (The sidecar half — `resultText()` handling the web tools' structured blocks — is in `claude-box/ARCHAEOLOGY.md`.)
 
-**Text that resumes after a tool call opens its OWN bubble.** `dropIfEmpty` used to drop the assistant bubble only when it was still empty; a bubble that already held prose stayed open, so the model's next message was appended to the same `fullText` with nothing between them and rendered ABOVE the tool line it came after. The join is invisible in the output — it reads as a missing space after a period (`…real numbers.**Book club coaching:**`, reported 2026-09-15). The bubble is now settled (markdown pass + SVG swap) and closed, the reveal state replaced with a fresh object (a cancelled typer never calls `onDone`, so leaving the old `typing` promise would hang the settle pass), and the receipt hangs on the last settled body when a turn ends on a tool. Pinned in `tests/test_exec_panel_stream_browser.py` (was `test_cc_stream_browser.py`, removed with the page).
+**Text that resumes after a tool call opens its OWN bubble.** `dropIfEmpty` used to drop the
+assistant bubble only when it was still empty; a bubble that already held prose stayed open, so the
+model's next message was appended to the same `fullText` with nothing between them and rendered
+ABOVE the tool line it came after. The join is invisible in the output — it reads as a missing
+space after a period (`…real numbers.**Book club coaching:**`, reported 2026-09-15). The bubble is
+now settled (markdown pass + SVG swap) and closed, the reveal state replaced with a fresh object (a
+cancelled typer never calls `onDone`, so leaving the old `typing` promise would hang the settle
+pass), and the receipt hangs on the last settled body when a turn ends on a tool. Pinned in
+`tests/test_exec_panel_stream_browser.py` (was `test_cc_stream_browser.py`, removed with the page).
 
 **`dropIfEmpty()` must be idempotent** (fix landed in `0de197a`, whose message covers only the CRT work). It nulls `div`, and a turn routinely fires several drops in a row — the archive tools list then read, so `tool`, `tool_result`, `tool` — at which point the second call ran `div.remove()` on null and the whole turn died with `null is not an object (evaluating 'div.remove')`, taking the reply that was still streaming behind it. It now returns early when `div` is already gone. Pinned by driving a real two-tool turn in WebKit: 2 tool lines, 1 assistant reply, zero console errors.
 

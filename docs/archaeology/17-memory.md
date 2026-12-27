@@ -11,7 +11,8 @@ Two fixes, both applied 2026-09-10:
 
 **Ad-hoc WebKit/playwright runs are the other hazard** — MiniBrowser triggered the 2026-09-10 21:09 OOM. Wrap heavy one-offs in `systemd-run --user --scope -p MemoryMax=...` and check for strays afterwards with `pgrep -f '[M]iniBrowser'` (the bracket keeps the pattern from matching its own command line).
 
-Found 2026-09-16 while chasing (wording removed). It was not the cause of the lag (that was swap thrashing — below), but it was a permanent tax nobody had measured.
+Found 2026-09-16 while chasing a report that this computer felt slow. It was not the cause of the
+lag (that was swap thrashing — below), but it was a permanent tax nobody had measured.
 
 The cost came from what was in the tree, not the tree's purpose:
 

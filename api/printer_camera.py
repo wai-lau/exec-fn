@@ -24,7 +24,8 @@ queue above only bounds OUR side: once a frame is written it sits in uvicorn's
 transport, nginx and two kernel socket buffers, none of which drop anything.
 On a link a little slower than the stream (measured: a client reading at
 100KB/s against ~185KB/s of guest frames) latency grew without bound — 3.5s
-median, 7s and climbing after 25s — which is what (wording removed) was. `next_frame()` serves ONE frame per request, and the client keeps
+median, 7s and climbing after 25s — which is why the printer page was reported
+as slow. `next_frame()` serves ONE frame per request, and the client keeps
 only PULL_DEPTH requests in flight, so nothing can queue: latency is bounded
 by PULL_DEPTH transfers however slow the link, and a slow link simply
 gets fewer frames. Guests share ONE server-side sample of the stream

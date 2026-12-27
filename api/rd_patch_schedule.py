@@ -41,7 +41,7 @@ def _patch_date_edit(c, new_cards):
     placement follows the new date, the way a calendar drop moves both. Left
     alone, scheduled_day kept the old day and the /rd calendar (scheduled_day
     first) drew the pill there, not on the date the card face shows
-    (2026-11-28, (wording removed): due 11/30, pill on 12/03). The dialog
+    (2026-11-28, one card: due 11/30, pill on 12/03). The dialog
     sends a scheduled card's date as due_date; adopt_due then drops it again."""
     from scheduler import schedule_to_day, logical_today_iso, adopt_due
     if c.get("is_reminder") or c.get("is_book"):

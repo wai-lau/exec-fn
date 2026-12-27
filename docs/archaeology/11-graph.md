@@ -1,6 +1,7 @@
 ## 11. `/graph`
 
-**Node rotation was removed after three attempts (2026-09-24).** (wording removed)
+**Node rotation was removed after three attempts (2026-09-24).** The
+owner asked for it to go.
 
 The feature was: the instant before a big node throws a wavefront, turn its shape a quarter, half or
 three quarters. The obstacle was never the rotation itself — it is a few lines of vertex arithmetic —
@@ -353,7 +354,13 @@ Stabilising is ~300 forceAtlas2 iterations over 2581 nodes; on a phone it measur
 
 #### Cover / opening view / lattice / layout history
 - First paint: graphify's dataset was one ~2.1MB inline script right after the cover; an inline script can't defer, so the parser spent a second executing it with no render opportunity. FCP 1304ms (129ms responseStart; page 133KB gzipped) -> 387ms after `_externalise_boot` (130KB gzipped, immutable). `_externalise_boot` before the drops left a 9KB shell: empty layout key (~30s phone stabilisation) and an UNREDACTED payload.
-- Black /graph: reported from a phone as (wording removed); failsafe was 120s. Cover moved to its own file (deferred it sat behind the payload; phase line first appeared at `drawing`). Two bugs from tracing the bar: phase text ran backwards while `go()` and the loader both wrote it; `indeterminate()` must clear the inline width or the marquee slides a full-width bar. WebKit returned all 2,204,421 bytes in ONE chunk, so a byte bar fired once at 100%. Milestones were 0.45/0.9 at first, then 0.35/0.6/0.75/0.9 after the lite payload made download+build finish almost at once.
+- Black /graph: reported from a phone: a tap on GPH did nothing, then the page went black; failsafe
+  was 120s. Cover moved to its own file (deferred it sat behind the payload; phase line first
+  appeared at `drawing`). Two bugs from tracing the bar: phase text ran backwards while `go()` and
+  the loader both wrote it; `indeterminate()` must clear the inline width or the marquee slides a
+  full-width bar. WebKit returned all 2,204,421 bytes in ONE chunk, so a byte bar fired once at
+  100%. Milestones were 0.45/0.9 at first, then 0.35/0.6/0.75/0.9 after the lite payload made
+  download+build finish almost at once.
 - watchSleep (10s interval, >60s gap = "device slept", reload) tripped on every iOS app switch and reloaded into a black page; earlier its 30s watchdog fired mid-stabilisation and reloaded forever. Replaced by `watchWake`.
 - Three phone failures 2026-09-22: reload-on-wake; the `(pointer: coarse)` pulse gate (turned the animation off on the device that reported a frozen page; later gate on node count also removed - "the animation is what the page IS"); cold render after restart (1.7-2.9s, per-process `_CACHE`) -> warm loop, TTFB 0.046s.
 - Reveal used to fire the line after `moveTo` (uncovered the previous frame; first cascade lit a beat later). `moveNode` per node = a vis redraw per node: 160 draws, 16.1s main thread, median 93ms apart, 130 before the cover lifted; the 3s failsafe never fired (a busy thread can't run a timer). Direct writes + one redraw: 4 draws, 0.74s. `graphPulse.index()` chunked into four rAF phases (`nodes 22 / edges 5 / pos 7 / grid 54ms`) was not the culprit but stays so a failsafe can fire. `DRAWN_CAP` 800ms added.

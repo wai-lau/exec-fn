@@ -10,7 +10,8 @@ panel shows, and they live in different places:
 
 `merged_history` interleaves the two by time for replay. `recent_pushes` hands
 the latest pushes to the model inside the <exec-context> block (exec_context.wrap):
-the agent never sees chat.json, and without them Wai answering a comment ((wording removed)) is answering something Exec has no record of saying.
+the agent never sees chat.json, and without them Wai answering a comment (asking what it
+meant, say) is answering something Exec has no record of saying.
 """
 
 from datetime import datetime, timezone
