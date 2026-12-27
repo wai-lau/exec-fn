@@ -59,6 +59,14 @@ def test_a_finished_card_keeps_the_day_it_was_done():
     assert "dir_start_min" not in c
 
 
+@pytest.mark.parametrize("column", ["archives", "exile"])
+def test_a_card_brought_back_to_the_backlog_has_no_day(column):
+    old = _card(column=column, scheduled_day="2026-11-20", scheduled_time="18:30")
+    c = _patch(old, column="rd")
+    assert c["scheduled_day"] is None and "scheduled_time" not in c
+    assert _patch(old, column="rd", scheduled_day=SOON)["scheduled_day"] == SOON
+
+
 @pytest.mark.parametrize("due, day", [
     (None, TODAY),          # no date: today
     (SOON, SOON),           # its own due day

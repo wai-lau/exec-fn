@@ -38,19 +38,26 @@ const _RECUR_HORIZON_MONTHS = 2;
 // One recurrence step, mirroring helpers._advance_recurrence on the server so
 // the two never disagree about where the next one lands. Day-of-month is
 // CLAMPED: a 31st stepping into a 30-day month lands on the 30th, where
-// new Date(y, mo, 31) would roll over into the next month instead.
-function _advanceRecur(d, type) {
+// new Date(y, mo, 31) would roll over into the next month instead. `day` is the
+// day it belongs on, so the month after a clamp gets its 31st back.
+function _advanceRecur(d, type, day) {
   const y = d.getFullYear(), mo = d.getMonth(), dom = d.getDate();
   if (type === 'week') return new Date(y, mo, dom + 7);
   if (type === 'bi-week') return new Date(y, mo, dom + 14);
   if (type === 'month') {
     const ny = mo < 11 ? y : y + 1, nm = (mo + 1) % 12;
-    return new Date(ny, nm, Math.min(dom, new Date(ny, nm + 1, 0).getDate()));
+    return new Date(ny, nm, Math.min(day || dom, new Date(ny, nm + 1, 0).getDate()));
   }
   // Annual, so nothing inside a two-month horizon -- kept for parity with the
   // server's step table rather than for what it contributes here.
   if (type === 'holiday' || type === 'birthday') return new Date(y + 1, mo, dom);
   return null;
+}
+
+// The day of the month a repeating card belongs on (helpers._recur_day).
+function _recurDay(c, y, mo, dom) {
+  const last = new Date(y, mo + 1, 0).getDate();
+  return dom === last && c.recur_day > last ? c.recur_day : dom;
 }
 
 function calDots() {
@@ -68,8 +75,9 @@ function calDots() {
     if (!c.recur_type || c.column === 'archives') return;
     const [yy, mm, dd] = day.split('-').map(Number);
     let cur = new Date(yy, mm - 1, dd);   // built from parts: "2026-09-03" parses as UTC
+    const own = _recurDay(c, yy, mm - 1, dd);
     for (let i = 0; i < 64 && cur; i++) {
-      cur = _advanceRecur(cur, c.recur_type);
+      cur = _advanceRecur(cur, c.recur_type, own);
       if (!cur || cur > horizon) break;
       const k = _isoLocal(cur);
       (m[k] = m[k] || []).push(dot);

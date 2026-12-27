@@ -28,6 +28,12 @@ def _patch_column_move(c, old, new_cards):
             c["scheduled_day"] = None
             c.pop("scheduled_time", None)   # off the week: no date at all
         c.pop("dir_start_min", None)
+    elif (old.get("column") in ("archives", "exile") and c.get("column") == "rd"
+            and c.get("scheduled_day") == old.get("scheduled_day")):
+        # Back to the backlog: the day it was done is not a plan (owner rule,
+        # 2026-12-27). A day the same edit gives it stays.
+        c["scheduled_day"] = None
+        c.pop("scheduled_time", None)
     elif c.get("column") == "hq" and old.get("column") != "hq":
         # manual drag into hq: schedule on the card's due day (latest
         # actionable), today if no due_date; clamp so it stays in hq

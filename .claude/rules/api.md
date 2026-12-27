@@ -69,7 +69,8 @@ comments**. **ARCHITECTURE.md §20i**.
 
 **Recurring card revival**: when a card with `recur_type` is archived, a clone is auto-created in
 `rd` with reset `scheduled_day` and `due_date` advanced via `_next_recurrence()`. The clone's
-`nudge` state and `dir_start_min` are stripped — each occurrence starts its own loop.
+`nudge` state and `dir_start_min` are stripped — each occurrence starts its own loop. In a month
+without its day the clone keeps `recur_day` (the 31st, waiting on Feb 28th) and goes back to it.
 
 **rd.json concurrency**: every read-modify-write holds `helpers._RD_LOCK` around the WHOLE
 load→mutate→save, never across an LLM/network call; `_load_rd()` returns a private object,

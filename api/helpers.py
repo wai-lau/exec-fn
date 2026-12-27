@@ -1,3 +1,4 @@
+import calendar
 import contextvars
 import copy
 import json
@@ -276,8 +277,23 @@ def get_rd_log(limit: int = 20, source: str | None = None) -> list:
     return log[-limit:][::-1]
 
 
-def _advance_recurrence(d: date, recur_type: str) -> date | None:
-    """Advance a date by one recurrence step. None for unknown type."""
+def _recur_day(card: dict, base: date) -> int:
+    """The day of the month a repeating card belongs on.
+
+    `recur_day` is kept on a card whose month (or year) lacks its day: due the 31st,
+    waiting on Feb 28th. It counts only while the card still sits on a month's last
+    day; a card moved to another day has a new one."""
+    kept = card.get("recur_day")
+    last = calendar.monthrange(base.year, base.month)[1]
+    return kept if isinstance(kept, int) and base.day == last and kept > last else base.day
+
+
+def _advance_recurrence(d: date, recur_type: str, day: int | None = None) -> date | None:
+    """Advance a date by one recurrence step. None for unknown type.
+
+    A monthly or yearly step lands on `day` (default: d's own), or on the month's last
+    day when that is earlier (owner rule, 2026-12-27)."""
+    day = day or d.day
     if recur_type == "week":
         return d + timedelta(days=7)
     if recur_type == "bi-week":
@@ -285,18 +301,14 @@ def _advance_recurrence(d: date, recur_type: str) -> date | None:
     if recur_type == "month":
         month = d.month + 1 if d.month < 12 else 1
         year = d.year if d.month < 12 else d.year + 1
-        import calendar as _cal
-        last_day = _cal.monthrange(year, month)[1]
-        return date(year, month, min(d.day, last_day))
+        return date(year, month, min(day, calendar.monthrange(year, month)[1]))
     if recur_type in ("holiday", "birthday"):
-        try:
-            return date(d.year + 1, d.month, d.day)
-        except ValueError:
-            return date(d.year + 1, d.month, 28)
+        return date(d.year + 1, d.month, min(day, calendar.monthrange(d.year + 1, d.month)[1]))
     return None
 
 
-def _next_recurrence(due_iso: str, recur_type: str, today: date | None = None) -> str | None:
+def _next_recurrence(due_iso: str, recur_type: str, today: date | None = None,
+                     card: dict | None = None) -> str | None:
     """Next ISO date for a recurring card.
 
     Advances one step from the card's due_date (or today, if it has no
@@ -310,12 +322,13 @@ def _next_recurrence(due_iso: str, recur_type: str, today: date | None = None) -
         base = date.fromisoformat((due_iso or "")[:10])
     except Exception:
         base = today
-    nxt = _advance_recurrence(base, recur_type)
+    day = _recur_day(card or {}, base)
+    nxt = _advance_recurrence(base, recur_type, day)
     if nxt is None:
         return None
     guard = 0
     while nxt <= today and guard < 1000:
-        stepped = _advance_recurrence(nxt, recur_type)
+        stepped = _advance_recurrence(nxt, recur_type, day)
         if stepped is None or stepped == nxt:
             break
         nxt = stepped
@@ -337,9 +350,13 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     # A scheduled card has no due date (scheduler.adopt_due): step from its
     # scheduled day instead, and carry its clock time onto the next due date.
     base = card.get("due_date") or card.get("scheduled_day") or ""
-    next_due = _next_recurrence(base, card["recur_type"])
+    next_due = _next_recurrence(base, card["recur_type"], card=card)
     if not next_due:
         return None
+    try:
+        own_day = _recur_day(card, date.fromisoformat(base[:10]))
+    except ValueError:
+        own_day = 0
     clock = card.get("scheduled_time") or (base.split("T")[1][:5] if "T" in base else "")
     if clock:
         next_due = f"{next_due}T{clock}"
@@ -356,6 +373,9 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     clone["id"] = f"card-{stamp}"
     clone["column"] = "rd"
     clone["due_date"] = next_due
+    clone.pop("recur_day", None)
+    if card["recur_type"] not in ("week", "bi-week") and own_day > int(next_due[8:10]):
+        clone["recur_day"] = own_day    # this month lacks its day; the next may not
     clone["scheduled_day"] = None
     clone.pop("scheduled_time", None)
     clone["order"] = min((c.get("order", 0) for c in all_cards if c.get("column") == "rd"), default=0) - 1

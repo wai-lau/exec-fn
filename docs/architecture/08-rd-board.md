@@ -22,7 +22,10 @@ Each day is the zero-padded day number over its pills, one per card landing on t
 - Colour = the card's category hue (`dotColor()`) at full opacity, except **Interfacing and Hobby**, two adjacent warms a 4px dot cannot separate: `_DOT_COLOR` gives Interfacing `--orange-hsl @1` and Hobby `--orange-glow-hsl @0.8` (split by VALUE as well as hue; both already in the palette baseline). The CARDS keep Coral.
 - **A pill is as LONG as the card takes** (owner rule, 2026-11-21: pip size depends on task duration, in 4 steps: task, process, project, titan): `dotUnits()` on `estimated_time` — task under 15 min 1 · process 15-60 min 2 · project over 1h 3 · titan over 5h 4; no estimate = task. A **reminder is always 1**. A multi-unit pill is a stadium via `--radius-pill` (`--radius-round`'s 50% would draw an ellipse). Pills never shrink (a pill fills exactly its cells).
 - **A pill is as BRIGHT as the card is important** (same day, owner rule: important cards are brighter and more visible): `dotImportance()` → `data-imp`, drawn as element `opacity` in rd.css (wisp 0.45 · idea 0.6 · plan 0.8 · commitment 1), not colour alpha, so the category hue stays and no (colour, alpha) pair is added. Reminder = wisp; unknown size = idea.
-- **A recurring card is projected forward two months** (`_RECUR_HORIZON_MONTHS`, `_advanceRecur` mirroring `helpers._advance_recurrence` incl. the month-end clamp). Only one occurrence is live (archiving clones the next). Archived cards are never projected.
+- **A recurring card is projected forward two months** (`_RECUR_HORIZON_MONTHS`, `_advanceRecur`
+  mirroring `helpers._advance_recurrence` incl. the month-end clamp and the day it goes back to,
+  `recur_day`). Only one occurrence is live (archiving clones the next). Archived cards are never
+  projected.
 
 ### 8c. Three date markers, one weight
 
