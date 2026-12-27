@@ -407,7 +407,11 @@ window.addEventListener('resize', buildCalendar);
 // a dead gap between them (6px, measured). No resize event fires for a reflow,
 // so watch the elements themselves; same idiom the nav uses for --nav-h.
 if (typeof ResizeObserver !== 'undefined') {
-  const ro = new ResizeObserver(() => { _syncRemH(); _syncBooksH(); _syncCalH(); });
+  const sync = () => { _syncRemH(); _syncBooksH(); _syncCalH(); };
+  const ro = new ResizeObserver(sync);
+  // A bar with more than three chips keeps its capped height when the webfont
+  // shrinks them, so the observer never fires and part of a fourth chip shows.
+  if (document.fonts) document.fonts.addEventListener('loadingdone', sync);
   for (const id of ['reminders-bar', 'books-bar', 'rd-calendar']) {
     const el = document.getElementById(id);
     if (el) ro.observe(el);
