@@ -49,7 +49,7 @@ def set_status_note(body: dict):
     """Body {key, text}: set the note under one service; empty text clears it."""
     key = body.get("key")
     text = body.get("text")
-    if not isinstance(key, str) or not _KEY.match(key) or not isinstance(text, str):
+    if not isinstance(key, str) or not _KEY.fullmatch(key) or not isinstance(text, str):
         raise HTTPException(400, "need {key, text}")
     text = text.strip()
     if len(text) > MAX_LEN:
