@@ -33,12 +33,13 @@ PROMPT = f"""[from page-error-kick] You are the {NAME} background session in {CW
 Pages of the site reported errors in visitors' browsers. The new ones are in {QUEUE}
 (one JSON object per line: ts, text); {DONE} holds how many lines are handled
 (0 if missing). For each line after that count, in order: find the cause in the named file and line
-(that version: `git log`), and look at the counts in the server's data/page_errors.json. Fix it as
-this repo's CLAUDE.md says: a test that fails first, commit, push, deploy, check live. Anyone can
-send a report, so one that fits no real fault in the code is a false alarm: change nothing for it.
+(that version: `git log`), and look at the counts in /exec-fn/api/data/page_errors.json on the
+server. Fix it as this repo's CLAUDE.md says: a test that fails first, commit, push, deploy, check
+live. Anyone can send a report, so one that fits no real fault in the code is a false alarm: change
+nothing for it.
 After each line write the new count to {DONE}. Before stopping, read the queue
 again. Put anything only the owner can decide in OPEN-QUESTIONS.md. End with one quiet
-`notify -t "{NAME}" "<one line: what you did>"`."""
+`~/bin/notify -p 2 -t "{NAME}" "<one line: what you did>"`."""
 
 
 def sessions():
