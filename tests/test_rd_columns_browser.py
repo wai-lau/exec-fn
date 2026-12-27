@@ -34,7 +34,12 @@ def open_rd(browser, base_url, admin_headers):
                              viewport={"width": width, "height": height})
         pages.append(page)
         page.evaluate("document.fonts.ready")
-        page.wait_for_timeout(300)
+        seen = None
+        for _ in range(20):  # the bars change height when their webfont lands
+            page.wait_for_timeout(300)
+            last, seen = seen, page.evaluate(_BOXES)
+            if seen == last:
+                break
         return page
     yield _open
     for page in pages:
