@@ -79,6 +79,7 @@ class _Status:
                 self._latest = None
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, _BACKOFF_MAX)
+        self._latest = None     # too old for the next reader, who must wait for a new one
         self._task = None
 
     def _ensure_running(self) -> None:
