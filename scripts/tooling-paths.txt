@@ -12,6 +12,7 @@
 /scripts/lint-swallowed.py
 /scripts/lint-js.sh
 /scripts/render-mermaid.py
+/scripts/no_core_dumps.py
 /scripts/palette-baseline.json
 /scripts/raw-color-baseline.json
 /scripts/scale-baseline.json

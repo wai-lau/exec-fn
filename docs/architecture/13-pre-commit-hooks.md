@@ -40,6 +40,11 @@ copy (§13h).
 - **Browser suites run capped**: `run_capped` wraps pytest in `systemd-run --user --scope -p
   MemoryMax=...` (bare fallback where unavailable) so a WebKit spike kills the scope, not the
   site. 700M on a box under 8 GB (the droplet), 2G above it; `BROWSER_MEM_MAX` overrides.
+- **No core dumps from test browsers** (`scripts/no_core_dumps.py`, called by `conftest.py` and
+  every script that launches WebKit). Its software graphics driver (Mesa llvmpipe) can crash as a
+  page closes, about 5 times in 300 pages, on a page of plain CSS too: the driver is unloaded with
+  its threads still running. Tests pass regardless, but WSL saved each crash as a 3 to 6 GB file
+  on C: (2026-12-26; one held 204 MB of real data). A phone does not use that driver.
 - **ESLint** (`scripts/lint-js.sh`, sourced by the hook) lints the template inline scripts on every
   commit whenever the host has `node_modules`. A tooling-only copy (13h) borrows them, and the
   config, from the exec-fn checkout that owns the repo: that is a linked worktree of an app, where

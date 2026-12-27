@@ -156,7 +156,10 @@ def bake(pw, target: float, vw: int, vh: int):
 
 
 def main() -> int:
+    from no_core_dumps import no_core_dumps
     from playwright.sync_api import sync_playwright
+
+    no_core_dumps()
 
     t0 = time.time()
     out: dict = {}

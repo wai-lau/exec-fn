@@ -30,6 +30,10 @@ BASE_URL = os.environ.get("SMOKE_BASE_URL", "http://localhost:8080")
 HOST_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOST_ROOT / "api"))
 import app_paths  # noqa: E402,F401  -- appends apps/*/api
+sys.path.append(str(HOST_ROOT / "scripts"))
+from no_core_dumps import no_core_dumps  # noqa: E402
+
+no_core_dumps()     # before any browser starts: a WebKit crash here once wrote 6 GB
 
 _ENV_FILE = HOST_ROOT / ".env"
 

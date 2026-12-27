@@ -16,6 +16,7 @@ import pathlib
 import re
 import sys
 
+from no_core_dumps import no_core_dumps
 from playwright.sync_api import sync_playwright
 
 MERMAID = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs"
@@ -40,6 +41,7 @@ def main(paths: list[str]) -> int:
     if not paths:
         print(__doc__)
         return 2
+    no_core_dumps()
     with sync_playwright() as p:
         browser = p.webkit.launch()
         page = browser.new_page()
