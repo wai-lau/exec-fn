@@ -208,7 +208,17 @@ def _build_nav(active=None, guest=False):
         # maxTouchPoints===0 mirrors the page's no-touch detection.
         "var _touch=(navigator.maxTouchPoints||0)>0;"
         "var vv=window.visualViewport,_baseH=(vv&&vv.height)||window.innerHeight||0;"
+        # The base belongs to one orientation: a phone turned on its side is
+        # shorter by far more than a keyboard, which read as "keyboard up" and
+        # hid the nav until the next turn. A new layout width starts the base
+        # over (0 = not known yet: a focused field decides), and with no field
+        # focused there is no keyboard, whatever the heights say.
+        "var _baseW=de.clientWidth;"
+        "function _kbUp(){return _touch&&_ke(document.activeElement)&&"
+        "(!_baseH||_baseH-vv.height>80);}"
         "function _vp(){if(!vv)return;"
+        "if(de.clientWidth!==_baseW){_baseW=de.clientWidth;_baseH=0;"
+        "if(!_ke(document.activeElement))de.classList.remove('kb-open');}"
         "de.style.setProperty('--vvh',vv.height+'px');"
         "de.style.setProperty('--vvt',vv.offsetTop+'px');"
         # Two distinct quantities — don't conflate them:
@@ -224,13 +234,14 @@ def _build_nav(active=None, guest=False):
         #    viewport seen while the keyboard was down.
         "if(!de.classList.contains('kb-open'))_baseH=Math.max(_baseH,vv.height);"
         "de.style.setProperty('--kb',Math.max(0,de.clientHeight-vv.height-vv.offsetTop)+'px');"
-        "de.classList.toggle('kb-open',_touch&&(_baseH-vv.height)>80);}"
-        "if(vv){vv.addEventListener('resize',_vp);vv.addEventListener('scroll',_vp);}"
-        "_vp();"
+        "de.classList.toggle('kb-open',_kbUp());}"
+        "if(vv){vv.addEventListener('resize',_vp);vv.addEventListener('scroll',_vp);"
+        "window.addEventListener('resize',_vp);}"
         # focusin adds kb-open immediately (snappier than waiting for the vv resize
         # to land); _vp's geometry toggle is the authority that also clears it.
         "var _ke=function(t){return !!t&&(t.isContentEditable||"
         "/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||''));};"
+        "_vp();"
         "document.addEventListener('focusin',function(e){"
         "if(_touch&&_ke(e.target))de.classList.add('kb-open');});"
         # Clear on blur for the no-keyboard case (desktop focus fires no vv resize,

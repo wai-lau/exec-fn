@@ -408,6 +408,12 @@ html.standalone .exec-nav a {
   .exec-nav a { flex: 0 0 calc(100% / var(--per-row)); }
 }
 
+/* A phone on its side is wide and short: one row, so the page keeps the height. */
+@media (orientation: landscape) and (height <= 500px) {
+  html.standalone .exec-nav { flex-wrap: nowrap; justify-content: space-evenly; padding-inline: 0; }
+  html.standalone .exec-nav a { flex: 1; }
+}
+
 /* Mobile (touch primary, standalone included): nav scaled to 120% — bigger tap
    targets + label. pointer:coarse catches phone/tablet, tab or home-screen alike;
    desktop mouse (fine) keeps the base size. Icons are sized inline (20px) in the

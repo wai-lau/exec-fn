@@ -46,15 +46,23 @@ The pixel nav font (`04b25`, `--font-pixel`) is **ASCII only**; any other charac
 **Two rows on a phone, browser tab included** (owner rule, 2026-12-22): at 600px and under, 15
 icons in one row were 29px each; two rows make them 43px. The `_build_nav` script sets `--per-row`
 in every mode, chrome.css wraps the nav by media query. Labels are `--green-hsl / 0.8` (9.7:1 on
-black; the old 0.45 was 3.5:1), the page you are on is full green.
+black; the old 0.45 was 3.5:1), the page you are on is full green. **On its side** (landscape, 500px
+high or less) it is one row in every mode, so a short page keeps its height.
+
+**It hides under the soft keyboard** (`html.kb-open`, same script): a field has focus and the
+visible height is over 80px below the tallest seen at this layout width. Until 2026-12-27 the width
+did not
+count, so turning a phone on its side read as a keyboard and hid the nav on every page. Pinned by
+`tests/test_nav_rotation_browser.py`.
 
 ### 12b. Standalone launch (home-screen / installed web app)
 
 ![Standalone nav reflow and refresh item](../arch/12-standalone.svg)
 
 Detected in the `_build_nav` script by `navigator.standalone` or `display-mode: standalone`: adds
-`html.standalone`; `--per-row` = ceil(items / 2). The nav reflows to **two rows** at any width with
-one empty icon-cell of padding each side (`html.standalone .exec-nav` in chrome.css; cell width =
+`html.standalone`; `--per-row` = ceil(items / 2). The nav reflows to **two rows** (one on its side)
+with one empty icon-cell of padding each side (`html.standalone .exec-nav` in chrome.css; cell
+width =
 W/(per-row+2)).
 
 - **`F5` refresh item** (`#nav-refresh`, `firewall.svg`, last slot): no href (the link interceptor skips it), click = `location.reload()`. Standalone appends it in JS, counted before `--per-row`; **the guest nav renders it server-side in every mode** (`_REFRESH_ITEM`), and the script checks for `#nav-refresh` first, so there is exactly one.
