@@ -1,6 +1,10 @@
 ## 8. `/rd` — the board and its month calendar
 
-The board is `rd.json` in four columns (CLAUDE.md § *Terminology*). This section is the **month calendar** between the books + date bars and the reminders bar — `#rd-calendar`, built by `web/rd-calendar.js` (split from rd.js for the 500-line cap; same global scope, loaded before it). Dot colour/size helpers (`dotColor`, `dotUnits`) are in `web/card-style.js`.
+The board is `rd.json` in four columns (CLAUDE.md § *Terminology*). This section is the **month
+calendar** between the books + date bars and the reminders bar (a middle column on desktop, §8j) —
+`#rd-calendar`, built by `web/rd-calendar.js` (split from rd.js for the 500-line cap; same global
+scope, loaded before it). Dot colour/size helpers (`dotColor`, `dotUnits`) are in
+`web/card-style.js`.
 
 ### 8a. The grid
 
@@ -100,8 +104,32 @@ History: [ARCHAEOLOGY.md §8](../archaeology/08-rd-board.md).
 
 An edit that fails to save keeps the new text on the row and says so in the toast.
 
-### 8j. Desktop splitters and the fitted calendar
+### 8j. Desktop: three columns, splitters and the fitted calendar
 
-On desktop (`min-width: 1000px`) the three panes are resizable (`web/rd-split.js` + `rd-split.css`, 2026-11-21, owner rule: the three panes are size adjustable and their contents auto fit). Two handles built by the script: `.rd-split-v` rides the notes' 5px left rule and sets `--rd-split-x` (left stack width; every `50%` in rd.css reads `var(--rd-split-x, 50%)`), `.rd-split-h` sits just under the band and sets `--rd-top-h` (whole band height) plus `html.rd-top-fixed`. Unset = the old content-sized band. Kept as fractions of the window in `localStorage` `rd.split`; double-click a handle resets it. Clamps: 300px left, 240px notes, 160px board above the nav, 30px per calendar row.
+On desktop (`min-width: 1000px`) the top of the page is three columns: books over reminders, date
+over
+calendar, notes (owner rule, 2026-12-27: the calendar in a middle column of its own, to flatten the
+top; the notes keep their font size). Before that the calendar sat between the books and the
+reminders, so the top was as tall as all four together. On a 1096×481 window that left 55px for the
+cards; now they get 289px. Below 1000px the two halves of `rd.css` stay.
 
-With a band height the calendar is `--rd-top-h - --bars-h` tall and its rows share it (`grid-auto-rows: minmax(0,1fr)`, days centred). **`rdFitCalendar` replaces the `packCalDots` call in `buildCalendar`**: pill cell `--cal-dot-fit` = cell width / 26 (4-10px; 4px at the 50% default, so the default look is unchanged), pack, then the date size = min(width × 0.4, what the row leaves after padding + the tallest pill block); with no band height the date only shrinks, never grows past rd.css's size. Phone: no handles, no vars, the script clears its inline sizes. Measured 1440×900 WebKit: band dragged to 620px → date 51px.
+`web/rd-split.js` + `rd-split.css`. Three handles: `.rd-split-v1` sets `--rd-x1` (where the calendar
+starts, 25%), `.rd-split-v` sets `--rd-x2` (where it ends, 60%), `.rd-split-h` sets the height of
+the
+whole band. Kept as fractions of the window in `localStorage` `rd.split3`; double-click a handle to
+reset it (owner rule, 2026-11-21: the panes are size adjustable and their contents auto fit).
+Smallest
+sizes: 200px left, 260px calendar, 240px notes, 160px board above the nav, 30px per calendar row.
+
+**`rdFitBand` publishes `--rd-band-h`**, which the board, the notes and the handles read. Without a
+height set by hand it is the tallest column's own, but at most 40% of the window, so only a short
+window squeezes it. It takes `html.rd-filled` off to measure and puts it back: under that class the
+calendar's rows share the height and the reminders take what the books leave, with their chips
+stretched so a whole number fits. A `.cw` cell must keep `overflow: visible`, or the gold outline of
+the week is cut off.
+
+**`rdFitCalendar` replaces the `packCalDots` call in `buildCalendar`**: pill cell `--cal-dot-fit` =
+cell width / 26 (4-10px), pack, then the date size = min(width × 0.4, what the row leaves after its
+padding and the tallest pill block). It grows past `rd.css`'s size only in a band set by hand.
+Phone:
+no handles, no vars, the script clears its inline sizes. Tests: `tests/test_rd_columns_browser.py`.

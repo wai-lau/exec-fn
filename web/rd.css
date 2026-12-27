@@ -4,6 +4,8 @@ body { overflow: hidden !important; background: transparent !important; }
 /* The reduced-strength CRT stack this page rides under is crt-dim.css. */
 
 /* ── left-half stack: books, date, calendar, reminders (top to bottom) ──────
+   Below 1000px. A desktop puts date + calendar in a middle column of their own
+   (rd-split.css), so the band is only as tall as its tallest column.
    Books and reminders share chrome; only anchoring differs (owner rule,
    2026-11-20: books above the calendar, reminders below). The right half, from the top of the
    page down to the bottom of the reminders, is the notes (#rd-notes).
@@ -13,13 +15,14 @@ body { overflow: hidden !important; background: transparent !important; }
 :root {
   --cal-top: calc(var(--books-bar-h, 0px) + var(--date-h, 0px));
   --bars-h: calc(var(--cal-top) + var(--rem-bar-h, 0px));
+  --rd-band-h: calc(var(--bars-h) + var(--cal-h, 0px)); /* everything above the board */
 }
 
 /* Date bar (rd-date.js), under the books, right over the calendar.
    Its height (--date-h) is part of --cal-top above. One-unit line box; the
    top padding is a step more than the bottom (Wai: a slight space above). */
 .rd-date {
-  position: fixed; z-index: 19; left: 0; width: var(--rd-split-x, 50%);
+  position: fixed; z-index: 19; left: 0; width: 50%;
   top: var(--books-bar-h, 0);
   padding: var(--space-2-5) var(--space-5) var(--space-1-5);
   border-right: 1px solid hsl(var(--green-hsl) / 0.12);
@@ -32,7 +35,7 @@ body { overflow: hidden !important; background: transparent !important; }
 }
 
 .rd-reminders, .hq-books {
-  display: none; position: fixed; left: 0; width: var(--rd-split-x, 50%);
+  display: none; position: fixed; left: 0; width: 50%;
   border-right: 1px solid hsl(var(--green-hsl) / 0.12);
   height: auto; /* max-height = exactly 3 chips, set by rd.js _capBar */
   flex-direction: column; align-items: stretch;
@@ -92,7 +95,7 @@ body { overflow: hidden !important; background: transparent !important; }
 /* ── board ────────────────────────────────────────────────────────────────── */
 .rd-board {
   position: fixed;
-  inset: calc(var(--bars-h) + var(--cal-h, 0px)) 0 0;
+  inset: var(--rd-band-h) 0 0;
   display: flex; gap: var(--space-px); overflow: hidden;
   background: transparent;
 }
@@ -204,8 +207,8 @@ body { overflow: hidden !important; background: transparent !important; }
   top: var(--cal-top);
 
   /* Left half of the row; the notes take the right half (#rd-notes).
-     --rd-split-x moves the line on desktop (rd-split.js). */
-  left: 0; right: calc(100% - var(--rd-split-x, 50%));
+     A desktop puts it in the middle column (rd-split.css). */
+  left: 0; right: 50%;
 
   /* Six tracks of X and a last one of X - 5px. Every cell but Saturday's
      carries its own 5px right rule inside its track (.cal-eow drops it; the
@@ -414,7 +417,7 @@ body { overflow: hidden !important; background: transparent !important; }
 #rd-notes {
   position: fixed; z-index: var(--z-raised);
   top: 0;
-  left: var(--rd-split-x, 50%); right: 0; height: calc(var(--bars-h) + var(--cal-h, 0px));
+  left: 50%; right: 0; height: var(--rd-band-h);
   box-sizing: border-box;
   display: flex; flex-direction: column;
   border-left: 5px solid hsl(var(--green-hsl) / 0.12);

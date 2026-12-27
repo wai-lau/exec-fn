@@ -124,6 +124,7 @@ function _syncRemH() {
   if (!bar) return;
   _capBar(bar);
   document.documentElement.style.setProperty('--rem-bar-h', bar.offsetHeight + 'px');
+  if (typeof rdFitBand === 'function') rdFitBand();
 }
 
 function buildReminders() {
@@ -189,6 +190,7 @@ function _syncBooksH() {
   if (!bar) return;
   _capBar(bar);
   document.documentElement.style.setProperty('--books-bar-h', bar.offsetHeight + 'px');
+  if (typeof rdFitBand === 'function') rdFitBand();
 }
 
 // books with real progress (current_page>0 and total_pages>0) show on the bar;

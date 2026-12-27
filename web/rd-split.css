@@ -1,13 +1,26 @@
-/* ── desktop pane splitters (rd-split.js) ──────────────────────────────────
-   Three panes on /rd: the left stack (books, date, calendar, reminders), the
-   notes to its right, the board under both. On desktop two handles move the
-   lines between them: a vertical one riding the notes' 5px left rule, and a
-   horizontal one just under the band. Below 1000px they do not exist and the
-   page keeps its content-sized layout. */
+/* ── desktop: three columns over the board, and their splitters (rd-split.js) ──
+   Books + reminders | date + calendar | notes, with the board under all three
+   (owner rule, 2026-12-27: the calendar gets a middle column, to flatten the
+   top). The band is as tall as its tallest column, not the sum of the bars.
+   Three handles move the lines: two vertical ones on the 5px rules between the
+   columns, a horizontal one just under the band. Below 1000px none of this
+   exists and the page keeps its two halves (rd.css). */
 
 .rd-split-v, .rd-split-h { display: none; }
 
 @media (width >= 1000px) {
+  :root { --rd-x1: 25%; --rd-x2: 60%; --cal-top: var(--date-h, 0px); }
+
+  .rd-reminders, .hq-books { width: var(--rd-x1); border-right-width: 5px; }
+  .rd-reminders { top: var(--books-bar-h, 0); border-bottom-width: 5px; }
+
+  .rd-date {
+    top: 0; left: var(--rd-x1); width: calc(var(--rd-x2) - var(--rd-x1));
+    border-right: none;
+  }
+  #rd-calendar { left: var(--rd-x1); right: calc(100% - var(--rd-x2)); }
+  #rd-notes { left: var(--rd-x2); }
+
   .rd-split-v, .rd-split-h {
     display: block; position: fixed; z-index: var(--z-sticky);
     background: transparent; touch-action: none;
@@ -15,13 +28,16 @@
   }
 
   .rd-split-v {
-    top: 0; left: var(--rd-split-x, 50%); width: 5px;
-    height: calc(var(--bars-h) + var(--cal-h, 0px));
+    top: 0; left: var(--rd-x2); width: 5px;
+    height: var(--rd-band-h);
     cursor: col-resize;
   }
 
+  /* level with the books and reminders, whose right rule it rides; later in the page, so on top */
+  .rd-split-v.rd-split-v1 { left: calc(var(--rd-x1) - 5px); z-index: 19; }
+
   .rd-split-h {
-    top: calc(var(--bars-h) + var(--cal-h, 0px)); left: 0; right: 0;
+    top: var(--rd-band-h); left: 0; right: 0;
     height: var(--space-2);
     cursor: row-resize;
   }
@@ -34,17 +50,25 @@
   body.rd-resizing.rd-resizing-x * { cursor: col-resize !important; }
   body.rd-resizing.rd-resizing-y * { cursor: row-resize !important; }
 
-  /* A set band height: the calendar takes what the bars leave, its rows share
-     it equally, and each day centres in its cell. The date size and the pill
-     size are fitted to the cell by rdFitCalendar. */
-  html.rd-top-fixed #rd-calendar {
-    height: calc(var(--rd-top-h) - var(--bars-h));
+  /* Band height known (rdFitBand): every column fills it. The calendar's rows
+     share its height, each day centred; the reminders take what the books
+     leave, their chips stretched a little so a whole number fits. Off while
+     rdFitBand measures the columns' own heights. */
+  html.rd-filled #rd-calendar {
+    height: calc(var(--rd-band-h) - var(--date-h, 0px));
     grid-auto-rows: minmax(0, 1fr);
   }
 
-  html.rd-top-fixed .cal-d {
-    display: flex; flex-direction: column; justify-content: center;
-    overflow: hidden;
+  html.rd-filled .cal-d { display: flex; flex-direction: column; justify-content: center; }
+  html.rd-filled .cal-d:not(.cw) { overflow: hidden; } /* .cw draws its outline outside its box */
+
+  html.rd-filled .rd-reminders {
+    height: calc(var(--rd-band-h) - var(--books-bar-h, 0px));
+    max-height: none !important; /* over _capBar's inline three-chip cap */
+  }
+
+  html.rd-filled .rd-reminders .rem-item {
+    box-sizing: border-box; height: var(--rem-chip-h); align-content: center;
   }
 
   html.rd-split-on .cal-dots { --cal-dot: var(--cal-dot-fit, 4px); }

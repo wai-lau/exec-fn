@@ -4,6 +4,7 @@ Owner decisions, newest first, in plain words. (The exact answers are kept priva
 
 | When | Decision | Question it settled |
 |---|---|---|
+| 2026-12-27 | On a computer the /rd calendar is a middle column, so the top is flatter; note text keeps its size. | Too little room for cards on a small screen. |
 | 2026-12-27 | Every page reports its own errors, in fixed words only; the first report wakes Claude. | Should a page that breaks in someone's browser report it? |
 | 2026-12-27 | The lomo / homo switch on /hosaka switches on one tap, also while someone listens. | Should the switch still ask first? |
 | 2026-12-27 | A finished card put back in r&d has no day; a monthly card returns to its 29th to 31st. | Fix two date faults on cards? |
