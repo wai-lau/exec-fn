@@ -20,6 +20,9 @@ The page also has a **guest tier — read-only, by routing** (Turnstile guests; 
 
 Routers (`routes_printer.py`): `/printer`, health, status on `guest_protected`; `/printer/video`, `/printer/frame` on `public` with the tier checked in-handler (`_has_view_access`); `/printer/{path}` on `protected`; `/ws/printer` on `public` with a `session`-cookie `hmac.compare_digest` check (closes `1008` before `accept()`; unlike the HTTP routes it does not accept the admin bearer). "Owner" for the in-handler checks (`_is_owner`) = the `session` cookie or the admin bearer; "guest" = a valid `guest_session` cookie.
 
+Who may look, who may drive and what is passed on are pinned by `tests/test_printer_routes.py`,
+with stand-ins for the printer.
+
 The two guest-reachable readers are **server-opened singletons**, not relays of anything a viewer said: `printer_camera.py` holds ONE upstream MJPEG stream (the printer allows ~4), and `printer_status.py` holds ONE SDCP socket that **sends no frame, ever** — the printer pushes status on its own and `public_status()` whitelists it (no `MainboardID`/`TaskId`/`Filename`).
 Its socket closes after 60 s without a reader and the last push is dropped with it, so the next
 reader waits for a new one (kept, it was too old to show and read as "offline").
