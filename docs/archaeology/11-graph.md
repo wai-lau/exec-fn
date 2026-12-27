@@ -56,7 +56,8 @@ Verified structurally rather than by eye, because eyes had already been wrong tw
 appears at two orientations. Zero turn is now absent from a frame entirely.
 
 **The node fill was never the page background, and it showed up as duplicated nodes
-(2026-09-24).** Reported as (wording removed).
+(2026-09-24).** The report was that
+the nodes looked doubled.
 
 `graph_style._GRAPH_BG` was `#0f0f1a`, and the comment above it called that "graph.html body bg".
 That was true of graphify's own emitted page and stopped being true the moment `/graph` started
@@ -83,7 +84,8 @@ Both incidents on this value have the same shape: a fill that must equal somethi
 as its own copy of that something, and the copy went stale in a different way each time. The
 occlusion pass is only correct when it reads the thing it is trying to match.
 
-**`setBg('transparent')` silently switched off node occlusion (2026-09-24).** Reported as (wording removed).
+**`setBg('transparent')` silently switched off node occlusion (2026-09-24).** The
+report was that big nodes had bright middles.
 
 `graph-pulse-draw.js` reads the page background off real node data rather than holding a second
 literal — `graphPulseDraw.setBg(n.color.background)` — guarded by `if (n.color.background)`. That
