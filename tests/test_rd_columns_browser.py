@@ -1,4 +1,4 @@
-"""The top of /rd: three columns on a desktop, two halves on a phone (WebKit / playwright).
+"""The top of /rd: three columns, or two halves on an upright phone (WebKit / playwright).
 
 The board is made up (tests/fake_board.py): no `/api/*` call reaches the app.
 
@@ -33,7 +33,9 @@ def open_rd(browser, base_url, admin_headers):
         page, _ = open_board(browser, base_url, admin_headers, "rd", _cards(),
                              viewport={"width": width, "height": height})
         pages.append(page)
-        page.evaluate("document.fonts.ready")
+        # `fonts.ready` can answer before a late webfont was even asked for: ask for the bars' own
+        page.evaluate("""() => Promise.all(['books-bar', 'rd-calendar'].map(id =>
+          document.fonts.load(getComputedStyle(document.getElementById(id)).font)))""")
         seen = None
         for _ in range(20):  # the bars change height when their webfont lands
             page.wait_for_timeout(300)
@@ -55,7 +57,8 @@ def _near(a, b):
     return abs(a - b) <= 1
 
 
-@pytest.mark.parametrize("width,height", [(1096, 481), (1440, 900), (1000, 700)])
+@pytest.mark.parametrize("width,height", [(1096, 481), (1440, 900), (1000, 700),
+                                          (814, 430), (667, 375)])
 def test_the_calendar_is_a_middle_column(open_rd, width, height):
     b = open_rd(width, height).evaluate(_BOXES)
     assert b["rd-date"]["top"] == 0 and b["rd-notes"]["top"] == 0 and b["books-bar"]["top"] == 0
@@ -110,10 +113,21 @@ def test_the_handles_move_the_lines_and_reset(open_rd):
     assert page.evaluate(_BOXES) == before
 
 
-def test_a_phone_keeps_its_two_halves(open_rd):
-    b = open_rd(430, 932).evaluate(_BOXES)
+def test_a_sideways_phone_leaves_room_for_cards(open_rd):
+    page = open_rd(814, 430)
+    assert page.evaluate(_BOXES)["board"]["top"] <= 0.45 * 430
+    tiny = page.evaluate("""() => [...document.querySelectorAll('#rd-calendar .cal-n')]
+      .filter(n => parseFloat(getComputedStyle(n).fontSize) < 11).length""")
+    assert tiny == 0  # the dates stay readable
+    assert page.evaluate("""() => getComputedStyle(document.getElementById('col-rd'))
+      .gridTemplateColumns.split(' ').length""") == 2
+
+
+@pytest.mark.parametrize("width,height", [(430, 932), (768, 1024)])
+def test_an_upright_phone_or_tablet_keeps_its_two_halves(open_rd, width, height):
+    b = open_rd(width, height).evaluate(_BOXES)
     assert _near(b["rd-calendar"]["top"], b["rd-date"]["bottom"])
     assert _near(b["rd-date"]["top"], b["books-bar"]["bottom"])
     assert _near(b["reminders-bar"]["top"], b["rd-calendar"]["bottom"])
-    assert b["rd-calendar"]["right"] == b["rd-notes"]["left"] == 215
+    assert b["rd-calendar"]["right"] == b["rd-notes"]["left"] == width / 2
     assert _near(b["board"]["top"], b["reminders-bar"]["bottom"])

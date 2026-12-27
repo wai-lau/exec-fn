@@ -1,7 +1,8 @@
-// /rd desktop: three columns, their splitters and the calendar auto-fit (rd-split.css).
+// /rd on a desktop or a sideways phone: three columns, their splitters and the
+// calendar auto-fit (rd-split.css).
 //
-// Books + reminders, date + calendar, notes; the board under all three. On
-// desktop (>= 1000px) three handles move the lines between them:
+// Books + reminders, date + calendar, notes; the board under all three. Three
+// handles move the lines between them:
 //   --rd-x1, --rd-x2  where the calendar column starts and ends
 //   --rd-band-h       the band's height; not set by hand = its tallest column,
 //                     but at most 40% of a short window
@@ -13,8 +14,9 @@
 // window's rows; with one set, it grows to fill the taller cells as well.
 
 const RD_SPLIT_KEY = 'rd.split3';           // rd.split held the two-column sizes
-const RD_DESK = window.matchMedia('(min-width: 1000px)');
-const RD_MIN_LEFT = 200, RD_MIN_CAL = 260, RD_MIN_RIGHT = 240;   // px per column
+const RD_DESK = window.matchMedia(
+  '(min-width: 1000px), (orientation: landscape) and (min-width: 640px)');
+const RD_MIN_LEFT = 200, RD_MIN_CAL = 260, RD_MIN_RIGHT = 240;   // px at 1000px, less below
 const RD_X = { a: 0.25, b: 0.6 };              // the lines' own places, as in rd-split.css
 const RD_MIN_BOARD = 160;                      // px of board above the nav
 const RD_MIN_CELL = 30;                        // px, smallest calendar row
@@ -43,9 +45,10 @@ function _rdCalRows() {
 function _rdClampX(px, line) {
   const w = window.innerWidth;
   const at = k => (_rdSplit[k] || RD_X[k]) * w;
+  const k = Math.min(1, w / 1000);
   const [lo, hi] = line === 'a'
-    ? [RD_MIN_LEFT, at('b') - RD_MIN_CAL]
-    : [at('a') + RD_MIN_CAL, w - RD_MIN_RIGHT];
+    ? [k * RD_MIN_LEFT, at('b') - k * RD_MIN_CAL]
+    : [at('a') + k * RD_MIN_CAL, w - k * RD_MIN_RIGHT];
   return Math.max(lo, Math.min(px, hi));
 }
 function _rdClampTop(px) {
@@ -55,7 +58,7 @@ function _rdClampTop(px) {
   return Math.max(lo, Math.min(px, hi));
 }
 
-// Publish the stored split as CSS vars (desktop) or clear it (phone).
+// Publish the stored split as CSS vars (three columns) or clear it (two halves).
 function rdApplySplit() {
   const root = document.documentElement;
   const desk = RD_DESK.matches;

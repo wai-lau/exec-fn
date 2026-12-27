@@ -10,8 +10,8 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
   brightness by importance, rotated + bin-packed per day into the least room (`packCalDots`); drag a
   card onto a day to schedule it. Archiving PRESERVES `scheduled_day`. Gesture surfaces need
   `touch-action:none` + window listeners, no `setPointerCapture`; bar heights via `ResizeObserver`.
-  Desktop: three columns (books + reminders, calendar, notes) with draggable splitters, the calendar
-  fitted to its cells (`web/rd-split.js`, §8j).
+  Desktop and sideways phone: three columns (books + reminders, calendar, notes) with draggable
+  splitters, the calendar fitted to its cells (`web/rd-split.js`, §8j).
   **ARCHITECTURE.md §8**.
 - `/hq`: 7-day planning: today's timeline = tall left column (16h window), other 6 days = rows
   (`dayRowHtml`). Stays in sync with `rd.json` via SSE `{cards_changed}`, SSE reconnect and wake
