@@ -13,7 +13,7 @@ between the spread and the nav; the spread, input bar and `#terminal` insets all
 `--status-h` at the bottom. It holds two dim whole-line credit links (Pollack's *78 Degrees of
 Wisdom*; card back by u/vegetablebasket) under a single-line `#tarot-statusline` holding the LATEST
 bracketed sys note (`set_significator`/`deal_spread` results, `reader voice unavailable`).
-`setStatus()` (tarot-view.js) writes it, but the line is **`display:none`** (db0018dc), so nothing
+`setStatus()` (tarot-view.js) writes it, but the line is **`display:none`** (6c14b623), so nothing
 the querent must act on may live there: a failed turn goes in the scrollback instead (§14f). **The
 chat carries only reader/querent prose** plus that one failed-turn line.
 

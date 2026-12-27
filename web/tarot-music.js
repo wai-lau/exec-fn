@@ -13,8 +13,8 @@
 // fade-in (0 -> 1); iOS ignores it and simply starts at the file's level.
 //
 // LEVEL: v3, the source cut by 0.15, measures -31.8 dBFS mean / -16.2 dB peak.
-// That reads as silent on desktop speakers -- a (wording removed)
-// report that turned out to be the music playing (paused=false, clock
+// That reads as silent on desktop speakers -- a report of no music at all
+// that turned out to be the music playing (paused=false, clock
 // advancing, no media error, in chromium/firefox/webkit alike). A v4 re-bake at
 // +10 dB (-21.8 dBFS mean) fixed the audibility and went too far the other way:
 // it drowned the reader, so v3 is what ships. The bed is meant to sit UNDER the
