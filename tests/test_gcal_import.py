@@ -6,7 +6,7 @@ others.
 """
 import json
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,10 +21,10 @@ import helpers  # noqa: E402
 
 class FakeCalendar:
     """service.events().list(...).execute() over {calendar id: [page, ...]}; an exception instead
-    of the pages is raised. insert() keeps what it was given."""
+    of the pages is raised."""
 
     def __init__(self, pages):
-        self.pages, self.inserted = pages, []
+        self.pages = pages
 
     def events(self):
         return self
@@ -38,10 +38,6 @@ class FakeCalendar:
             more = {"nextPageToken": str(i + 1)} if i + 1 < len(pages) else {}
             return {"items": pages[i], **more}
         return SimpleNamespace(execute=execute)
-
-    def insert(self, calendarId, body):
-        self.inserted.append((calendarId, body))
-        return SimpleNamespace(execute=lambda: {"id": "new", "htmlLink": "https://example.com/e"})
 
 
 def _event(event_id, summary, start, **over):
@@ -57,11 +53,10 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(gcal, "_gcal_creds", lambda: None)
     helpers._json_cache.clear()
 
-    def calendar(feeds=(), **pages):
+    def calendar(**pages):
         fake = FakeCalendar(pages)
         monkeypatch.setattr(googleapiclient.discovery, "build", lambda *a, **k: fake)
         monkeypatch.setattr(gcal, "calendar_ids", lambda: list(pages))
-        monkeypatch.setattr(gcal, "ics_feeds", lambda: list(feeds))
         return fake
 
     yield SimpleNamespace(calendar=calendar, dir=tmp_path,
@@ -98,7 +93,6 @@ def test_a_shared_event_on_two_calendars_counts_once(world):
                    b=[[_event("2", "dinner", "2026-12-03T19:00:00-05:00"),
                        _event("3", "dinner", "2026-12-04T19:00:00-05:00")]])
     assert [e["id"] for e in gcal._fetch_gcal_raw_full()] == ["1", "3"]
-    assert [e["id"] for e in gcal.fetch_calendar_events()] == ["1", "3"]
 
 
 def test_an_invitation_turned_down_is_skipped(world):
@@ -107,53 +101,14 @@ def test_an_invitation_turned_down_is_skipped(world):
     world.calendar(a=[[_event("1", "party", "2026-12-03", **no),
                        _event("2", "lunch", "2026-12-04", **theirs)]])
     assert [e["id"] for e in gcal._fetch_gcal_raw_full()] == ["2"]
-    assert [e["id"] for e in gcal.fetch_calendar_events()] == ["2"]
 
 
 def test_one_calendar_failing_leaves_the_others(world):
     world.calendar(a=RuntimeError("403"), b=[[_event("1", "lunch", "2026-12-04")]])
+    unread = []
+    assert [e["id"] for e in gcal._fetch_gcal_raw_full(unread=unread)] == ["1"]
+    assert unread == ["calendar 1 (RuntimeError)"]
     assert [e["id"] for e in gcal._fetch_gcal_raw_full()] == ["1"]
-    assert [e["id"] for e in gcal.fetch_calendar_events()] == ["1"]
-
-
-def test_a_feed_adds_only_what_the_calendars_lack(world, monkeypatch):
-    world.calendar(feeds=["bad", "good"], a=[[_event("1", "lunch", "2026-12-04")]])
-
-    def feed(url, days):
-        if url == "bad":
-            raise OSError("no route")
-        return [{"id": "f1", "summary": "Lunch", "start": "2026-12-04T00:00:00+00:00"},
-                {"id": "f2", "summary": "match", "start": "2026-12-02T00:00:00+00:00"}]
-    monkeypatch.setattr(gcal, "_fetch_ics_events", feed)
-    assert [e["id"] for e in gcal.fetch_calendar_events()] == ["f2", "1"]    # by date
-
-
-def test_a_feed_keeps_only_events_in_the_window(monkeypatch):
-    now = datetime.now(timezone.utc)
-
-    def vevent(uid, start):
-        return f"BEGIN:VEVENT\r\nUID:{uid}\r\nSUMMARY:{uid}\r\n{start}\r\nEND:VEVENT\r\n"
-    ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\n" + "".join([
-        vevent("past", f"DTSTART:{now - timedelta(days=2):%Y%m%dT%H%M%SZ}"),
-        vevent("timed", f"DTSTART:{now + timedelta(days=2):%Y%m%dT%H%M%SZ}"),
-        vevent("allday", f"DTSTART;VALUE=DATE:{now + timedelta(days=3):%Y%m%d}"),
-        vevent("naive", f"DTSTART:{now + timedelta(days=4):%Y%m%dT%H%M%S}"),
-        "BEGIN:VEVENT\r\nUID:nostart\r\nEND:VEVENT\r\n",
-        vevent("late", f"DTSTART:{now + timedelta(days=40):%Y%m%dT%H%M%SZ}"),
-    ]) + "END:VCALENDAR\r\n"
-
-    class Response:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def read(self):
-            return ics.encode()
-    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout: Response())
-    assert [e["id"] for e in gcal._fetch_ics_events("https://example.com", 30)] == \
-        ["timed", "allday", "naive"]
 
 
 # ── events into cards ────────────────────────────────────────────────────────
@@ -163,7 +118,8 @@ def test_an_event_becomes_a_backlog_card(world, monkeypatch):
     world.calendar(a=[[_event("g1", "Concert", "2026-12-03T19:30:00-05:00",
                               description="row F", location="the hall"),
                        _event("g2", "Day off", "2026-12-04")]])
-    assert gcal.import_gcal_cards() == {"imported": 2, "raw_count": 2, "skipped_dupes": 0}
+    assert gcal.import_gcal_cards() == {
+        "imported": 2, "raw_count": 2, "skipped_dupes": 0, "unread": []}
     concert, day_off = world.cards()
     assert (concert["title"], concert["column"], concert["gcal_id"]) == ("Concert", "rd", "g1")
     assert concert["due_date"] == "2026-12-03T19:30"    # the clock time pins its block later
@@ -179,7 +135,8 @@ def test_a_second_import_adds_nothing(world, monkeypatch):
     gcal.import_gcal_cards()
     asked = []
     monkeypatch.setattr(gcal, "_haiku_classify_events", lambda ev: asked.extend(ev) or ev)
-    assert gcal.import_gcal_cards() == {"imported": 0, "raw_count": 1, "skipped_dupes": 1}
+    assert gcal.import_gcal_cards() == {
+        "imported": 0, "raw_count": 1, "skipped_dupes": 1, "unread": []}
     assert len(world.cards()) == 1 and asked == []      # known events cost no model call
 
 
@@ -298,37 +255,6 @@ def test_an_expired_token_is_renewed_and_saved(sign_in, monkeypatch, expired, re
     assert json.loads(sign_in.token.read_text())["token"] == saved
 
 
-# ── cards into events, and the short list for the morning ────────────────────
-
-@pytest.mark.parametrize("start, end, sent", [
-    ("2026-12-31", None, ({"date": "2026-12-31"}, {"date": "2027-01-01"})),
-    ("2026-12-03", "2026-12-05", ({"date": "2026-12-03"}, {"date": "2026-12-05"})),
-    ("2026-12-03T23:30", None, ("2026-12-03T23:30", "2026-12-04T00:30:00")),
-    ("2026-12-03T10:00", "2026-12-03T10:15", ("2026-12-03T10:00", "2026-12-03T10:15")),
-])
-def test_a_new_event_gets_an_end(world, start, end, sent):
-    fake = world.calendar(a=[[]])
-    assert gcal.create_gcal_event("t", start, end)["ok"] is True
-    body = fake.inserted[0][1]
-    want = [w if isinstance(w, dict) else {"dateTime": w, "timeZone": "America/New_York"}
-            for w in sent]
-    assert [body["start"], body["end"]] == want
-    assert "description" not in body
-
-
-def test_near_days_are_named_and_far_ones_dated(world, monkeypatch):
-    near, far = date.today() + timedelta(days=6), date.today() + timedelta(days=7)
-    monkeypatch.setattr(gcal, "fetch_calendar_events", lambda: [
-        {"id": "1", "summary": "a", "start": near.isoformat()},
-        {"id": "2", "summary": "b", "start": f"{near.isoformat()}T09:00:00-05:00"},
-        {"id": "3", "summary": "c", "start": f"{far.isoformat()}T12:00:00-05:00"},
-        {"id": "4", "summary": "d", "start": "soon"}])
-    omens = gcal.fetch_omens()
-    assert [e["date"] for e in omens["events"]] == [
-        near.strftime("%A"), near.strftime("%A 9AM"), f"{far:%B} {far.day} 12PM", "soon"]
-    assert json.loads((world.dir / "omens.json").read_text()) == omens
-
-
 # ── what is already on the board ─────────────────────────────────────────────
 
 @pytest.mark.parametrize("here", [
@@ -373,25 +299,15 @@ def test_an_imported_card_keeps_its_kind_and_is_logged(world, monkeypatch):
         ("imported", "e1", "2026-12-01")]
 
 
-@pytest.mark.parametrize("read, back, ahead", [
-    (gcal.fetch_calendar_events, 5, 30), (gcal._fetch_gcal_raw_full, 0, 365)])
-def test_the_days_asked_for(world, read, back, ahead):
+def test_the_days_asked_for(world):
     fake, asked = world.calendar(a=[[]]), {}
     fake.list = lambda **kw: asked.update(kw) or SimpleNamespace(execute=lambda: {"items": []})
-    read()
+    gcal._fetch_gcal_raw_full()
     now = datetime.now(timezone.utc)
-    for key, days in (("timeMin", -back), ("timeMax", ahead)):
+    for key, days in (("timeMin", 0), ("timeMax", 365)):
         off = datetime.fromisoformat(asked[key]) - (now + timedelta(days=days))
         assert abs(off) < timedelta(minutes=5)
     assert asked["singleEvents"] is True        # a series comes as its dates, not as one rule
-
-
-def test_one_event_in_two_calendars_or_twice_in_a_feed_is_read_once(world, monkeypatch):
-    world.calendar(feeds=["feed"], a=[[_event("1", "Gym", "2026-12-08")]],
-                   b=[[_event("2", "gym", "2026-12-08")]])
-    twice = {"id": "3", "summary": "Tea", "start": "2026-12-09", "description": ""}
-    monkeypatch.setattr(gcal, "_fetch_ics_events", lambda url, days: [twice, dict(twice, id="4")])
-    assert [e["id"] for e in gcal.fetch_calendar_events()] == ["1", "3"]
 
 
 def test_an_answer_about_an_event_that_is_not_there_is_left_out():

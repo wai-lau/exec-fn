@@ -127,7 +127,7 @@ def test_every_step_of_the_night_runs_and_the_board_is_saved(data_dir, monkeypat
                         lambda log, path: ran.update(retro=(log, path)))
     monkeypatch.setattr(morning, "_purge_stale_notes", lambda path: ran.update(stale=path))
     monkeypatch.setattr(recalibration, "recalibrate", lambda log: ran.update(recalibrate=log))
-    monkeypatch.setattr(gcal, "import_gcal_cards", lambda **kw: ran.update(gcal=kw))
+    monkeypatch.setattr(gcal, "import_gcal_cards", lambda **kw: ran.update(gcal=kw) or {})
     monkeypatch.setattr(cron_health, "overnight_failures", lambda day: ran.update(cron=day) or [])
     log = [{"title": "one"}]
     (data_dir / "activity_log.json").write_text(json.dumps(log))
@@ -202,3 +202,11 @@ def test_only_what_was_carried_over_or_has_no_place_is_laid_out_again(data_dir):
     assert cards["done"]["scheduled_day"] == before and cards["done"]["dir_start_min"] == 800
     assert cards["carried"]["nudge"]["awaiting_reply"] is False
     assert cards["carried"]["nudge"]["last_nudge_text"] == ""
+
+
+def test_a_calendar_that_could_not_be_read_is_reported(data_dir, monkeypatch):
+    """The other calendars still come in, so without this line nobody would know."""
+    monkeypatch.setattr(gcal, "import_gcal_cards", lambda **_kw: {
+        "imported": 1, "unread": ["calendar 2 (HttpError)"]})
+    assert morning.build_morning()["errors"] == {
+        "gcal_import": "could not read calendar 2 (HttpError); the other calendars came in"}

@@ -29,13 +29,16 @@
 - **An event already on the board is not imported again**: same `gcal_id`, or same title on the
   same day (since 2026-12-28). Each date of a series has its own id, and a repeating card makes its
   own next one, so the id alone let the import add a second card beside it.
-- **Which calendars are read is not in the repo** (2026-12-08): the calendar ids and the ICS feed
-  URLs are private, so `gcal.py` reads them from `calendars.json` in the `gcal-auth` volume
+- **Which calendars are read is not in the repo** (2026-12-08): the calendar ids are private, so
+  `gcal.py` reads them from `calendars.json` in the `gcal-auth` volume
   (`/root/.config/gcal/`, beside `token.json`). Shape:
-  `{"primary": "<id>", "calendars": ["<id>", ...], "ics_feeds": ["<url>", ...]}`.
-  A missing or broken file falls back to the signed-in account's own calendar (`primary`) and
-  no feeds, so the import still runs but reads less: recreate the file from the calendar
+  `{"calendars": ["<id>", ...]}`.
+  A missing or broken file falls back to the signed-in account's own calendar (`primary`),
+  so the import still runs but reads less: recreate the file from the calendar
   settings pages. Pinned by `tests/test_gcal_config.py`.
+- **A calendar that cannot be read is reported** (2026-12-28) as `errors.gcal_import`, by its place
+  in that list. The others still come in, so before this nothing showed that its events were
+  missing.
 - **`host_cron` step** (`cron_health.overnight_failures`, 2026-12-01): scans YESTERDAY's host-job
   logs (`<day>__{graphify,security,ccprobe,tarotvoice}.log` in `helpers.cron_log_dirs()`) for each
   job's own fault lines (`MARKERS`) and reports one line per job as `errors.host_cron`, so it

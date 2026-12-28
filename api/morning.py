@@ -263,6 +263,15 @@ def _dedupe_profile(profile_path) -> None:
         _save_notes(profile_path, ctx["notes"], _dedupe_context(ctx["notes"]))
 
 
+def _import_calendar() -> None:
+    """Bring in the calendar, and report one that could not be read: the others still come in,
+    so nothing else would show that its events are missing."""
+    import gcal
+    unread = gcal.import_gcal_cards(days_ahead=14).get("unread")
+    if unread:
+        raise RuntimeError(f"could not read {', '.join(unread)}; the other calendars came in")
+
+
 def build_morning() -> dict:
     chat_path = DATA_DIR / "chat.json"
     profile_path = DATA_DIR / "profile.json"
@@ -277,7 +286,7 @@ def build_morning() -> dict:
     _run_step(errors, "retrospective", lambda: _morning_retrospective(log_entries, profile_path))
     _run_step(errors, "recalibrate", lambda: __import__("recalibration").recalibrate(log_entries))
     _run_step(errors, "purge_stale", lambda: _purge_stale_notes(profile_path))
-    _run_step(errors, "gcal_import", lambda: __import__("gcal").import_gcal_cards(days_ahead=14))
+    _run_step(errors, "gcal_import", _import_calendar)
     _run_step(errors, "prune_cron", _prune_cron_logs)
     _run_step(errors, "purge_done_todos", lambda: _purge_done_todos(DATA_DIR / "exec_todos.json"))
     overnight = _run_step(errors, "host_cron", lambda: __import__("cron_health").overnight_failures(_now_et().date() - timedelta(days=1)))

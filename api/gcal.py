@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DATA_DIR = Path("/app/data")
@@ -13,12 +13,10 @@ GCAL_CALENDARS_PATH = GCAL_CONFIG_DIR / "calendars.json"
 
 
 def _calendar_config() -> dict:
-    """Which calendars and ICS feeds to read. The ids are private, so they live
-    beside the OAuth token in the gcal-auth volume, never in the repo
-    (ARCHITECTURE.md section 3a). Shape:
-    {"primary": "<calendar id>", "calendars": ["<id>", ...], "ics_feeds": ["<url>", ...]}.
-    A missing or broken file reads as the signed-in account's own calendar and no
-    feeds, so the import still runs."""
+    """Which calendars to read. The ids are private, so they live beside the OAuth
+    token in the gcal-auth volume, never in the repo (ARCHITECTURE.md section 3a).
+    Shape: {"calendars": ["<id>", ...]}. A missing or broken file reads as the
+    signed-in account's own calendar, so the import still runs."""
     try:
         cfg = json.loads(GCAL_CALENDARS_PATH.read_text())
     except (OSError, ValueError):
@@ -26,18 +24,9 @@ def _calendar_config() -> dict:
     return cfg if isinstance(cfg, dict) else {}
 
 
-def primary_calendar_id() -> str:
-    """The calendar new events go to ("primary" is Google's name for the
-    signed-in account's own calendar)."""
-    return _calendar_config().get("primary") or "primary"
-
-
 def calendar_ids() -> list:
     return list(_calendar_config().get("calendars") or ["primary"])
 
-
-def ics_feeds() -> list:
-    return list(_calendar_config().get("ics_feeds") or [])
 
 _gcal_pending_state: dict = {}
 
@@ -95,40 +84,6 @@ def _gcal_creds():
     return creds
 
 
-def _fetch_ics_events(url: str, days_ahead: int) -> list:
-    import urllib.request
-    from icalendar import Calendar
-
-    now_dt = datetime.now(timezone.utc)
-    end_dt = now_dt + timedelta(days=days_ahead)
-
-    with urllib.request.urlopen(url, timeout=15) as resp:
-        cal = Calendar.from_ical(resp.read())
-
-    events = []
-    for component in cal.walk():
-        if component.name != "VEVENT":
-            continue
-        try:
-            dtstart = component.get("DTSTART").dt
-            if not hasattr(dtstart, "tzinfo"):
-                dtstart = datetime(dtstart.year, dtstart.month, dtstart.day, tzinfo=timezone.utc)
-            elif dtstart.tzinfo is None:
-                dtstart = dtstart.replace(tzinfo=timezone.utc)
-            if dtstart < now_dt or dtstart > end_dt:
-                continue
-            summary = str(component.get("SUMMARY", "Untitled"))
-            events.append({
-                "id": str(component.get("UID", "")),
-                "summary": summary,
-                "start": dtstart.isoformat(),
-                "description": str(component.get("DESCRIPTION", "")),
-            })
-        except Exception:
-            pass
-    return events
-
-
 def _is_declined(item: dict) -> bool:
     return any(a.get("self") and a.get("responseStatus") == "declined" for a in item.get("attendees", []))
 
@@ -148,85 +103,32 @@ def _gcal_due_date(start: str | None) -> str | None:
     return start[:16] if "T" in start else start[:10]
 
 
-def fetch_calendar_events(days_ahead: int = 30, days_behind: int = 5) -> list:
-    from googleapiclient.discovery import build as gcal_build
-
-    creds = _gcal_creds()
-    service = gcal_build("calendar", "v3", credentials=creds)
-    start = (datetime.now(timezone.utc) - timedelta(days=days_behind)).isoformat()
-    end = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).isoformat()
-
-    events, seen = [], set()
-    for cal_id in calendar_ids():
-        try:
-            result = service.events().list(
-                calendarId=cal_id, timeMin=start, timeMax=end,
-                singleEvents=True, orderBy="startTime", maxResults=20,
-            ).execute()
-            for item in result.get("items", []):
-                if _is_declined(item):
-                    continue
-                start_str = item["start"].get("dateTime", item["start"].get("date", ""))
-                key = _dedup_key(item.get("summary", ""), start_str)
-                if key not in seen:
-                    seen.add(key)
-                    events.append({
-                        "id": item.get("id", ""),
-                        "summary": item.get("summary", "Untitled"),
-                        "start": start_str,
-                        "description": item.get("description", ""),
-                    })
-        except Exception:
-            pass
-
-    for ics_url in ics_feeds():
-        try:
-            for ev in _fetch_ics_events(ics_url, days_ahead):
-                key = _dedup_key(ev["summary"], ev["start"])
-                if key not in seen:
-                    seen.add(key)
-                    events.append(ev)
-        except Exception:
-            pass
-
-    events.sort(key=lambda e: e["start"])
-    return events
+def _events_between(service, cal_id: str, start: datetime, end: datetime):
+    """One calendar's events in a window, page by page, a series as its single dates.
+    Invitations that were turned down are left out."""
+    page_token = None
+    while True:
+        result = service.events().list(
+            calendarId=cal_id,
+            timeMin=start.isoformat(),
+            timeMax=end.isoformat(),
+            singleEvents=True,
+            orderBy="startTime",
+            maxResults=250,
+            pageToken=page_token,
+        ).execute()
+        yield from (item for item in result.get("items", []) if not _is_declined(item))
+        page_token = result.get("nextPageToken")
+        if not page_token:
+            return
 
 
-def create_gcal_event(title: str, start: str, end: str | None = None, description: str = "") -> dict:
-    from googleapiclient.discovery import build as gcal_build
+def _fetch_gcal_raw_full(days_ahead: int = 365, unread: list | None = None) -> list:
+    """Fetch all GCal events for next N days, keeping only the first of each recurring
+    series.
 
-    creds = _gcal_creds()
-    service = gcal_build("calendar", "v3", credentials=creds)
-
-    all_day = "T" not in start
-    if all_day:
-        start_obj = {"date": start[:10]}
-        if end:
-            end_obj = {"date": end[:10]}
-        else:
-            end_date = (date.fromisoformat(start[:10]) + timedelta(days=1)).isoformat()
-            end_obj = {"date": end_date}
-    else:
-        start_obj = {"dateTime": start, "timeZone": "America/New_York"}
-        if end:
-            end_obj = {"dateTime": end, "timeZone": "America/New_York"}
-        else:
-            from datetime import datetime as _dt
-            start_dt = _dt.fromisoformat(start)
-            end_dt = start_dt + timedelta(hours=1)
-            end_obj = {"dateTime": end_dt.isoformat(), "timeZone": "America/New_York"}
-
-    body = {"summary": title, "start": start_obj, "end": end_obj}
-    if description:
-        body["description"] = description
-
-    event = service.events().insert(calendarId=primary_calendar_id(), body=body).execute()
-    return {"ok": True, "event_id": event.get("id"), "link": event.get("htmlLink")}
-
-
-def _fetch_gcal_raw_full(days_ahead: int = 365) -> list:
-    """Fetch all GCal events for next N days, keeping only first occurrence of each recurring series."""
+    A calendar that cannot be read never costs the others. It is added to `unread` by its place
+    in the list, because its id is private."""
     from googleapiclient.discovery import build as gcal_build
 
     creds = _gcal_creds()
@@ -236,52 +138,37 @@ def _fetch_gcal_raw_full(days_ahead: int = 365) -> list:
 
     raw, seen_keys, seen_recurring = [], set(), set()
 
-    for cal_id in calendar_ids():
+    for place, cal_id in enumerate(calendar_ids(), 1):
         try:
-            page_token = None
-            while True:
-                result = service.events().list(
-                    calendarId=cal_id,
-                    timeMin=now.isoformat(),
-                    timeMax=end.isoformat(),
-                    singleEvents=True,
-                    orderBy="startTime",
-                    maxResults=250,
-                    pageToken=page_token,
-                ).execute()
-                for item in result.get("items", []):
-                    if _is_declined(item):
+            for item in _events_between(service, cal_id, now, end):
+                start_str = item["start"].get("dateTime", item["start"].get("date", ""))
+                summary = (item.get("summary") or "Untitled").strip()
+                rec_id = item.get("recurringEventId", "")
+                if rec_id:
+                    if rec_id in seen_recurring:
                         continue
-                    start_str = item["start"].get("dateTime", item["start"].get("date", ""))
-                    summary = (item.get("summary") or "Untitled").strip()
-                    rec_id = item.get("recurringEventId", "")
-                    if rec_id:
-                        if rec_id in seen_recurring:
-                            continue
-                        seen_recurring.add(rec_id)
-                    else:
-                        key = _dedup_key(summary, start_str)
-                        if key in seen_keys:
-                            continue
-                        seen_keys.add(key)
-                    desc = (item.get("description") or "")[:300]
-                    raw.append({
-                        "id": item.get("id", ""),
-                        "recurring_event_id": rec_id,
-                        "summary": summary,
-                        "start": start_str,
-                        "end": item["end"].get("dateTime", item["end"].get("date", "")),
-                        "location": item.get("location", ""),
-                        "description": desc,
-                        "organizer": item.get("organizer", {}).get("email", ""),
-                        "calendar_id": cal_id,
-                        "is_recurring": bool(rec_id),
-                    })
-                page_token = result.get("nextPageToken")
-                if not page_token:
-                    break
-        except Exception:
-            pass
+                    seen_recurring.add(rec_id)
+                else:
+                    key = _dedup_key(summary, start_str)
+                    if key in seen_keys:
+                        continue
+                    seen_keys.add(key)
+                desc = (item.get("description") or "")[:300]
+                raw.append({
+                    "id": item.get("id", ""),
+                    "recurring_event_id": rec_id,
+                    "summary": summary,
+                    "start": start_str,
+                    "end": item["end"].get("dateTime", item["end"].get("date", "")),
+                    "location": item.get("location", ""),
+                    "description": desc,
+                    "organizer": item.get("organizer", {}).get("email", ""),
+                    "calendar_id": cal_id,
+                    "is_recurring": bool(rec_id),
+                })
+        except Exception as e:
+            if unread is not None:
+                unread.append(f"calendar {place} ({type(e).__name__})")
 
     raw.sort(key=lambda e: e["start"])
     return raw
@@ -338,7 +225,8 @@ def import_gcal_cards(days_ahead: int = 365) -> dict:
     import time as _time
     from helpers import _load_rd, _save_rd, _append_rd_log, _RD_LOCK
 
-    raw = _fetch_gcal_raw_full(days_ahead=days_ahead)
+    unread: list = []
+    raw = _fetch_gcal_raw_full(days_ahead=days_ahead, unread=unread)
     if days_ahead >= 365:
         (DATA_DIR / "gcal_events_raw.json").write_text(json.dumps(raw, indent=2))
 
@@ -391,29 +279,5 @@ def import_gcal_cards(days_ahead: int = 365) -> dict:
 
         rd["cards"] = cards
         _save_rd(rd)
-    return {"imported": imported, "raw_count": len(raw), "skipped_dupes": len(raw) - len(to_classify)}
-
-
-def fetch_omens() -> dict:
-    def _fmt_date(iso: str) -> str:
-        try:
-            today = date.today()
-            if "T" in iso:
-                dt = datetime.fromisoformat(iso)
-                d, delta = dt.date(), (dt.date() - today).days
-                hour = dt.strftime("%I%p").lstrip("0").replace(":00", "")
-                return f"{d.strftime('%A')} {hour}" if delta <= 6 else f"{d.strftime('%B')} {d.day} {hour}"
-            else:
-                d = date.fromisoformat(iso[:10])
-                delta = (d - today).days
-                return d.strftime("%A") if delta <= 6 else f"{d.strftime('%B')} {d.day}"
-        except Exception:
-            return iso
-
-    events = fetch_calendar_events()
-    omens = {
-        "checked_at": datetime.now(timezone.utc).isoformat(),
-        "events": [{"event_id": e.get("id", ""), "title": e["summary"], "date": _fmt_date(e["start"]), "date_iso": e["start"][:10]} for e in events],
-    }
-    (DATA_DIR / "omens.json").write_text(json.dumps(omens, indent=2))
-    return omens
+    return {"imported": imported, "raw_count": len(raw),
+            "skipped_dupes": len(raw) - len(to_classify), "unread": unread}
