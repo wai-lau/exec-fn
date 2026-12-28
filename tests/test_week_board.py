@@ -116,3 +116,12 @@ def test_the_week_starts_a_new_day_at_half_past_four(monkeypatch, now, day):
             return datetime.fromisoformat(now)
     monkeypatch.setattr(hq, "datetime", Clock)
     assert hq._today_iso() == day
+
+
+def test_one_odd_card_or_update_does_not_hide_the_rest(board):
+    """Cards of other columns come first on disk, and a page can still hold a deleted card."""
+    board(_card("done", column="archives", scheduled_day=TODAY), _card("c1", scheduled_day=TODAY))
+    assert [c["id"] for c in hq.get_week_data()["days"][TODAY]] == ["c1"]
+    result = hq.bulk_update_scheduled_days([
+        {"id": "gone", "scheduled_day": SOON}, {"id": "done"}, {"id": "c1", "scheduled_day": SOON}])
+    assert result["changed"] == 1 and _saved()["scheduled_day"] == SOON

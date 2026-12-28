@@ -6,7 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -113,6 +113,21 @@ def test_the_next_card_keeps_its_time_and_starts_clean():
     assert helpers.recurring_clone(timed, [timed])["due_date"] == "2099-12-08T07:15"
     assert helpers.recurring_clone({**done, "recur_type": None}, board) is None
     assert done["scheduled_day"] == "2099-12-01"        # the finished card is not touched
+
+
+def test_the_next_card_takes_a_free_id_and_the_top_of_the_backlog(monkeypatch):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromtimestamp(1_790_000_000.5, tz)
+    monkeypatch.setattr(helpers, "datetime", Clock)
+    done = {"id": "c1", "title": "Gym", "recur_type": "week", "column": "archives",
+            "due_date": "2099-12-01"}
+    new = helpers.recurring_clone(done, [done])
+    assert (new["id"], new["order"]) == ("card-1790000000500", -1)
+    board = [done, {"id": "card-1790000000500", "column": "rd"}]    # made in the same millisecond
+    new = helpers.recurring_clone(done, board)
+    assert (new["id"], new["order"]) == ("card-1790000000501", -1)
 
 
 @pytest.mark.parametrize("text, value", [

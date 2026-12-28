@@ -134,6 +134,38 @@ def test_the_event_goes_when_the_card_has_none(edit):
     assert nd.ensure_event_block(c) is False
 
 
+def test_the_event_starts_open_and_every_change_to_it_is_saved():
+    """The loop writes the board only when this answers True."""
+    c = _card(scheduled_time="18:00", prep_time=30)
+    assert nd.ensure_event_block(c) is True             # no steps: the event alone
+    [evt] = c["nudge"]["graph"]["nodes"]
+    assert (evt["done"], evt["est_min"]) == (False, 30)
+    assert nd.ensure_event_block(c) is False
+    c["title"] = "concert"
+    assert nd.ensure_event_block(c) is True and evt["label"] == "concert"
+    c["nudge"]["graph"]["nodes"].insert(0, {"id": "pack", "label": "pack", "done": False})
+    assert nd.ensure_event_block(c) is True
+    assert c["nudge"]["graph"]["edges"] == [{"from": "pack", "to": "event-start"}]
+
+
+def test_a_filled_in_estimate_is_saved_even_when_no_time_moves():
+    c = _card("a", dir_start_min=600)
+    nd.compute_deadlines(c)
+    del c["nudge"]["graph"]["nodes"][0]["est_min"]
+    assert nd.compute_deadlines(c) is True
+    assert c["nudge"]["graph"]["nodes"][0]["est_min"] == 60
+    assert nd.compute_deadlines(_card()) is False       # no steps, nothing to save
+
+
+def test_a_kind_of_card_that_runs_late_is_nudged_earlier(monkeypatch):
+    monkeypatch.setattr(nudge, "_factor", lambda card: 1.5)
+    monkeypatch.setattr(nd, "_factor", lambda card: 1.5)
+    c = _card(("a", 20), dir_start_min=600)
+    nd.compute_deadlines(c)
+    assert nd.active_anchor(c) == datetime.fromisoformat(f"{DAY}T10:30")    # 30 minutes, not 20
+    assert (nudge._lead(c), nudge.window_for(c)) == (90, 234)
+
+
 # ── cards with no time of their own ──────────────────────────────────────────
 
 def test_cards_without_a_time_are_spread_over_the_day():
@@ -204,3 +236,28 @@ def test_a_plan_with_branches_becomes_one_line(edges, order):
     assert "".join(n["id"] for n in graph["nodes"]) == order
     assert ["".join(e.values()) for e in graph["edges"]] == [order[:2], order[1:]]
     assert graph["active_node"] == order[0]
+
+
+def test_a_step_keeps_what_it_came_with():
+    made = "2026-11-01T08:00:00"
+    graph = nudge._normalize_graph({"nodes": [
+        {"label": "no id"}, {"id": "a", "label": "A", "done": True, "est_min": "20",
+                             "tl_offset": 15, "created_at": made},
+        {"id": "b", "est_min": "soon"},
+        {"id": "e", "is_event_start": True}], "edges": [{"from": "a", "to": "b"}]})
+    a, b, e = graph["nodes"]
+    assert a == {"id": "a", "label": "A", "done": True, "depth": 0, "est_min": 20,
+                 "tl_offset": 15, "created_at": made}
+    assert (b["done"], b["created_at"], "est_min" in b) == (False, NOW.isoformat(), False)
+    assert e["is_event_start"] is True and graph["active_node"] == "b"
+    assert graph["edges"] == [{"from": "a", "to": "b"}]     # the event is tied on later
+
+
+def test_the_first_open_step_is_one_that_can_be_started():
+    nodes = [{"id": i, "done": False} for i in "bac"]
+    edges = [{"from": "a", "to": "b"}, {"from": "b", "to": "c"}]
+    assert nudge._first_open(nodes, edges) == "a"
+    nodes[1]["done"] = True
+    assert nudge._first_open(nodes, edges) == "b"
+    assert nudge._first_open([{"id": "b"}], edges) == "b"       # the step before it was deleted
+    assert nudge._first_open([{"id": "b", "done": True}], []) is None

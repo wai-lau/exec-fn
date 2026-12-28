@@ -306,3 +306,36 @@ def test_a_failed_check_waits_and_does_not_stop_the_tick(world):
     assert world.tick()["fired"] == ["due"]
     world.tick()
     assert world.asked.count(("triage", "c1")) == 1
+
+
+# ── one card never holds up another ──────────────────────────────────────────
+
+def test_cards_that_need_nothing_do_not_stop_the_scans(world, monkeypatch):
+    monkeypatch.setattr(nudge_loop, "_nudge_retry_after", {"plan": 1e18, "check": 1e18})
+    world.put(_card("reminder", steps=(), is_reminder=True), _card("plan", steps=()),
+              _edited(card_id="check"), _card("planned", dir_start_min=900),
+              _card("bare", steps=()), _edited(card_id="edited"))
+    assert nudge_loop._scan_missing_graphs() == ["bare"]
+    assert nudge_loop._scan_triage() == ["edited"]
+
+
+@pytest.mark.parametrize("over", [{"column": "archives"}, {"is_reminder": True}])
+def test_a_card_that_is_no_longer_work_keeps_its_plan_untouched(world, over):
+    c = _edited(**over)
+    world.put(c)
+    world.tick()
+    assert world.asked == [] and world.card() == c
+
+
+def test_a_card_for_another_day_shows_when_its_steps_are_due(world):
+    world.put(_card(scheduled_day="2026-12-02"))
+    world.tick()
+    assert world.card()["nudge"]["graph"]["nodes"][0]["deadline"] == "2026-12-02T10:20:00"
+    assert world.card()["nudge"]["stage"] == "idle"
+
+
+@pytest.mark.parametrize("step", [
+    nudge_loop._fire_nudge, nudge_loop._build_graph, nudge_loop._run_triage])
+def test_a_card_deleted_before_its_turn_costs_nothing(world, step):
+    world.put()
+    assert asyncio.run(step("gone")) is False and world.asked == []

@@ -248,3 +248,27 @@ def test_saving_one_card_leaves_a_finished_cards_plan_alone(board, column):
     before = board.card("old")
     board.tap("n1")
     assert board.card("old") == before
+
+
+@pytest.mark.parametrize("day, stage", [(DAY, "idle"), (NEXT_DAY, "nudging")])
+def test_a_finished_step_does_not_start_a_loop_that_is_not_running(board, day, stage):
+    card = plan(day=day, stage=stage)
+    card["nudge"]["graph"]["nodes"][0]["done"] = True
+    assert nudge.move_to_next_step(card, helpers._now_et()) == "n2"
+    assert (card["nudge"]["stage"], card["nudge"]["next_nudge_at"]) == ("idle", None)
+
+
+def test_a_plain_answer_is_about_the_card_nudged_last_today(board):
+    board.at(f"{DAY}T10:40")
+    tomorrow = {**awaiting("c3", "10:35"), "scheduled_day": NEXT_DAY}
+    board.put(awaiting("c1", "10:30"), awaiting("c2", "10:00"), tomorrow)
+    assert nudge.clear_awaiting_focused("not yet") == "c1"
+    assert [board.card(i)["nudge"]["awaiting_reply"] for i in ("c1", "c2", "c3")] == \
+        [False, True, True]
+    assert nudge.clear_awaiting_focused() == "c2"
+    assert nudge.clear_awaiting_focused() is None
+
+
+def test_a_step_is_named_in_words_or_by_its_card():
+    assert nudge.active_label(plan()) == "n1"
+    assert nudge.active_label({"title": "tea", "nudge": None}) == "tea"

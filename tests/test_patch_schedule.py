@@ -174,6 +174,19 @@ def test_a_new_card_is_left_as_sent_except_for_a_second_date():
     assert done["due_date"] == SOON     # finished cards keep the dates they had
 
 
+def test_a_new_card_in_the_same_save_does_not_stop_the_others():
+    old = _card(due_date=SOON)
+    moved = {**old, "column": "hq"}
+    apply_patch_schedule([_card(id="new"), moved], {"c1": old})
+    assert moved["scheduled_day"] == SOON
+
+
+def test_prep_added_where_there_was_none_moves_the_block():
+    old = _card(column="hq", scheduled_day=TODAY, scheduled_time="18:00", dir_start_min=1080)
+    assert _patch(old, prep_time=20)["dir_start_min"] == 1060
+    assert _patch({**old, "prep_time": 20}, prep_time=None)["dir_start_min"] == 1080
+
+
 # ── today's timeline (scheduler) ─────────────────────────────────────────────
 
 @pytest.mark.parametrize("now, day, minutes", [

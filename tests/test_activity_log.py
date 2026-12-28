@@ -1,5 +1,6 @@
 """The activity log under parallel writers, and what a damaged one does to its readers."""
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -64,3 +65,22 @@ def test_monitor_reads_a_damaged_log_as_empty(log):
     log.write_text(DAMAGED)
     assert monitor._recent_entries(0.0) == []
     assert not log.exists()
+
+
+def test_the_log_keeps_its_newest_five_hundred(log):
+    helpers._append_rd_log_batch([{"action": "updated", "title": str(i)} for i in range(502)])
+    kept = [e["title"] for e in json.loads(log.read_text())]
+    assert (len(kept), kept[0], kept[-1]) == (500, "2", "501")
+    assert [e["title"] for e in helpers.get_rd_log(3)] == ["501", "500", "499"]
+    assert len(helpers.get_rd_log()) == 20
+
+
+def test_a_file_changed_on_disk_is_read_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(helpers, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(helpers, "_json_cache", {})
+    assert helpers._load_json("x") == {} and helpers._load_json("x", {"notes": []}) == {"notes": []}
+    path = tmp_path / "x.json"
+    for i, text in enumerate(('{"a": 1}', '{"a": 2}')):
+        path.write_text(text)
+        os.utime(path, (1000 + i, 1000 + i))
+        assert helpers._load_json("x") == json.loads(text)
