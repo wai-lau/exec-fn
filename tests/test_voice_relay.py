@@ -78,7 +78,8 @@ def relay(monkeypatch):
     client = TestClient(app)
     client.opened, client.headers_sent, client.down = [], [], set()
     client.script = lambda said: [said["text"].encode(), END]
-    return client
+    with client:        # one event loop for all sockets, as live: across two, a wake-up can be lost
+        yield client
 
 
 def _say(ws, text, voice="nicole"):
