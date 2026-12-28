@@ -45,3 +45,12 @@ def test_a_line_run_only_at_import_gets_every_test_of_its_file():
     assert mutation_run.tests_for(cover, 6, 6) == ["t::a", "t::b"]
     assert mutation_run.tests_for(cover, 1, 1) == ["t::a", "t::b"]
     assert mutation_run.tests_for(cover, 9, 9) == []
+    # a file imported inside a test: the map names that test alone for the file's top lines
+    cover["1"] = ["t::a"]
+    assert mutation_run.tests_for(cover, 1, 1, in_function=False) == ["t::a", "t::b"]
+
+
+def test_what_runs_at_import_is_told_from_what_a_call_runs(tmp_path):
+    p = tmp_path / "m.py"
+    p.write_text("A = 5\n\n\ndef f(x=3):\n    return x + 1\n\n\nclass C:\n    B = 2\n")
+    assert mutation_run.function_lines(p) == {5}

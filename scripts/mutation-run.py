@@ -217,11 +217,19 @@ def make_map(out):
     print(f"left out because they fail here unbroken: {len(bad)}", *bad[:40], sep="\n  ")
 
 
-def tests_for(cover, first, last):
-    """The tests that run these lines. A line run only at import: every test of the module."""
+def function_lines(path):
+    """The lines inside a function. The rest of a file runs once, at import."""
+    return {n for node in ast.walk(ast.parse(path.read_bytes()))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            for n in range(node.body[0].lineno, node.end_lineno + 1)}
+
+
+def tests_for(cover, first, last, in_function=True):
+    """The tests that run these lines. A line run at import: every test of the module, for
+    the map names only the test that happened to import it first."""
     hit = {t for n in range(first, last + 1) for t in cover.get(str(n), [])}
     ran = any(str(n) in cover for n in range(first, last + 1))
-    if not hit and ran:
+    if ran and not (hit and in_function):
         hit = {t for ts in cover.values() for t in ts}
     return sorted(hit)
 
@@ -251,8 +259,9 @@ def _to_do(out, only):
     done = {(r["file"], r["n"]) for r in rows}
     todo, idle = [], Counter()
     for name in sources(only):
+        inside = function_lines(ROOT / name)
         for brk in breaks(ROOT / name):
-            tests = tests_for(cover[name], brk[1], brk[2])
+            tests = tests_for(cover[name], brk[1], brk[2], brk[1] in inside)
             if not tests:
                 idle[name] += 1
             elif (name, brk[0]) not in done:
