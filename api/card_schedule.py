@@ -88,6 +88,10 @@ def drop_on_day(card_id: str, day: str) -> dict:
         due = f"{day}T{clock}" if clock else day
         dateable_only = bool(card.get("is_reminder") or card.get("is_book"))
         if dateable_only:
+            if card.get("column") not in ("rd", "hq"):
+                card["column"] = "rd"      # back from archives/exile
+                card["scheduled_day"] = None    # the day it was done is not a plan
+                card.pop("scheduled_time", None)
             # a reminder the morning already placed on a day moves its day; an
             # unplaced one just takes the date (adopt_due is inert on it)
             if card.get("scheduled_day"):

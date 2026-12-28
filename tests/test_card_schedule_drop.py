@@ -145,3 +145,56 @@ def test_unknown_card_is_an_error_not_a_write(data_dir):
     _seed(data_dir, [_base()])
     assert "error" in card_schedule.drop_on_day("nope", NEAR)
     assert _card(data_dir, "c1")["due_date"] is None
+
+
+@pytest.mark.parametrize("flag", ["is_reminder", "is_book"])
+@pytest.mark.parametrize("column", ["archives", "exile"])
+def test_a_finished_reminder_or_book_comes_back_too(data_dir, column, flag):
+    """It used to take the new date and stay in archives, where no page shows a date ahead."""
+    done = (TODAY - timedelta(days=3)).isoformat()
+    _seed(data_dir, [_base(column=column, scheduled_day=done, scheduled_time="19:30",
+                           **{flag: True})])
+    assert card_schedule.drop_on_day("c1", NEAR) == {"due_date": f"{NEAR}T19:30"}
+    c = _card(data_dir, "c1")
+    assert (c["column"], c["scheduled_day"], c["due_date"]) == ("rd", None, f"{NEAR}T19:30")
+    assert "scheduled_time" not in c
+
+
+def test_a_reminder_already_on_a_day_moves_with_its_time(data_dir):
+    _seed(data_dir, [_base(is_reminder=True, scheduled_day=TODAY.isoformat(),
+                           due_date=f"{TODAY.isoformat()}T08:00")])
+    assert card_schedule.drop_on_day("c1", FAR) == {"scheduled_day": FAR}
+    c = _card(data_dir, "c1")
+    assert (c["scheduled_day"], c["scheduled_time"], c["due_date"]) == (FAR, "08:00", None)
+
+
+@pytest.mark.parametrize("move, source", [
+    (card_schedule.drop_on_day, "rd"), (card_schedule.apply_schedule, "Exec")])
+@pytest.mark.parametrize("day, entry", [
+    (NEAR, {"action": "scheduled", "day": NEAR}),
+    (FAR, {"action": "updated", "fields": ["due_date"]})])
+def test_a_move_is_logged_as_what_it_did(data_dir, move, source, day, entry):
+    _seed(data_dir, [_base()])
+    move("c1", day)
+    [logged] = helpers.get_rd_log()
+    logged.pop("ts")
+    assert logged == {"title": "a task", "source": source, **entry}
+
+
+@pytest.mark.parametrize("card_id, day", [("nope", NEAR), ("c1", "someday")])
+def test_exec_scheduling_nothing_it_can_place_writes_nothing(data_dir, card_id, day):
+    _seed(data_dir, [_base()])
+    before = (data_dir / "rd.json").read_bytes()
+    assert "error" in card_schedule.apply_schedule(card_id, day)
+    assert "error" in card_schedule.drop_on_day(card_id, day)
+    assert (data_dir / "rd.json").read_bytes() == before and helpers.get_rd_log() == []
+
+
+@pytest.mark.parametrize("nudge, day, blocked", [
+    ({"stage": "nudging"}, TODAY.isoformat(), False),       # the same day is no delay
+    ({"stage": "nudging"}, NEAR, True), ({"stage": "awaiting"}, None, True),
+    ({"stage": "consequences", "consequences": {"answer": "a fee"}}, NEAR, False),
+    ({"stage": "idle"}, NEAR, False), (None, NEAR, False)])
+def test_only_putting_off_a_nudged_card_needs_the_talk(nudge, day, blocked):
+    card = _base(scheduled_day=TODAY.isoformat(), nudge=nudge)
+    assert card_schedule.nudge_resched_blocked(card, day) is blocked
