@@ -44,6 +44,23 @@ def test_only_requests_that_went_wrong_are_logged(caplog):
     assert kept == ["403", "404", "429", "500", "502", "shape"]
 
 
+def test_the_installed_log_hides_links_in_the_lines_it_keeps(caplog):
+    log = logging.getLogger("uvicorn.access")
+    before = log.filters[:]
+    log_masking.install()
+    try:
+        with caplog.at_level(logging.INFO, logger="uvicorn.access"):
+            link = f"/noodle/{SLUG}?t=secret"
+            for status in (400, 404):
+                log.info('%s - "%s %s HTTP/%s" %d', "1.2.3.4:5", "GET", link, "1.1", status)
+            log.info("%s %s %s", "1.2.3.4:5", "GET", link)
+    finally:
+        log.filters[:] = before
+    kept = [r.getMessage() for r in caplog.records]
+    assert len(kept) == 3
+    assert all("/noodle/<slug>?t=<token>" in line for line in kept)
+
+
 def test_every_service_has_a_log_cap():
     compose = (Path(__file__).resolve().parent.parent / "docker-compose.yml").read_text()
     services = compose.split("services:\n", 1)[1].split("\nvolumes:\n")[0]
