@@ -339,3 +339,11 @@ def test_a_card_for_another_day_shows_when_its_steps_are_due(world):
 def test_a_card_deleted_before_its_turn_costs_nothing(world, step):
     world.put()
     assert asyncio.run(step("gone")) is False and world.asked == []
+
+
+def test_a_plan_without_a_message_gets_one_asked_for(world):
+    world.put(_card(steps=()))
+    world.plan = {**world.plan, "nudge_text": "  "}
+    assert asyncio.run(nudge_loop._fire_nudge("c1")) is True
+    assert world.stored == [("c1", "do it")]
+    assert [nd["id"] for nd in world.card()["nudge"]["graph"]["nodes"]][:2] == ["a", "b"]

@@ -23,6 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 import chat_passes  # noqa: E402
 import exec_tools  # noqa: E402
 
+_REAL_SYSTEM = chat_passes._system      # every test below runs with a stand-in
+
 
 class _B:
     def __init__(self, **kw):
@@ -192,3 +194,21 @@ def test_a_turn_that_fails_says_so_and_ends():
             raise RuntimeError("529")
     ev = _run(Down([], []))
     assert _shown(ev) == "[error: 529]" and ev[-1]["type"] == "final"
+
+
+def test_a_message_that_was_only_the_redo_note_is_not_saved():
+    note = {"type": "text", "text": f"{chat_passes._NOTE} do it"}
+    kept = {"role": "assistant", "content": "ok"}
+    result = {"type": "tool_result", "tool_use_id": "t", "content": "{}"}
+    assert chat_passes.strip_notes([
+        {"role": "user", "content": [note]}, kept, {"role": "user", "content": [result, note]},
+        {"role": "user", "content": note["text"]}]) == [
+            kept, {"role": "user", "content": [result]}, {"role": "user", "content": note["text"]}]
+
+
+def test_a_pass_adds_its_rules_after_the_cached_part(monkeypatch):
+    blocks = [{"type": "text", "text": "static", "cache_control": {"type": "ephemeral"}},
+              {"type": "text", "text": "board"}]
+    monkeypatch.setattr(chat_passes, "_build_chat_system_prompt", lambda stage, actions: blocks)
+    system = asyncio.run(_REAL_SYSTEM("planning", [], " RULES"))
+    assert system == [blocks[0], {"type": "text", "text": "board RULES"}]

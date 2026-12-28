@@ -73,7 +73,8 @@ def test_the_latest_move_counts_whichever_file_it_is_in(tmp_path, monkeypatch):
         return {"ts": _ago(days), "action": "moved", "id": card, "to_col": col, **over}
     (tmp_path / "activity_log_20260920.json").write_text(json.dumps([    # rotated 8 days ago
         {"action": "created", "id": "a"}, move("a", "hq", 6.9), move("late", "archives", 6.9),
-        move("old", "archives", 7.1), move("twice", "exile", 6.5)]))
+        move("old", "archives", 7.1), move("twice", "exile", 6.5),
+        move("after", "exile", 6.4)]))
     (tmp_path / "activity_log_20260927.json").write_text("[broken")
     (tmp_path / "activity_log_20260928.json").write_text(json.dumps([
         move("twice", "archives", 1), move("twice", "exile", 3), move(None, "exile", 1)]))
@@ -81,7 +82,8 @@ def test_the_latest_move_counts_whichever_file_it_is_in(tmp_path, monkeypatch):
         move("copy", "archives", 1)]))
     (tmp_path / "activity_log.json").write_text(json.dumps([move("now", "exile", 0)]))
     assert exec_board.recent_moves(NOW) == {
-        "late": ("archives", _ago(6.9)), "twice": ("archives", _ago(1)), "now": ("exile", _ago(0))}
+        "late": ("archives", _ago(6.9)), "after": ("exile", _ago(6.4)),
+        "twice": ("archives", _ago(1)), "now": ("exile", _ago(0))}
 
 
 def test_finished_cards_come_newest_first():

@@ -6,7 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -180,3 +180,32 @@ def test_the_first_note_makes_the_file(tmp_path, monkeypatch):
     monkeypatch.setattr(helpers, "DATA_DIR", tmp_path)
     helpers._apply_context_update("add", "Likes tea")
     assert json.loads((tmp_path / "profile.json").read_text())["notes"][0]["note"] == "Likes tea"
+
+
+def test_a_card_with_no_readable_date_repeats_from_today(monkeypatch):
+    monkeypatch.setattr(helpers, "_now_et", lambda: datetime(2026, 12, 1, 9))
+    for due in (None, "", "someday"):
+        new = helpers.recurring_clone({"id": "c", "title": "tea", "recur_type": "week",
+                                       "due_date": due}, [])
+        assert new["due_date"][:10] == "2026-12-08"
+    assert helpers.recurring_clone({"id": "c", "title": "tea", "recur_type": "never"}, []) is None
+
+
+def test_an_old_fixed_event_still_does_not_roll_over():
+    cards = [{"is_event": True}, {"is_event": 0}, {"is_event": True, "no_rollover": False}, {}]
+    assert helpers._migrate_cards({"cards": cards})["cards"] == [
+        {"no_rollover": True}, {"no_rollover": False}, {"no_rollover": False}, {}]
+
+
+@pytest.mark.parametrize("now, since", [
+    ("2026-12-02T04:29", "2026-12-01T09:30"), ("2026-12-02T04:30", "2026-12-02T09:30"),
+    ("2026-07-02T12:00", "2026-07-02T08:30")])      # summer time is an hour nearer
+def test_the_day_starts_at_half_past_four_in_new_york(monkeypatch, now, since):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromisoformat(now).replace(tzinfo=helpers.ET).astimezone(tz)
+    monkeypatch.setattr(helpers, "datetime", Clock)
+    start = datetime.fromisoformat(since)
+    assert helpers._rollover_cutoff() == start
+    assert helpers._day_window()[0] == start - timedelta(days=1)

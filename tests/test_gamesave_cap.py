@@ -68,3 +68,7 @@ def test_refusals_still_lead_to_a_sweep_of_old_saves(post, tmp_path, monkeypatch
         os.utime(p, (old, old))
     assert post().status_code == 507   # the fourth call sweeps
     assert post().status_code == 200
+
+
+def test_there_is_room_for_three_thousand_guest_saves():
+    assert store.MAX_GUEST_FILES == 3000    # before the fixture lowers it

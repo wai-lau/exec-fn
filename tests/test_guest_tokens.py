@@ -4,13 +4,16 @@ Every guest used to get the same cookie value, sha256("guest:" + TURNSTILE_SECRE
 days and changed only by rotating that secret. Now each Turnstile solve issues its own random
 token and the server stores only its digest and expiry.
 """
+import asyncio
 import hashlib
 import json
 import os
 import sys
 import time
 from pathlib import Path
+from urllib.parse import parse_qsl
 
+import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
@@ -99,3 +102,39 @@ def test_failed_turnstile_sets_no_guest_cookie(client):
     r = client.post("/guest", data={"cf-turnstile-response": "", "next": "/mtg"})
     assert r.status_code == 401
     assert "guest_session=" not in r.headers.get("set-cookie", "")
+
+
+# ── the Turnstile check itself (Cloudflare faked) ────────────────────────────
+
+@pytest.fixture
+def cloudflare(monkeypatch):
+    sent = []
+
+    def answers(reply):
+        def handle(request):
+            sent.append(dict(parse_qsl(request.content.decode())))
+            if isinstance(reply, Exception):
+                raise reply
+            return httpx.Response(200, content=reply)
+        real = httpx.AsyncClient
+        monkeypatch.setattr(auth.httpx, "AsyncClient",
+                            lambda **kw: real(transport=httpx.MockTransport(handle), **kw))
+        return sent
+    return answers
+
+
+@pytest.mark.parametrize("reply, passed", [
+    (b'{"success": true}', True), (b'{"success": false}', False), (b"{}", False),
+    (b"<html>down</html>", False), (httpx.ConnectError("down"), False),
+    (httpx.ReadTimeout("slow"), False)])
+def test_only_a_plain_yes_from_cloudflare_lets_a_guest_in(cloudflare, reply, passed):
+    sent = cloudflare(reply)
+    assert asyncio.run(auth.verify_turnstile("tok", "203.0.113.9")) is passed
+    assert sent == [{"secret": auth.TURNSTILE_SECRET, "response": "tok",
+                     "remoteip": "203.0.113.9"}]
+
+
+def test_no_token_is_a_no_without_asking(cloudflare):
+    sent = cloudflare(b'{"success": true}')
+    assert asyncio.run(auth.verify_turnstile("")) is False and sent == []
+    assert asyncio.run(auth.verify_turnstile("tok")) is True and "remoteip" not in sent[0]

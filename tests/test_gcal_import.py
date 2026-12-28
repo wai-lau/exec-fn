@@ -384,3 +384,23 @@ def test_the_days_asked_for(world, read, back, ahead):
         off = datetime.fromisoformat(asked[key]) - (now + timedelta(days=days))
         assert abs(off) < timedelta(minutes=5)
     assert asked["singleEvents"] is True        # a series comes as its dates, not as one rule
+
+
+def test_one_event_in_two_calendars_or_twice_in_a_feed_is_read_once(world, monkeypatch):
+    world.calendar(feeds=["feed"], a=[[_event("1", "Gym", "2026-12-08")]],
+                   b=[[_event("2", "gym", "2026-12-08")]])
+    twice = {"id": "3", "summary": "Tea", "start": "2026-12-09", "description": ""}
+    monkeypatch.setattr(gcal, "_fetch_ics_events", lambda url, days: [twice, dict(twice, id="4")])
+    assert [e["id"] for e in gcal.fetch_calendar_events()] == ["1", "3"]
+
+
+def test_an_answer_about_an_event_that_is_not_there_is_left_out():
+    """The model numbers the events itself, and one number too far must not lose the others."""
+    said = ('[{"i": 2, "category": "Hobby"}, {"category": "Hobby"}, {"i": -1, "category": "Hobby"},'
+            ' {"i": 0, "category": "Social"}]')
+    client = SimpleNamespace(messages=SimpleNamespace(
+        create=lambda **kw: SimpleNamespace(content=[SimpleNamespace(text=said)])))
+    batch = [{"summary": "a", "start": "2026-12-08"}, {"summary": "b", "start": "2026-12-08"}]
+    gcal._haiku_classify_batch(client, batch)
+    assert [(e["category"], e["is_reminder"]) for e in batch] == [
+        ("Social", True), ("Interfacing", True)]
