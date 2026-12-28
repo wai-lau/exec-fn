@@ -65,3 +65,56 @@ def test_a_save_that_is_not_json_never_replaces_a_good_one(call, tmp_path, save)
 def test_a_guest_who_only_reads_gets_the_cookie_too(call):
     for slot in ("save1", ""):
         assert "nf_save=" in call("GET", slot).headers["set-cookie"]
+
+
+OWNER = {"authorization": f"Bearer {auth.API_KEY}"}
+
+
+def test_all_three_slots_come_back_at_once(call, tmp_path):
+    (tmp_path / "gamesave_save3.json").write_text('{"credits": 3}')
+    assert call("GET", "", headers=OWNER).json() == {
+        "save1": '{"credits": 999}', "save2": None, "save3": '{"credits": 3}'}
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
+def test_a_slot_that_does_not_exist_is_refused(call, tmp_path, method):
+    before = sorted(p.name for p in tmp_path.iterdir())
+    assert call(method, "save4", headers=OWNER, json={"save": "{}"}).status_code == 400
+    assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+
+@pytest.mark.parametrize("body", ["{", "[]", "{}", '{"save": 5}'])
+def test_a_malformed_request_leaves_the_save(call, tmp_path, body):
+    assert call("POST", content=body, headers=OWNER).status_code == 400
+    assert (tmp_path / "gamesave_save1.json").read_text() == '{"credits": 999}'
+
+
+def test_a_save_has_a_largest_size(call, tmp_path):
+    fits = '"' + "x" * (64 * 1024 - 2) + '"'
+    assert call("POST", json={"save": fits}, headers=OWNER).status_code == 200
+    assert call("POST", json={"save": fits[:-2] + 'é"'}, headers=OWNER).status_code == 413
+    assert (tmp_path / "gamesave_save1.json").read_text() == fits
+
+
+def test_a_delete_removes_the_callers_save_only(call, tmp_path):
+    guest = {"cookie": "nf_save=" + "g" * 32}
+    call("POST", json={"save": "{}"}, headers=guest)
+    assert call("DELETE", headers=guest).json() == {"ok": True}
+    assert call("GET", headers=guest).json() == {"save": None}
+    assert (tmp_path / "gamesave_save1.json").exists()
+    for _ in range(2):      # the second one finds nothing, and that is fine
+        assert call("DELETE", headers=OWNER).json() == {"ok": True}
+    assert not (tmp_path / "gamesave_save1.json").exists()
+
+
+def test_old_guest_saves_are_swept_every_two_hundred_writes(call, monkeypatch):
+    swept = []
+    monkeypatch.setattr(routes_nightfall, "_writes_since_sweep", 0)
+    monkeypatch.setattr(routes_nightfall, "sweep_stale_guest_saves", swept.append)
+    for _ in range(199):
+        routes_nightfall._maybe_sweep()
+    assert swept == []
+    call("POST", json={"save": "{}"}, headers=OWNER)
+    assert len(swept) == 1
+    routes_nightfall._maybe_sweep()
+    assert len(swept) == 1

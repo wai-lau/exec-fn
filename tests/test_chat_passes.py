@@ -150,3 +150,45 @@ def test_redo_loop_is_bounded_and_last_pass_cannot_redo():
 def test_short_reply_that_is_not_a_redo_is_still_shown():
     client = _Client(acts=[_Resp([])], replies=[["[ok]"]])
     assert _shown(_run(client)) == "[ok]"
+
+
+def test_each_round_of_tools_is_answered_and_kept(monkeypatch):
+    """The model must get every result beside its call, or the next request is refused; and a
+    card made in round one must be there to schedule in round two."""
+    pushed = []
+
+    async def push(payload):
+        pushed.append(payload)
+
+    async def run_tool(name, inp):
+        return {"ok": True, "title": inp["title"]}, inp["title"] == "Alex"
+    monkeypatch.setattr(chat_passes, "push_to_monitor", push)
+    monkeypatch.setattr(chat_passes, "run_tool", run_tool)
+    client = _Client(
+        acts=[_Resp([_B(type="text", text="TALK"), _tool("Alex"), _tool("note")]),
+              _Resp([_tool("Sam")]), _Resp([])],
+        replies=[["Done", ", all", " three."]])
+    ev = _run(client)
+    acts = [kw["messages"] for kind, kw in client.calls if kind == "act"]
+    assert [len(m) for m in acts] == [1, 3, 5]
+    asked, answered = acts[2][1:3]
+    assert (asked["role"], answered["role"]) == ("assistant", "user")
+    assert [b["type"] for b in asked["content"]] == ["tool_use", "tool_use"]
+    assert [(b["type"], b["tool_use_id"]) for b in answered["content"]] == [
+        ("tool_result", "tu_Alex"), ("tool_result", "tu_note")]
+    assert '"title": "Alex"' in answered["content"][0]["content"]
+    assert pushed == [{"cards_changed": True}]      # one round changed the board
+    final = ev[-1]
+    assert [a["input"]["title"] for a in final["actions"]] == ["Alex", "note", "Sam"]
+    assert final["actions"][0]["result"] == {"ok": True, "title": "Alex"}
+    assert _shown(ev) == final["text"] == "Done, all three."
+    assert final["messages"][-1] == {
+        "role": "assistant", "content": [{"type": "text", "text": "Done, all three."}]}
+
+
+def test_a_turn_that_fails_says_so_and_ends():
+    class Down(_Client):
+        async def create(self, **kw):
+            raise RuntimeError("529")
+    ev = _run(Down([], []))
+    assert _shown(ev) == "[error: 529]" and ev[-1]["type"] == "final"

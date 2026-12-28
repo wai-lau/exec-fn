@@ -26,6 +26,8 @@ Pure unit tests: no fastapi, no live app.
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 
 from chat_actions import _actions_taken_block  # noqa: E402
@@ -85,3 +87,29 @@ def test_failed_action_is_not_reported_as_taken():
         "name": "create_card", "input": {"title": "X"}, "result": {"error": "boom"},
     }]) == ""
     assert _actions_taken_block([]) == ""
+
+
+@pytest.mark.parametrize("name, inp, result, line", [
+    ("schedule_card", {}, {"scheduled_day": "2026-12-03"}, "scheduled 'tea' for 2026-12-03"),
+    ("schedule_card", {}, {"due_date": "2027-01-03"}, "scheduled 'tea' for 2027-01-03"),
+    ("schedule_card", {}, {"scheduled_day": None}, "unscheduled 'tea'"),
+    ("reschedule_after_consequences", {}, {"scheduled_day": "2026-12-03"},
+     "rescheduled 'tea' to 2026-12-03"),
+    ("create_card", {"column": "hq"}, {}, "it now appears in today's active tasks above"),
+    ("create_card", {}, {}, "it now appears in the ideas pool above"),
+    ("exile_card", {}, {}, "dropped (exiled) 'tea'"),
+    ("archive_card", {}, {}, "archived (marked done) 'tea'."),
+    ("archive_card", {}, {"next_occurrence": "2026-12-08"}, "its NEXT occurrence (2026-12-08)"),
+    ("advance_chunk", {}, {"completed_step": "boil", "next_chunk": "pour"},
+     "marked 'boil' done (next: pour)"),
+    ("advance_chunk", {}, {"completed_step": "pour", "all_steps_done": True},
+     "marked the final step done (pour)"),
+    ("decompose_task", {}, {"first_chunk": "boil"}, "broke 'tea' into steps (first chunk: boil)"),
+    ("something_new", {}, {}, "acted on 'tea'"),
+])
+def test_exec_is_told_what_each_action_did(name, inp, result, line):
+    failed = {"name": "exile_card", "input": {}, "result": {"error": "no such card"}}
+    done = {"name": name, "input": inp, "result": {"ok": True, "title": "tea", **result}}
+    block = _actions_taken_block([failed, done])        # the failed one does not hide the next
+    assert line in block
+    assert block.count("\n- You ") == 1
