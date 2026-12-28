@@ -45,6 +45,22 @@ def _backup_board(days: int = 30) -> None:
                 old.unlink()
 
 
+def _save_notes(profile_path, seen: list, notes: list) -> None:
+    """Write `notes` in place of the `seen` ones the model was asked about.
+
+    It answers for seconds, and Exec can add a note meanwhile: that one is kept, after the
+    others. When the seen notes themselves changed, nothing is written and the next morning
+    asks again."""
+    profile = json.loads(profile_path.read_text()) if profile_path.exists() else {}
+    now = profile.get("notes", [])
+    if now[:len(seen)] != seen:
+        return
+    profile["notes"] = notes + now[len(seen):]
+    tmp = profile_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(profile, indent=2))
+    tmp.replace(profile_path)
+
+
 def _morning_retrospective(log_entries: list, profile_path) -> None:
     if not log_entries:
         return
@@ -76,13 +92,9 @@ def _morning_retrospective(log_entries: list, profile_path) -> None:
     text = resp.content[0].text.strip()
     if text.lower() == "none" or not text:
         return
-    notes = profile.get("notes", [])
-    for line in text.splitlines():
-        line = line.strip()
-        if line:
-            notes.append({"date": today, "note": line})
-    profile["notes"] = notes
-    profile_path.write_text(json.dumps(profile, indent=2))
+    learned = [{"date": today, "note": line.strip()} for line in text.splitlines() if line.strip()]
+    seen = profile.get("notes", [])
+    _save_notes(profile_path, seen, seen + learned)
 
 
 def _purge_stale_notes(profile_path) -> None:
@@ -117,8 +129,7 @@ def _purge_stale_notes(profile_path) -> None:
             to_remove.add(int(part))
     if not to_remove:
         return
-    profile["notes"] = [n for i, n in enumerate(notes) if i not in to_remove]
-    profile_path.write_text(json.dumps(profile, indent=2))
+    _save_notes(profile_path, notes, [n for i, n in enumerate(notes) if i not in to_remove])
 
 
 def _archive_passed_no_rollover(cards: list, today_iso: str) -> list:
@@ -249,8 +260,7 @@ def _dedupe_profile(profile_path) -> None:
         return
     ctx = json.loads(profile_path.read_text())
     if len(ctx.get("notes", [])) > 1:
-        ctx["notes"] = _dedupe_context(ctx["notes"])
-        profile_path.write_text(json.dumps(ctx, indent=2))
+        _save_notes(profile_path, ctx["notes"], _dedupe_context(ctx["notes"]))
 
 
 def build_morning() -> dict:

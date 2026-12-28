@@ -480,10 +480,11 @@ def _dedupe_context(notes: list) -> list:
     )
     try:
         parsed = _parse_json(msg.content[0].text)
-        keep = set(parsed.get("keep", range(len(notes))))
+        keep = set(parsed["keep"])
     except Exception:
         return notes
-    return [n for i, n in enumerate(notes) if i in keep]
+    # an answer that names none of them is a wrong answer, not an order to forget them all
+    return [n for i, n in enumerate(notes) if i in keep] or notes
 
 
 # Chat.json persistence (get/save/monitor-append) + API-safe history flattening

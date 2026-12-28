@@ -9,6 +9,9 @@
 - **Each step is isolated** (`_run_step`): a failure lands in `errors[<step>]`, the rest still run.
   Steps: `backup`, `retrospective`, `recalibrate`, `purge_stale`, `gcal_import`, `prune_cron` (drops
   `data/cron/*.log` older than 30 days), `purge_done_todos`, `host_cron`, `dedupe_notes`.
+- **The three passes over the long-term notes** (`retrospective`, `purge_stale`, `dedupe_notes`)
+  write through `_save_notes`: a note Exec adds while the model answers is kept, and a duplicate
+  check that names no note to keep changes nothing (since 2026-12-28; both lost notes before).
 - **`backup` runs first** (`_backup_board`): `rd.json` and `profile.json` are gzipped to
   `data/backups/YYYY-MM-DD__<name>.json.gz`, before the run edits either. A repeat run keeps the
   day's first copy, and copies older than 30 days are dropped. To restore one, `gunzip -c` it over
