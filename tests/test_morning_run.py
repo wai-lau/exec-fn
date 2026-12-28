@@ -6,7 +6,7 @@ import gzip
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,6 +19,7 @@ import cron_health  # noqa: E402
 import gcal  # noqa: E402
 import helpers  # noqa: E402
 import morning  # noqa: E402
+import nudge  # noqa: E402
 import recalibration  # noqa: E402
 
 
@@ -118,3 +119,86 @@ def test_failed_backup_is_reported_and_deletes_nothing(data_dir, monkeypatch):
 def test_run_leaves_no_heartbeat_file(data_dir):
     morning.build_morning()
     assert list(data_dir.glob("moltbook-heartbeat*")) == []
+
+
+def test_every_step_of_the_night_runs_and_the_board_is_saved(data_dir, monkeypatch):
+    ran = {}
+    monkeypatch.setattr(morning, "_morning_retrospective",
+                        lambda log, path: ran.update(retro=(log, path)))
+    monkeypatch.setattr(morning, "_purge_stale_notes", lambda path: ran.update(stale=path))
+    monkeypatch.setattr(recalibration, "recalibrate", lambda log: ran.update(recalibrate=log))
+    monkeypatch.setattr(gcal, "import_gcal_cards", lambda **kw: ran.update(gcal=kw))
+    monkeypatch.setattr(cron_health, "overnight_failures", lambda day: ran.update(cron=day) or [])
+    log = [{"title": "one"}]
+    (data_dir / "activity_log.json").write_text(json.dumps(log))
+    (data_dir / "exec_todos.json").write_text(json.dumps(
+        {"items": [{"text": "old", "done": True}, {"text": "open", "done": False}]}))
+    today = helpers._now_et().date()
+    yesterday = (today - timedelta(days=1)).isoformat()
+    (data_dir / "rd.json").write_text(json.dumps({"columns": [], "cards": [
+        {"id": "a", "title": "A", "column": "hq", "size": "small", "estimated_time": 30,
+         "scheduled_day": yesterday, "due_date": yesterday}]}))
+    assert "errors" not in morning.build_morning()
+    profile = data_dir / "profile.json"
+    assert ran == {"retro": (log, profile), "stale": profile, "recalibrate": log,
+                   "gcal": {"days_ahead": 14}, "cron": today - timedelta(days=1)}
+    todos = json.loads((data_dir / "exec_todos.json").read_text())["items"]
+    assert todos == [{"text": "open", "done": False}]
+    [card] = json.loads((data_dir / "rd.json").read_text())["cards"]
+    assert card["scheduled_day"] == today.isoformat()
+    assert isinstance(card["dir_start_min"], int), "a card carried over gets a place on the day"
+
+
+def test_merged_notes_are_kept(data_dir, monkeypatch):
+    monkeypatch.setattr(morning, "_dedupe_context", lambda notes: notes[:1])
+    morning.build_morning()
+    notes = json.loads((data_dir / "profile.json").read_text())["notes"]
+    assert [n["note"] for n in notes] == ["a"]
+
+
+def test_an_old_context_file_never_replaces_the_profile(data_dir):
+    old, profile = data_dir / "context.json", data_dir / "profile.json"
+    old.write_text(json.dumps({"notes": [{"date": "2025-01-01", "note": "old"}]}))
+    before = json.loads(profile.read_text())
+    morning.build_morning()
+    assert json.loads(profile.read_text()) == before and old.exists()
+    profile.unlink()
+    morning.build_morning()
+    assert json.loads(profile.read_text())["notes"][0]["note"] == "old" and not old.exists()
+
+
+def test_a_month_of_cron_output_is_kept(data_dir):
+    folder = data_dir / "cron"
+    folder.mkdir()
+    for days in (0, 29, 32, 90):
+        (folder / f"{date.today() - timedelta(days=days)}__job.log").write_text("x")
+    (folder / "notes.log").write_text("x")
+    morning.build_morning()
+    kept = {p.name for p in folder.iterdir()}
+    assert kept == {"notes.log", *(f"{date.today() - timedelta(days=d)}__job.log" for d in (0, 29))}
+
+
+def test_only_what_was_carried_over_or_has_no_place_is_laid_out_again(data_dir):
+    today = helpers._now_et().date()
+    day, before, after = ((today + timedelta(days=d)).isoformat() for d in (0, -1, 1))
+
+    def card(card_id, column="hq", **fields):
+        return {"id": card_id, "title": card_id, "column": column, "size": "small",
+                "estimated_time": 30, **fields}
+    asked = {**nudge.default_nudge_state(), "stage": "nudging", "awaiting_reply": True,
+             "last_nudge_text": "how is it going?"}
+    (data_dir / "rd.json").write_text(json.dumps({"columns": [], "cards": [
+        card("placed", scheduled_day=day, dir_start_min=1200),
+        card("unplaced", scheduled_day=day),
+        card("carried", scheduled_day=before, dir_start_min=1230, nudge=asked),
+        card("tomorrow", scheduled_day=after, dir_start_min=900),
+        card("done", "archives", scheduled_day=before, dir_start_min=800)]}))
+    morning.build_morning()
+    cards = {c["id"]: c for c in json.loads((data_dir / "rd.json").read_text())["cards"]}
+    assert cards["placed"]["dir_start_min"] == 1200
+    assert isinstance(cards["unplaced"]["dir_start_min"], int)
+    assert cards["carried"]["scheduled_day"] == day and cards["carried"]["dir_start_min"] != 1230
+    assert cards["tomorrow"]["scheduled_day"] == after and cards["tomorrow"]["dir_start_min"] == 900
+    assert cards["done"]["scheduled_day"] == before and cards["done"]["dir_start_min"] == 800
+    assert cards["carried"]["nudge"]["awaiting_reply"] is False
+    assert cards["carried"]["nudge"]["last_nudge_text"] == ""
