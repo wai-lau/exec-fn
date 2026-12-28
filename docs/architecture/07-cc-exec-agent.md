@@ -82,7 +82,13 @@ The agent IS Exec. The sidecar assembles the system prompt (claude-box S-9: Exec
 
 1. **Exec's static prompt** — `chat._CHAT_STATIC_PREFIX`, served at `/api/exec/prompt`. One source for every surface. Its `LENGTH` rule: a confirmation, yes/no or single fact gets one line; one action gets one line; only an open question earns more.
 2. **The board rides in the message, not the prompt**, so the system prompt stays byte-stable (cacheable). `/api/cc/query` prepends `exec_context.wrap()`: an `<exec-context>…</exec-context>` block holding `chat._turn_context("planning")` (today, activity log, selected tasks, ideas pool, 7-day schedule, known context, open nudges) plus the last `RECENT_PUSHES` = 5 nudges/monitor comments (`exec_panel.recent_pushes`; they live only in chat.json, which the agent never reads, so without it a reply to a comment answers something Exec never said). The sidecar treats the block on the LATEST message as authoritative and strips it from history/title/archive. **The tag is a contract**: `exec_context.OPEN/CLOSE` ↔ `CONTEXT_BLOCK` in `claude-box/exec-tools.mjs`, pinned by `tests/test_exec_context.py`. The block is re-sent on every user turn and stays in the stored transcript (the sidecar strips it for display).
-3. **Board scope** (`api/exec_board.py`, both paths): EVERY rd + hq card, plus archives/exile cards whose latest logged move there is within 7 days and which are still in that column. Cards carry no move time, so the window is read from `activity_log.json` + the dated `activity_log_YYYYMMDD.json` rotations, matched by id (title fallback).
+3. **Board scope** (`api/exec_board.py`, both paths): EVERY rd + hq card, plus archives/exile
+   cards whose latest logged move there is within 7 days and which are still in that column. Cards
+   carry no move time, so the window is read from `activity_log.json` + the dated
+   `activity_log_YYYYMMDD.json` rotations, matched by id (title fallback). The 7-day schedule
+   under it (`week_schedule`) lists rd + hq cards only and starts at the day that turns over at
+   4:30; until 2026-12-28 it also listed finished cards, which keep their day, and after midnight
+   it left out the day still running.
 
 ### 7f. The Exec panel on the sidecar
 

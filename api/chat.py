@@ -1,5 +1,5 @@
 from chat_actions import _actions_taken_block
-from exec_board import board_sections
+from exec_board import board_sections, week_schedule
 from helpers import _load_json, _load_rd, _now_et, get_rd_log, _parse_json
 from owner_note import identity_line
 
@@ -241,15 +241,6 @@ def _turn_context(stage: str = "planning", actions: list | None = None) -> str:
         for e in reversed(rd_log_entries)
     ) or "None."
 
-    from datetime import date, timedelta
-    week_days = [(date.today() + timedelta(days=i)).isoformat() for i in range(7)]
-    scheduled_cards = [c for c in cards if c.get("scheduled_day") in week_days]
-    scheduled_text = "\n".join(
-        f"- {c.get('scheduled_day')}{' ' + c['scheduled_time'] if c.get('scheduled_time') else ''}"
-        f" id:{c['id']} [{c.get('size','idea')}] {c['title']}"
-        for c in sorted(scheduled_cards, key=lambda x: x.get("scheduled_day", ""))
-    ) or "None."
-
     stage_instructions = {
         "planning": (
             "Help Wai select tasks for today from the ideas pool or confirm existing selected tasks. "
@@ -274,7 +265,7 @@ def _turn_context(stage: str = "planning", actions: list | None = None) -> str:
         f"INSTRUCTION: {stage_instructions.get(stage, stage_instructions['planning'])}\n\n"
         f"ACTIVITY LOG (today):\n{rd_log_text}\n\n"
         f"{board_sections(cards)}\n\n"
-        f"7-DAY SCHEDULE (scheduled_day assignments this week):\n{scheduled_text}\n\n"
+        f"7-DAY SCHEDULE (scheduled_day assignments this week):\n{week_schedule(cards)}\n\n"
         f"KNOWN CONTEXT:\n{ctx_text}"
         f"{_active_nudge_block(cards)}"
         f"{_actions_taken_block(actions)}"

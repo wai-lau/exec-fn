@@ -15,9 +15,10 @@ title.
 """
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from helpers import DATA_DIR
+from scheduler import logical_today_iso
 
 RECENT_DAYS = 7
 _DONE_COLS = ("archives", "exile")
@@ -74,6 +75,20 @@ def _recent(cards: list, moves: dict, col: str) -> list:
         if hit and hit[0] == col:
             out.append((hit[1], c))
     return [c for _, c in sorted(out, key=lambda t: t[0], reverse=True)]
+
+
+def week_schedule(cards: list) -> str:
+    """The cards planned for the next seven days, today first. The day turns over at 4:30, not
+    midnight. A finished card keeps its day as the record of when it was done: not a plan."""
+    first = date.fromisoformat(logical_today_iso())
+    week = [(first + timedelta(days=i)).isoformat() for i in range(7)]
+    planned = [c for c in cards
+               if c.get("scheduled_day") in week and c.get("column") in ("rd", "hq")]
+    return "\n".join(
+        f"- {c['scheduled_day']}{' ' + c['scheduled_time'] if c.get('scheduled_time') else ''}"
+        f" id:{c['id']} [{c.get('size', 'idea')}] {c['title']}"
+        for c in sorted(planned, key=lambda c: c["scheduled_day"])
+    ) or "None."
 
 
 def board_sections(cards: list) -> str:

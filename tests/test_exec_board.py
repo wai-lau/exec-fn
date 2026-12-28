@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 
 import exec_board  # noqa: E402
+import scheduler  # noqa: E402
 
 NOW = datetime(2026, 9, 28, 18, 0, tzinfo=timezone.utc)
 
@@ -63,3 +64,49 @@ class _Frozen(datetime):
     @classmethod
     def now(cls, tz=None):
         return NOW
+
+
+def test_the_latest_move_counts_whichever_file_it_is_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(exec_board, "DATA_DIR", tmp_path)
+
+    def move(card, col, days, **over):
+        return {"ts": _ago(days), "action": "moved", "id": card, "to_col": col, **over}
+    (tmp_path / "activity_log_20260920.json").write_text(json.dumps([    # rotated 8 days ago
+        {"action": "created", "id": "a"}, move("a", "hq", 6.9), move("late", "archives", 6.9),
+        move("old", "archives", 7.1), move("twice", "exile", 6.5)]))
+    (tmp_path / "activity_log_20260927.json").write_text("[broken")
+    (tmp_path / "activity_log_20260928.json").write_text(json.dumps([
+        move("twice", "archives", 1), move("twice", "exile", 3), move(None, "exile", 1)]))
+    (tmp_path / "activity_log_20260927_copy.json").write_text(json.dumps([
+        move("copy", "archives", 1)]))
+    (tmp_path / "activity_log.json").write_text(json.dumps([move("now", "exile", 0)]))
+    assert exec_board.recent_moves(NOW) == {
+        "late": ("archives", _ago(6.9)), "twice": ("archives", _ago(1)), "now": ("exile", _ago(0))}
+
+
+def test_finished_cards_come_newest_first():
+    moves = {"card-1": ("archives", "2026-09-26"), "card-2": ("archives", "2026-09-28"),
+             "card-3": ("exile", "2026-09-28")}
+    cards = [_card(i, "archives") for i in (1, 2, 3)]
+    assert [c["id"] for c in exec_board._recent(cards, moves, "archives")] == ["card-2", "card-1"]
+
+
+def _planned(i, day, col="hq", **over):
+    return {**_card(i, col), "scheduled_day": day, **over}
+
+
+def test_the_week_lists_what_is_planned_and_not_what_is_done(monkeypatch):
+    monkeypatch.setattr(exec_board, "logical_today_iso", lambda: "2026-12-01")
+    cards = [_planned(1, "2026-12-07"), _planned(2, "2026-12-08"), _planned(3, "2026-11-30"),
+             _planned(4, "2026-12-01", scheduled_time="18:00", size="plan"),
+             _planned(5, "2026-12-01", "archives"), _planned(6, "2026-12-02", "exile"),
+             _planned(7, "2026-12-03", "rd"), _planned(8, None)]
+    assert exec_board.week_schedule(cards).splitlines() == [
+        "- 2026-12-01 18:00 id:card-4 [plan] t4", "- 2026-12-03 id:card-7 [idea] t7",
+        "- 2026-12-07 id:card-1 [idea] t1"]
+    assert exec_board.week_schedule([]) == "None."
+
+
+def test_after_midnight_the_day_still_running_is_on_the_week(monkeypatch):
+    monkeypatch.setattr(scheduler, "_now_et", lambda: datetime(2026, 12, 2, 0, 30))
+    assert "card-1" in exec_board.week_schedule([_planned(1, "2026-12-01")])
