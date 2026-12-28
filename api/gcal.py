@@ -354,9 +354,14 @@ def import_gcal_cards(days_ahead: int = 365) -> dict:
         # during the classify call).
         fresh_gcal_ids = {c["gcal_id"] for c in rd.get("cards", []) if c.get("gcal_id")}
         cards = rd.get("cards", [])
+        # A repeating card brings its own next one (helpers.recurring_clone), and every date of
+        # a series has another id: the title and the day are what show it is already here.
+        on_board = {_dedup_key(c.get("title") or "",
+                               c.get("scheduled_day") or c.get("due_date") or "") for c in cards}
         imported = 0
         for ev in classified:
-            if ev.get("skip") or ev.get("id") in fresh_gcal_ids:
+            if (ev.get("skip") or ev.get("id") in fresh_gcal_ids
+                    or _dedup_key(ev["summary"], ev.get("start") or "") in on_board):
                 continue
             notes_parts = []
             if ev.get("description"):

@@ -327,3 +327,60 @@ def test_near_days_are_named_and_far_ones_dated(world, monkeypatch):
     assert [e["date"] for e in omens["events"]] == [
         near.strftime("%A"), near.strftime("%A 9AM"), f"{far:%B} {far.day} 12PM", "soon"]
     assert json.loads((world.dir / "omens.json").read_text()) == omens
+
+
+# ── what is already on the board ─────────────────────────────────────────────
+
+@pytest.mark.parametrize("here", [
+    {"title": "gym ", "due_date": "2026-12-08T10:00"},              # the next of a repeating card
+    {"title": "Gym", "due_date": None, "scheduled_day": "2026-12-08", "column": "hq"},
+    {"title": "Gym", "due_date": "2026-12-08", "column": "archives"}])      # done ahead of time
+def test_a_date_of_a_series_already_on_the_board_is_not_added_again(world, monkeypatch, here):
+    """Each date of a series has its own id, so the id alone never matched."""
+    _no_model(monkeypatch)
+    card = {"id": "c1", "column": "rd", "gcal_id": "S_1", **here}
+    helpers._save_rd({"columns": [], "cards": [card]})
+    world.calendar(a=[[_event("S_8", "Gym", "2026-12-08T10:00:00-05:00", recurringEventId="S")]])
+    assert gcal.import_gcal_cards()["imported"] == 0
+    assert [c["id"] for c in world.cards()] == ["c1"]
+
+
+def test_the_same_title_on_another_day_or_with_no_day_is_added(world, monkeypatch):
+    _no_model(monkeypatch)
+    helpers._save_rd({"columns": [], "cards": [
+        {"id": "a", "title": "Gym", "column": "rd", "due_date": "2026-12-01"},
+        {"id": "b", "title": "Gym", "column": "rd"}, {"id": "c", "column": "rd"}]})
+    world.calendar(a=[[_event("S_8", "Gym", "2026-12-08", recurringEventId="S")]])
+    assert gcal.import_gcal_cards()["imported"] == 1
+
+
+def test_an_imported_card_keeps_its_kind_and_is_logged(world, monkeypatch):
+    def classify(events):
+        events[0].update(is_reminder=False, recur_type="week", category="Self")
+        return events
+    monkeypatch.setattr(gcal, "_haiku_classify_events", classify)
+    monkeypatch.setattr("time.time", lambda: 1_790_000_000.0)       # all in one millisecond
+    world.calendar(a=[[_event(str(i), f"e{i}", f"2026-12-0{i}") for i in (1, 2, 3)]])
+    gcal.import_gcal_cards()
+    first, second, third = world.cards()
+    kind = ("is_reminder", "recur_type", "category", "estimated_time")
+    assert [first[k] for k in kind] == [False, "week", "Self", 30]
+    assert [second[k] for k in kind] == [True, None, "Interfacing", 30]     # an FYI unless told so
+    assert len({c["id"] for c in (first, second, third)}) == 3
+    assert [c["order"] for c in (first, second, third)] == [-1, -2, -3]
+    assert [(e["action"], e["title"], e["due_date"]) for e in helpers.get_rd_log()] == [
+        ("imported", "e3", "2026-12-03"), ("imported", "e2", "2026-12-02"),
+        ("imported", "e1", "2026-12-01")]
+
+
+@pytest.mark.parametrize("read, back, ahead", [
+    (gcal.fetch_calendar_events, 5, 30), (gcal._fetch_gcal_raw_full, 0, 365)])
+def test_the_days_asked_for(world, read, back, ahead):
+    fake, asked = world.calendar(a=[[]]), {}
+    fake.list = lambda **kw: asked.update(kw) or SimpleNamespace(execute=lambda: {"items": []})
+    read()
+    now = datetime.now(timezone.utc)
+    for key, days in (("timeMin", -back), ("timeMax", ahead)):
+        off = datetime.fromisoformat(asked[key]) - (now + timedelta(days=days))
+        assert abs(off) < timedelta(minutes=5)
+    assert asked["singleEvents"] is True        # a series comes as its dates, not as one rule

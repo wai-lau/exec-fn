@@ -23,6 +23,9 @@
   `activity_log_YYYYMMDD.json` (`_rotate_activity_log`). A rename there would replace the day's
   entries, which Exec's 7-day list of finished cards reads.
 - **`gcal_import` dies a week after every grant** while the Google OAuth app's publishing status is *Testing*: Google expires its refresh tokens after 7 days, so the step answers `invalid_grant`. Seen: granted 2026-10-31/11-01, worked through 11-07, failed every morning from 11-08. `/api/gcal/auth` re-grants for one more week; the lasting fix is owner-side (Cloud Console → OAuth consent screen → *In production*, then re-grant). The morning error's fix link says both (`_morning_error_fix`).
+- **An event already on the board is not imported again**: same `gcal_id`, or same title on the
+  same day (since 2026-12-28). Each date of a series has its own id, and a repeating card makes its
+  own next one, so the id alone let the import add a second card beside it.
 - **Which calendars are read is not in the repo** (2026-12-08): the calendar ids and the ICS feed
   URLs are private, so `gcal.py` reads them from `calendars.json` in the `gcal-auth` volume
   (`/root/.config/gcal/`, beside `token.json`). Shape:
