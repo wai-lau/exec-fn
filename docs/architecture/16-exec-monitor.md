@@ -35,6 +35,8 @@ still pushed to the page. Pinned by `tests/test_chat_store.py`.
 
 Before an Anthropic call, **both** send paths (`routes_chat.api_chat`, `discord_bot.exec_reply`) run history through `chat_store.sanitize_history_for_api`: text-only, role-alternating `{role, content:<string>}`; drops `ts` (API rejects unknown keys), all monitor lines, and every prior-turn `tool_use`/`tool_result`. The fresh, correctly paired tool round is appended after. **Stripping the tool blocks is load-bearing** — an orphaned `tool_use` 400s the API (`tool_use ids … without tool_result blocks immediately after`). (The web panel no longer uses this path since phase 3; Discord and legacy `/api/chat` do.)
 
+That, and the order the stored chat keeps, are pinned by `tests/test_chat_history.py`.
+
 History: [ARCHAEOLOGY.md §16](../archaeology/16-exec-monitor.md#16-the-exec-monitor).
 
 ---
