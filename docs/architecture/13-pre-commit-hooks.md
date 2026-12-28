@@ -163,6 +163,17 @@ Separate from the git hook: these fire only when committing/editing THROUGH Clau
 
 **The trap they share, and why `cmdscan.py` exists**: a hook matching its trigger as a SUBSTRING fires on any command that merely *mentions* the phrase (a heredoc documenting the rule). `cmdscan.py` strips heredoc bodies (and quoted strings on request) so a guard matches an INVOCATION; every Bash-matching hook routes through it. It does NOT strip quotes by default — the docs guard reads `[skip-docs]` out of the quoted message.
 
+### 13i. Do the tests notice a break? (`scripts/mutation-run.py`)
+
+Run by hand, never by a hook. It breaks the Python in `api/` and noodle's in one small way at a
+time (about 3,500 breaks) and runs only the tests that reach that line; a break they all pass is
+a gap in the tests. Commands: the header of the script.
+
+- It needs no running site, so a line only the smoke tests reach is counted as never run.
+- A missed break is a hint, not a bug: many are harmless (a cache not filled, `<` against `<=`
+  on a clock). Judge each before writing a test.
+- Measured 2026-12-28 on the workstation with 4 at once: 55 s for the map, 179 breaks in 152 s.
+
 ### 13g. Size rules (what the cap enforces, how to split)
 
 No inline JS/CSS in templates (extract to `web/<page>.{js,css}`; a one-line `onclick=` stays). No
