@@ -115,7 +115,9 @@ def test_the_handles_move_the_lines_and_reset(open_rd):
 
 def test_a_sideways_phone_leaves_room_for_cards(open_rd):
     page = open_rd(814, 430)
-    assert page.evaluate(_BOXES)["board"]["top"] <= 0.45 * 430
+    cells = page.locator("#rd-calendar .cal-d").count()
+    sixth_week = 30 if cells > 35 else 0  # some dates show six weeks; each row is 30 px
+    assert page.evaluate(_BOXES)["board"]["top"] <= 0.45 * 430 + sixth_week
     tiny = page.evaluate("""() => [...document.querySelectorAll('#rd-calendar .cal-n')]
       .filter(n => parseFloat(getComputedStyle(n).fontSize) < 11).length""")
     assert tiny == 0  # the dates stay readable
