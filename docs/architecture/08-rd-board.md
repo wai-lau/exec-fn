@@ -108,7 +108,15 @@ History: [ARCHAEOLOGY.md §8](../archaeology/08-rd-board.md).
 
 ### 8i. The notes slot beside the calendar
 
-`#rd-notes` (fixed, `top: 0`, `left: 50%`, `height: calc(var(--bars-h) + var(--cal-h))`, so it runs from the top of the page to the reminders' bottom edge) holds the scratch todo list — its only home since 2026-11-20 (the Exec panel has none on any page). `exec-todos.js` builds into the slot at `DOMContentLoaded` and does nothing on a page without one. The add row leads (`order: -1`), so the list is NEWEST FIRST: a new note lands under the add row and pushes the rest down. Display order only; `exec_todos.json` keeps insertion order. The list scrolls once it is taller than the calendar. Its overrides are two-id selectors in `rd.css` because `exec-bubble.css` is injected after it.
+`#rd-notes` (fixed, `top: 0`, `left: 50%`, `height: calc(var(--bars-h) + var(--cal-h))`, so it
+runs from the top of the page to the reminders' bottom edge) holds the scratch todo list — its
+only home since 2026-11-20 (the Exec panel has none on any page). `exec-todos.js` builds into the
+slot at `DOMContentLoaded` and does nothing on a page without one. The add row leads (`order:
+-1`), so the list is NEWEST FIRST: a new note lands under the add row and pushes the rest down.
+Display order only; `exec_todos.json` keeps insertion order. The list scrolls once it is taller
+than the calendar. Its styles are `exec-todos.css`, linked by the page: in `exec-bubble.css`,
+injected later, the add row was first drawn as a bare white input. The slot's overrides are two-id
+selectors in `rd.css`.
 
 An edit that fails to save keeps the new text on the row and says so in the toast.
 

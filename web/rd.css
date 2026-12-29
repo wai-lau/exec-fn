@@ -13,7 +13,8 @@ body { overflow: hidden !important; background: transparent !important; }
    (the calendar's own --cal-h is added where needed). Each bar's height is
    measured in rd.js / rd-date.js (0 while it is hidden). */
 :root {
-  --cal-top: calc(var(--books-bar-h, 0px) + var(--date-h, 0px));
+  /* 27px: the date bar's height, until measured */
+  --cal-top: calc(var(--books-bar-h, 0px) + var(--date-h, 27px));
   --bars-h: calc(var(--cal-top) + var(--rem-bar-h, 0px));
   --rd-band-h: calc(var(--bars-h) + var(--cal-h, 0px)); /* everything above the board */
 }
@@ -99,6 +100,7 @@ body { overflow: hidden !important; background: transparent !important; }
   display: flex; gap: var(--space-px); overflow: hidden;
   background: transparent;
 }
+.rd-board:has(> .hq-loading) { visibility: hidden; }   /* nothing to see until the columns are in */
 .col-group { flex: 1; display: flex; flex-direction: column; gap: var(--space-px); min-width: 0; min-height: 0; }
 .col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: transparent; }
 .col.col-collapsed { flex: 0 0 38px; cursor: pointer; overflow: hidden; }
@@ -128,9 +130,12 @@ body { overflow: hidden !important; background: transparent !important; }
 
 /* loading, and "could not load" (boardLoadFailed, card-style.js); as in hq.css */
 .hq-loading {
+  visibility: visible;
+  animation: rd-late 0.6s step-end;   /* only a slow load says so */
   padding: var(--space-10); font-family: monospace; font-size: var(--fs-sm);
   color: hsl(var(--green-hsl) / 0.8);
 }
+@keyframes rd-late { from { visibility: hidden; } }
 
 /* nowrap keeps "R&D (86)" one line — it used to wrap (doubling the r&d header
    height) because label + search input both flex:1 and split the row 50/50 */

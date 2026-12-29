@@ -22,6 +22,9 @@
    `.exec-under-fx` opt-in the link-bubble pages passed and rd/hq did not. */
 #exec-bubble {
   position: fixed; z-index: var(--z-bubble);
+
+  /* the default corner, so it is not first drawn top left (exec-bubble-drag.js) */
+  right: 14px; bottom: calc(var(--nav-h, 56px) + 10px);
   width: 50px; height: 50px; border-radius: 50%;
   background: hsl(var(--pink-hsl) / 0.12);
   outline: 1px solid hsl(var(--pink-hsl) / 0.8);
@@ -118,55 +121,6 @@ body:has(#exec-panel.open) #exec-bubble { display: none; }
 /* The control itself is the shared one (voice-ui.css, .voice-mute); all the
    panel owns is where it sits in the composer row. */
 #exec-mute { padding-left: var(--space-2); margin-left: var(--space-2-5); }
-
-/* ── todo list (/rd's #rd-notes only; the panel has none) ───────────────── */
-#exec-todos { display: flex; flex-direction: column; min-height: 0; }
-
-#exec-todo-list {
-  flex: 0 1 auto; min-height: 0; overflow-y: auto;
-  list-style: none; margin: 0; padding: 0 var(--space-4);
-}
-#exec-todo-list::-webkit-scrollbar { width: 3px; }
-#exec-todo-list::-webkit-scrollbar-track { background: transparent; }
-#exec-todo-list::-webkit-scrollbar-thumb { background: hsl(var(--green-hsl) / 0.12); border-radius: var(--radius-pill); }
-
-.exec-todo {
-  display: flex; align-items: flex-start; gap: 0.5em;
-  padding: var(--space-0-5) 0; font-size: var(--fs-sm); line-height: var(--lh-tight);
-  color: hsl(var(--green-hsl) / 1);
-  transition: opacity 0.18s;
-}
-
-.exec-todo-box {
-  position: relative; flex-shrink: 0; cursor: pointer; user-select: none;
-  color: hsl(var(--green-hsl) / 0.45); transition: color 0.15s;
-}
-
-/* the box is one character wide: a tap area out to its neighbours, no layout change */
-.exec-todo-box::after {
-  content: ''; position: absolute;
-  inset: calc(var(--space-0-5) * -1) calc(var(--space-2) * -1);
-}
-.exec-todo-box:hover { color: hsl(var(--green-hsl) / 1); }
-.exec-todo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: text; }
-.exec-todo-text[contenteditable="true"] { outline: none; color: hsl(var(--green-hsl) / 1); }
-
-/* Checked = done for today: struck through and dimmed, cleared at 4:30. */
-.exec-todo.done .exec-todo-text { text-decoration: line-through; color: hsl(var(--green-hsl) / 0.45); cursor: default; }
-
-#exec-todo-add {
-  flex-shrink: 0; display: flex; align-items: center; gap: 0.5em;
-  font-size: var(--fs-sm); line-height: var(--lh-tight);
-  padding: var(--space-0-5) var(--space-4) var(--space-2);
-}
-
-#exec-todo-input {
-  flex: 1; min-width: 0; background: none; border: none;
-  color: hsl(var(--green-hsl) / 1); caret-color: hsl(var(--green-hsl) / 1);
-  font-family: var(--font-mono); font-weight: var(--fw-normal);
-  font-size: var(--fs-sm); padding: 0; outline: none; line-height: var(--lh-tight);
-}
-#exec-todo-input::placeholder { color: hsl(var(--green-hsl) / 0.45); }
 
 /* The bottom padding is a TAP GUARD, not rhythm: the composer's [x] (close) and
    mute are 19px targets directly under the transcript's last line, and WebKit

@@ -432,4 +432,5 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pageshow', e => { if (e.persisted) load(); });
 
 wireCalendarSwipe();
+buildCalendar();   // the month needs no cards: the board starts at its place, not at the top
 load();

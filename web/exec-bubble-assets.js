@@ -77,7 +77,7 @@ function loadStyles(cb) {
     '/chat-msg.css?v=81bdc165',
     '/voice-ui.css?v=95eee6cb',
     '/exec-term.css?v=e919bf24',
-    '/exec-bubble.css?v=12480a9f',
+    '/exec-bubble.css?v=5945f8cb',
   ];
   let left = hrefs.length;
   // One callback once BOTH have settled; a failed fetch still counts, so a CSS

@@ -11,7 +11,7 @@
 .rd-split-v, .rd-split-h { display: none; }
 
 @media (width >= 1000px), (orientation: landscape) and (width >= 640px) {
-  :root { --rd-x1: 25%; --rd-x2: 60%; --cal-top: var(--date-h, 0px); }
+  :root { --rd-x1: 25%; --rd-x2: 60%; --cal-top: var(--date-h, 27px); }
 
   .rd-reminders, .hq-books { width: var(--rd-x1); border-right-width: 5px; }
   .rd-reminders { top: var(--books-bar-h, 0); border-bottom-width: 5px; }

@@ -1,0 +1,54 @@
+/* The to-do list of /rd (exec-todos.js), linked by the page itself: in exec-bubble.css, which
+   the panel's script loads later, the list was first drawn as a bare white input. */
+
+#exec-todos { display: flex; flex-direction: column; min-height: 0; }
+
+#exec-todo-list {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto;
+  list-style: none; margin: 0; padding: 0 var(--space-4);
+}
+#exec-todo-list::-webkit-scrollbar { width: 3px; }
+#exec-todo-list::-webkit-scrollbar-track { background: transparent; }
+#exec-todo-list::-webkit-scrollbar-thumb {
+  background: hsl(var(--green-hsl) / 0.12); border-radius: var(--radius-pill);
+}
+
+.exec-todo {
+  display: flex; align-items: flex-start; gap: 0.5em;
+  padding: var(--space-0-5) 0; font-size: var(--fs-sm); line-height: var(--lh-tight);
+  color: hsl(var(--green-hsl) / 1);
+  transition: opacity 0.18s;
+}
+
+.exec-todo-box {
+  position: relative; flex-shrink: 0; cursor: pointer; user-select: none;
+  color: hsl(var(--green-hsl) / 0.45); transition: color 0.15s;
+}
+
+/* the box is one character wide: a tap area out to its neighbours, no layout change */
+.exec-todo-box::after {
+  content: ''; position: absolute;
+  inset: calc(var(--space-0-5) * -1) calc(var(--space-2) * -1);
+}
+.exec-todo-box:hover { color: hsl(var(--green-hsl) / 1); }
+.exec-todo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: text; }
+.exec-todo-text[contenteditable="true"] { outline: none; color: hsl(var(--green-hsl) / 1); }
+
+/* Checked = done for today: struck through and dimmed, cleared at 4:30. */
+.exec-todo.done .exec-todo-text {
+  text-decoration: line-through; color: hsl(var(--green-hsl) / 0.45); cursor: default;
+}
+
+#exec-todo-add {
+  flex-shrink: 0; display: flex; align-items: center; gap: 0.5em;
+  font-size: var(--fs-sm); line-height: var(--lh-tight);
+  padding: var(--space-0-5) var(--space-4) var(--space-2);
+}
+
+#exec-todo-input {
+  flex: 1; min-width: 0; background: none; border: none;
+  color: hsl(var(--green-hsl) / 1); caret-color: hsl(var(--green-hsl) / 1);
+  font-family: var(--font-mono); font-weight: var(--fw-normal);
+  font-size: var(--fs-sm); padding: 0; outline: none; line-height: var(--lh-tight);
+}
+#exec-todo-input::placeholder { color: hsl(var(--green-hsl) / 0.45); }
