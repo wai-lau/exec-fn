@@ -27,6 +27,8 @@ def open_page(request, browser, base_url, admin_headers):
 
     def go(path, hold=None, board=None):
         page = ctx.new_page()
+        # /nightfall posts the saves it was given straight back; a look must not write
+        page.route("**/api/gamesave/*", lambda r: r.abort())
         if board is not None:
             FakeBoard(page, board)
         if hold:
