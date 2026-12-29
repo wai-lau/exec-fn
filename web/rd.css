@@ -44,6 +44,7 @@ body { overflow: hidden !important; background: transparent !important; }
   scrollbar-width: none; touch-action: pan-y; -webkit-overflow-scrolling: touch;
   background: rgba(0,0,0,0.2); border-bottom: 1px solid hsl(var(--green-hsl) / 0.12);
   font-family: var(--font-bit); font-size: var(--fs-2xs);
+  line-height: var(--lh-bit);
 }
 
 /* The 5px rule under the books is the same band that runs between the
@@ -176,7 +177,10 @@ body { overflow: hidden !important; background: transparent !important; }
 
 /* gap + wrap: on a narrow card the recur badge and the date ran into each other
    ("↺WK11/19 18:00"); now they keep a gap, and the date wraps under if need be */
-.card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--space-2); margin-top: var(--space-0-5); }
+.card-foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+  gap: 0 var(--space-2); margin-top: var(--space-0-5); line-height: var(--lh-mono);
+}
 
 /* No opacity of its own: it already takes the card's muted text colour (tc,
    inline), and stacking 0.6 on the span's 0.55 on top left black at ~26% --

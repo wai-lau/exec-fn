@@ -72,6 +72,22 @@ function rdApplySplit() {
   rdFitCalendar();
 }
 
+// Both bars show exactly BAR_ROWS chips and scroll for the rest. A fixed
+// max-height clipped a 4th chip part-way (books and reminders differ in chip
+// height), so the cap is measured: the 4th chip's top edge, relative to the
+// bar's content box, plus the borders when the page's reset makes it border-box.
+const BAR_ROWS = 3;
+function _capBar(bar) {
+  bar.style.maxHeight = 'none';
+  const next = bar.children[BAR_ROWS];
+  if (!next) return;
+  const cs = getComputedStyle(bar);
+  const rows = next.getBoundingClientRect().top - bar.getBoundingClientRect().top - bar.clientTop;
+  const borders = cs.boxSizing === 'border-box'
+    ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) : 0;
+  bar.style.maxHeight = (rows + borders) + 'px';
+}
+
 // The band's height: the one set by hand, else the tallest column's own, less on
 // a short window so the cards keep the most of it. The left column is measured
 // with its fill off, so the band can shrink again. True = the calendar's rows

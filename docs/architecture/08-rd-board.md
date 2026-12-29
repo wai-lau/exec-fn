@@ -96,7 +96,12 @@ date, 404 unknown card. Pushes `{cards_changed}` so an open /hq refetches.
 
 `--cal-h` rides in `.rd-board`'s top inset with `--bars-h` (= `--books-bar-h` + `--rem-bar-h` + `--date-h`); a **`ResizeObserver`** keeps them live (`rd.js`; `rd-date.js` for its own bar), because no resize event fires when the bit webfont reflows the chips (same idiom as `--nav-h`). `/rd`'s `.card.plain` opaque `color-mix` fill stays (matching `/hq`) so nothing behind the board bleeds through a card.
 
-**Each bar shows exactly 3 chips and scrolls for the rest**: `_capBar` (`rd.js`) sets `max-height` to the 4th chip's top edge, measured, because a fixed height clipped a 4th chip part-way. **The date bar** (`#rd-date`, `web/rd-date.js`) sits under the books, right over the calendar: today in English, bold, centred, equal padding on a one-unit line box (ink measured 11/10 device px above/below at 3x). It takes the longest of three formats that fits (`Thursday, November 19` → `Thu, November 19` → `Thu, Nov 19`) and turns over at midnight.
+**Each bar shows exactly 3 chips and scrolls for the rest**: `_capBar` (`rd-split.js`) sets
+`max-height` to the 4th chip's top edge, measured, because a fixed height clipped a 4th chip
+part-way. **The date bar** (`#rd-date`, `web/rd-date.js`) sits under the books, right over the
+calendar: today in English, bold, centred, equal padding on a one-unit line box (ink measured
+11/10 device px above/below at 3x). It takes the longest of three formats that fits (`Thursday,
+November 19` → `Thu, November 19` → `Thu, Nov 19`) and turns over at midnight.
 
 ### 8h. The `+N` overflow needs a host, and the bar can be empty
 

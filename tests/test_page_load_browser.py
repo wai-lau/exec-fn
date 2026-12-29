@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 
-from fake_board import FakeBoard  # noqa: E402
+from fake_board import FakeBoard, card  # noqa: E402
 
 pytestmark = pytest.mark.browser
 
@@ -76,6 +76,41 @@ def test_the_month_stands_and_the_board_waits_until_the_cards_are_in(open_page):
     ready.wait_for_selector("#board .col")
     assert held.evaluate(_BOX, "#rd-calendar") == ready.evaluate(_BOX, "#rd-calendar")
     assert held.locator("#rd-calendar .cal-d").count() >= 28
+
+
+_BOOKS = [card(f"b{i}", is_book=True, current_page=5, total_pages=50) for i in range(3)]
+
+
+@pytest.mark.parametrize("open_page", [(390, 844, True), (1096, 481, False)], indirect=True)
+def test_the_books_have_their_room_before_the_cards_are_in(open_page):
+    """From the second visit on: the first one leaves the bar's height for it."""
+    ready = open_page("/rd", board=_BOOKS)
+    ready.wait_for_selector("#books-bar .book-item")
+    held = open_page("/rd", hold=r"/api/rd(\?|$)")
+    for part in ("#books-bar", "#rd-date", "#rd-calendar", "#rd-calendar .today"):
+        assert held.evaluate(_BOX, part) == ready.evaluate(_BOX, part), part
+    early = open_page("/rd", hold=r"/(rd|rd-split|rd-calendar)\.js")
+    assert early.evaluate(_BOX, "#rd-date") == ready.evaluate(_BOX, "#rd-date")
+
+
+def test_the_books_room_goes_when_the_last_book_does(open_page):
+    open_page("/rd", board=_BOOKS).wait_for_selector("#books-bar .book-item")
+    page = open_page("/rd", board=[card("a")])
+    page.wait_for_selector("#board .card")
+    assert page.evaluate(_BOX, "#books-bar")[3] == 0
+    assert page.evaluate(_BOX, "#rd-date")[1] == 0
+
+
+def test_cards_and_bars_keep_their_height_when_the_font_lands(open_page):
+    cards = [card("a", due_date="2030-01-02"), card("r", is_reminder=True), *_BOOKS]
+    tall = []
+    for hold in (r"/fonts/", None):
+        page = open_page("/rd", hold=hold, board=cards)
+        page.wait_for_selector("#board .card")
+        page.evaluate("document.fonts.ready.then(() => 1)")
+        tall.append([page.evaluate(_BOX, part)[3]
+                     for part in ("#board .card", ".rem-item", "#books-bar")])
+    assert tall[0] == tall[1]
 
 
 def test_the_note_field_never_shows_as_a_bare_input(open_page):

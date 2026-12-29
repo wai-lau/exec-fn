@@ -1,4 +1,4 @@
-/* global renderCard, cardDate, chipStyle, bookBarColors, boardLoadFailed, calToast */
+/* global renderCard, cardDate, chipStyle, bookBarColors, boardLoadFailed, calToast, _capBar */
 const COLS = ['rd','hq','archives','exile'];
 
 let cards = [];
@@ -103,22 +103,6 @@ function _remChipHtml(c) {
   return `<div class="rem-item" data-id="${c.id}" style="color:${color};background:${bg};border:1px solid ${border}">${title}${date}</div>`;
 }
 
-// Both bars show exactly BAR_ROWS chips and scroll for the rest. A fixed
-// max-height clipped a 4th chip part-way (books and reminders differ in chip
-// height), so the cap is measured: the 4th chip's top edge, relative to the
-// bar's content box, plus the borders when the page's reset makes it border-box.
-const BAR_ROWS = 3;
-function _capBar(bar) {
-  bar.style.maxHeight = 'none';
-  const next = bar.children[BAR_ROWS];
-  if (!next) return;
-  const cs = getComputedStyle(bar);
-  const rows = next.getBoundingClientRect().top - bar.getBoundingClientRect().top - bar.clientTop;
-  const borders = cs.boxSizing === 'border-box'
-    ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) : 0;
-  bar.style.maxHeight = (rows + borders) + 'px';
-}
-
 function _syncRemH() {
   const bar = document.getElementById('reminders-bar');
   if (!bar) return;
@@ -189,8 +173,16 @@ function _syncBooksH() {
   const bar = document.getElementById('books-bar');
   if (!bar) return;
   _capBar(bar);
-  document.documentElement.style.setProperty('--books-bar-h', bar.offsetHeight + 'px');
+  const h = bar.offsetHeight;
+  document.documentElement.style.setProperty('--books-bar-h', h + 'px');
+  if (!bar.style.minHeight) keepBooksH(h);
   if (typeof rdFitBand === 'function') rdFitBand();
+}
+
+// For the next visit: rd-books-room.js keeps this height free until the cards are in.
+function keepBooksH(h) {
+  if (!cards.length) return;
+  try { localStorage.setItem('rd.booksH', h); } catch (e) { /* private mode: one jump per visit */ }
 }
 
 // books with real progress (current_page>0 and total_pages>0) show on the bar;
@@ -206,6 +198,7 @@ function bookPartition() {
 function buildBooks() {
   const { visible, overflow } = bookPartition();
   const bar = document.getElementById('books-bar');
+  bar.style.minHeight = '';
   if (!visible.length && !overflow.length) { document.body.classList.remove('has-books'); bar.innerHTML = ''; _syncBooksH(); return; }
   document.body.classList.add('has-books');
   bar.innerHTML = visible.map(c => {

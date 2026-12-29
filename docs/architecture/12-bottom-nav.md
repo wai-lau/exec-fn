@@ -37,6 +37,12 @@ until then.
 | the bar 6px taller until the pixel font landed | the labels have a line height of their own |
 | text wrapped wider until Iosevka landed | `Mono Stand-in`: the system mono at 83% (0.6em to 0.5em a letter), Latin only |
 | the Exec button top left | its default corner is in `exec-bubble.css` |
+| `/rd`: date and month at the top, then under the books bar | the bar starts at last visit's height (`rd-books-room.js`, `localStorage` `rd.booksH`) |
+| `/rd` on a desktop: calendar rows 46px, then 29 | `rd-split.js` loads before `rd.js`, so the first month drawn is already fitted |
+| `/rd`: cards 4px taller once Iosevka landed | the card's foot and the bars' chips have a line height of their own |
+
+A browser's first visit to `/rd` has no height to go by, and a visit with another number of books
+has the wrong one: the date and month still move once then.
 
 `/rd` draws its month before the cards arrive and shows the board only with its columns (§8i);
 `/debug` shows its later headings once everything is in.
