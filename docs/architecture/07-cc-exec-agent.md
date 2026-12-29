@@ -99,8 +99,9 @@ The panel on `/rd` + `/hq` (`web/exec-bubble.js`) POSTs `{prompt}` — Wai's wor
 - **A file named on a card is never opened** (2026-12-29). The agent's program reads `@path` in a
   message by itself: no tool, no gate, outside the sandbox too. The board block holds text other
   people can write (an invite becomes a card), so `exec_context.wrap` breaks every `@name` in it
-  into `@ name`; Wai's own words stay as typed. The titler has the reading switched off
-  (`claude-box/title-gen.mjs`). No stored conversation or card had ever used it.
+  into `@ name`. In Wai's own words the sidecar breaks only paths outside the sandbox
+  (`homeAt`, claude-box S-17), since pasted text can hold one. The titler has the reading
+  switched off (`claude-box/title-gen.mjs`). No stored conversation or card had ever used it.
 - **The Pi away from home has its own two paths** (`/api/cc/away/query`, `/api/cc/away/warm`,
   2026-12-29): its turns are limited to the card tools and web search (claude-box S-17).
   `exec_context.wrap(limited=True)` marks the message `TYPED ON THE PI AWAY FROM HOME` for good and

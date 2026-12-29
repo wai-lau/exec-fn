@@ -38,7 +38,8 @@ def system_prompt() -> str:
 # "@path" in a message makes the CLI read that file into the turn: by itself, outside the sandbox
 # too, whatever tools the turn has (measured 2026-12-29, SDK 0.3.265). Other people can write what
 # stands on a card (a calendar invite becomes one), so in the block no "@name" survives but the
-# one inside an address (a@b). Wai's own words stay as typed.
+# one inside an address (a@b). Wai's own words are the sidecar's to check
+# (claude-box/limited.mjs, homeAt).
 _AT = re.compile(r"(?<!\w)@(?=\S)|@(?=[^\w\s])")
 
 
