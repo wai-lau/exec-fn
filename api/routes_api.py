@@ -328,7 +328,8 @@ async def monitor_flush():
 @protected.get("/api/hq")
 def api_hq_get(start: str = ""):
     from hq import get_week_data
-    return get_week_data(start or None)
+    from nudge_next import next_nudge
+    return {**get_week_data(start or None), "next_nudge": next_nudge()}
 
 
 @protected.patch("/api/hq")

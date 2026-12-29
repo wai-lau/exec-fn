@@ -47,7 +47,8 @@ Every API route, one line each. Indexed from CLAUDE.md and
 - GET `/api/gcal/callback`: Receive OAuth code, save token (public; constant-time state check)
 - POST `/api/gcal/import_cards`: One-time import of GCal events as rd.json cards
 - GET `/api/hq`: 7-day week data starting from `?start=YYYY-MM-DD` (defaults to logical-today):
-  scheduled cards + unscheduled hq cards
+  scheduled cards + unscheduled hq cards, and `next_nudge`, the time of Exec's next nudge (naive
+  Eastern ISO, or null; the same whatever `start` is; ARCHITECTURE.md §15a)
 - PATCH `/api/hq`: Bulk update `scheduled_day` and/or `order` on cards; logs `rescheduled` entries
   with `source=hq`. Cards unscheduled (null) drop back to `column=rd`.
 - GET `/api/hq/log`: Activity log filtered by source=hq
