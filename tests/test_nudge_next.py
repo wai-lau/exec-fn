@@ -38,15 +38,9 @@ def _nudged(card_id="c1", **state):
 
 
 def _morning_run(day):
-    """The board half of the 4:30 run, as build_morning does it."""
+    """The board half of the 4:30 run."""
     rd = helpers._load_rd()
-    cards = rd["cards"]
-    morning._archive_passed_no_rollover(cards, day)
-    restack = morning._roll_and_schedule(cards, day)
-    restack |= {c["id"] for c in cards
-                if scheduler.is_dir_card(c, day) and c.get("dir_start_min") is None}
-    scheduler.layout_day(cards, today_iso=day, only_ids=restack)
-    nudge_deadlines.morning_reconcile(cards, day)
+    morning.settle_day(rd["cards"], day)
     helpers._save_rd(rd)
 
 
@@ -97,7 +91,7 @@ def test_a_step_asked_about_again_keeps_its_own_time(world, clock):  # noqa: F81
     _card(column="rd"), _card(is_reminder=True), _card(is_book=True),
 ])
 def test_a_card_that_stays_silent_gives_no_time(world, clock, card):  # noqa: F811
-    world.put(card)
+    world.put({**card, "no_rollover": True})        # else it comes back tomorrow
     assert nudge_next.next_nudge() is None
 
 
@@ -109,13 +103,13 @@ def test_a_due_card_goes_out_now_or_when_its_wait_ends(world, clock, monkeypatch
     assert nudge_next.next_nudge() == f"{DAY}T09:05:00"
 
 
-def test_a_time_after_the_morning_run_is_not_promised(world, clock):  # noqa: F811
+def test_a_time_after_the_morning_run_gives_way_to_the_new_day(world, clock):  # noqa: F811
     clock(f"{NEXT}T02:00:00")       # still DAY until 4:30
     world.put(_nudged(stage="nudging", last_nudge_at=f"{NEXT}T01:00:00",
                       next_nudge_at=f"{NEXT}T04:29:00"))
     assert nudge_next.next_nudge() == f"{NEXT}T04:29:00"
     world.edit(lambda c: c["nudge"].update(next_nudge_at=f"{NEXT}T04:30:00"))
-    assert nudge_next.next_nudge() is None      # the card rolls over: its new time is open
+    assert nudge_next.next_nudge() == f"{NEXT}T10:00:00"    # rolled over, first in the stack
 
 
 # ── a later day ──────────────────────────────────────────────────────────────
@@ -126,68 +120,58 @@ def _on(day, card_id="fixed", at="12:30", **over):
     return c
 
 
-@pytest.mark.parametrize("at, prep, said", [
-    ("12:30", 0, "12:30:00"), ("12:30", 30, "12:00:00"), ("04:40", 30, "04:30:00")])
-def test_a_fixed_card_on_a_later_day_is_promised_and_kept(
-        world, clock, at, prep, said):  # noqa: F811
-    c = _on(NEXT, at=at, prep_time=prep)
-    if prep:
-        for nd in c["nudge"]["graph"]["nodes"]:
-            nd["est_min"] = 10
-    world.put(c)
-    assert nudge_next.next_nudge() == f"{NEXT}T{said}"
-    clock(f"{NEXT}T04:30:00")
-    _morning_run(NEXT)
-    if said == "04:30:00":
-        assert world.tick()["fired"] == ["fixed"]
-    else:
-        _loop_keeps(world, clock, f"{NEXT}T{said}")
-
-
 def _slotless(day, **over):
     c = _card("open", scheduled_day=day, **over)
     c.pop("dir_start_min")
     return c
 
 
-def test_steps_longer_than_the_card_never_start_before_the_day_does(world, clock):  # noqa: F811
-    c = _on(NEXT, at="05:00")
-    c["nudge"]["graph"]["nodes"][1]["est_min"] = 90
-    world.put(c)
-    assert nudge_next.next_nudge() == f"{NEXT}T04:30:00"
+def _asked(**over):
+    """A card of today that was asked about and not answered."""
+    return {**_nudged("open", stage="awaiting", awaiting_reply=True,
+                      last_nudge_at=f"{DAY}T08:00:00"), **over}
 
 
-def test_an_unfinished_card_of_today_is_not_promised_for_tomorrow(world, clock):  # noqa: F811
-    world.put(_on(DAY, nudge={**_card()["nudge"], "stage": "awaiting", "awaiting_reply": True}))
-    assert nudge_next.next_nudge() is None      # she may finish it tonight
+def _long_steps(card):
+    card["nudge"]["graph"]["nodes"][1]["est_min"] = 90
+    return card
 
 
-@pytest.mark.parametrize("other", [
-    _slotless(NEXT),                                                    # stacks from 10:00
-    _nudged("open", stage="awaiting", awaiting_reply=True),             # rolls over to NEXT
-    {**_nudged("open", stage="awaiting", awaiting_reply=True), "dir_start_min": 1200},
-    _slotless(None, column="rd", due_date=NEXT),                        # joins the board at 4:30
-    _on(NEXT, "open", "15:00", nudge=None),                             # has no plan yet
+@pytest.mark.parametrize("cards, said", [
+    ([_on(NEXT)], f"{NEXT}T12:30:00"),
+    ([_on(AFTER)], f"{AFTER}T12:30:00"),
+    ([_on("2026-12-07")], "2026-12-07T12:30:00"),
+    ([_on(NEXT, at="01:00")], f"{AFTER}T01:00:00"),                     # past midnight
+    ([_long_steps(_on(NEXT, at="05:00"))], f"{NEXT}T04:30:00"),         # never before 4:30
+    ([_on(NEXT), _slotless(NEXT)], f"{NEXT}T10:00:00"),                 # stacks from 10:00
+    ([_on(NEXT, at="09:00"), _slotless(NEXT)], f"{NEXT}T09:00:00"),
+    ([_on(NEXT, at="09:30"), _slotless(AFTER)], f"{NEXT}T09:30:00"),
+    ([_on(NEXT), _asked(dir_start_min=1200)], f"{NEXT}T10:00:00"),      # rolls over
+    ([_on(NEXT), _asked(no_rollover=True)], f"{NEXT}T12:30:00"),        # does not
+    ([_on(NEXT), _nudged("open", stage="resolved")], f"{NEXT}T12:30:00"),
+    ([_on(NEXT), _slotless(None)], f"{NEXT}T12:30:00"),
 ])
-def test_no_promise_when_another_card_could_come_first(world, clock, other):  # noqa: F811
-    world.put(_on(NEXT), other)
-    assert nudge_next.next_nudge() is None
+def test_a_later_day_is_what_the_morning_run_and_the_loop_will_do(
+        world, clock, cards, said):  # noqa: F811
+    world.put(*cards)
+    assert nudge_next.next_nudge() == said
+    day = NEXT
+    while f"{day}T04:30:00" <= said:    # the real thing, a run a day, a look every five minutes
+        now = datetime.fromisoformat(f"{day}T04:30:00")
+        clock(now.isoformat())
+        _morning_run(day)
+        day = (now + timedelta(days=1)).date().isoformat()
+        while now.isoformat() < min(said, f"{day}T04:30:00"):
+            clock(now.isoformat())
+            assert world.tick()["fired"] == []
+            now += timedelta(minutes=5)
+    clock(said)
+    assert len(world.tick()["fired"]) == 1
 
 
-@pytest.mark.parametrize("other", [
-    _slotless(AFTER), _on(NEXT, "open", "15:00"),
-    _nudged("open", stage="resolved"),
-    {**_nudged("open", stage="awaiting", awaiting_reply=True), "no_rollover": True},
-    _slotless(None),
-])
-def test_a_card_that_cannot_come_first_does_not_hide_the_time(world, clock, other):  # noqa: F811
-    world.put(_on(NEXT), other)
+def test_a_card_with_no_plan_yet_is_not_counted(world, clock):  # noqa: F811
+    world.put(_on(NEXT), _on(NEXT, "open", "09:00", nudge=None))
     assert nudge_next.next_nudge() == f"{NEXT}T12:30:00"
-
-
-def test_a_fixed_card_before_the_stack_is_promised_beside_open_ones(world, clock):  # noqa: F811
-    world.put(_on(NEXT, at="09:00"), _slotless(NEXT))
-    assert nudge_next.next_nudge() == f"{NEXT}T09:00:00"
 
 
 # ── the route ────────────────────────────────────────────────────────────────

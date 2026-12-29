@@ -272,6 +272,22 @@ def _import_calendar() -> None:
         raise RuntimeError(f"could not read {', '.join(unread)}; the other calendars came in")
 
 
+def settle_day(cards: list, today_iso: str) -> list:
+    """The board's part of the 4:30 run, in place: passed fixed cards are archived, the rest
+    rolls over and gets its slot, the nudges are re-timed. Returns the log entries of the
+    archived cards. nudge_next.py runs it on a copy to see when the next nudge will come."""
+    from scheduler import layout_day, is_dir_card, AUTOSTACK_ANCHOR
+    from nudge_deadlines import morning_reconcile
+    auto_archived = _archive_passed_no_rollover(cards, today_iso)
+    restack = _roll_and_schedule(cards, today_iso)
+    # Restack carryover + any today card missing a position; preserve pre-placed today cards.
+    restack |= {c["id"] for c in cards
+                if is_dir_card(c, today_iso) and c.get("dir_start_min") is None}
+    layout_day(cards, anchor_min=AUTOSTACK_ANCHOR, today_iso=today_iso, only_ids=restack)
+    morning_reconcile(cards, today_iso)
+    return auto_archived
+
+
 def build_morning() -> dict:
     chat_path = DATA_DIR / "chat.json"
     profile_path = DATA_DIR / "profile.json"
@@ -296,20 +312,13 @@ def build_morning() -> dict:
     _rotate_activity_log(_RD_LOG)
 
     from helpers import _load_rd, _save_rd, _RD_LOCK
-    from scheduler import layout_day, is_dir_card, AUTOSTACK_ANCHOR
     today_iso = _now_et().strftime("%Y-%m-%d")
     # Locked whole cycle — the nudge loop's 30s tick runs on parallel threads
     # even at 4:30 AM; an unlocked save could drop its changes (or vice versa).
     with _RD_LOCK:
         rd = _load_rd()
         cards = rd.get("cards", [])
-        auto_archived = _archive_passed_no_rollover(cards, today_iso)
-        restack = _roll_and_schedule(cards, today_iso)
-        # Restack carryover + any today card missing a position; preserve pre-placed today cards.
-        restack |= {c["id"] for c in cards if is_dir_card(c, today_iso) and c.get("dir_start_min") is None}
-        layout_day(cards, anchor_min=AUTOSTACK_ANCHOR, today_iso=today_iso, only_ids=restack)
-        from nudge_deadlines import morning_reconcile
-        morning_reconcile(cards, today_iso)
+        auto_archived = settle_day(cards, today_iso)
         _save_rd(rd)
     if auto_archived:
         # actor=morning: the monitor must not congratulate Wai on moves she

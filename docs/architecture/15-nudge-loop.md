@@ -19,11 +19,11 @@ An in-process asyncio loop (`_run_nudge_loop`, `nudge_loop.py`; lifespan-started
 - **Failure backoff**: an exception in any of the three passes sets a 300s per-card in-memory retry delay (`_NUDGE_FAIL_BACKOFF_SEC`); `_nudges_inflight` prevents a double run.
 - **Tick order**: triage pass, plan pass, fire pass (diagram). Every `rd.json` read-modify-write holds `_RD_LOCK`, never across the LLM call (reload + re-check after it).
 - **`next_nudge` in `GET /api/hq`** (`nudge_next.py`, 2026-12-29, for the wall screen): when the
-  next nudge goes out. It runs the scan above on a private copy and saves nothing; a due card in
-  failure backoff counts when its wait ends. With none left before 4:30 it gives a later day's
-  first nudge only if that is firm: a planned card with a fixed slot, and no card with an open
-  time (no clock time, no plan yet, or rolled over by the 4:30 run) that could come sooner.
-  Otherwise null. Pinned by `tests/test_nudge_next.py`.
+  next nudge goes out, date and time. It runs the scan above on a private copy and saves nothing;
+  a due card in failure backoff counts when its wait ends. With none left before 4:30 it plays the
+  4:30 run (`morning.settle_day`) on the copy, day by day through the 7-day window, and scans
+  again: what comes if the board stays as it is. A card with no plan yet is not counted. Pinned
+  by `tests/test_nudge_next.py`, which holds each answer against the real loop.
 
 **`card["nudge"]` fields** (`default_nudge_state`, lazy, absent on most cards):
 
