@@ -89,6 +89,8 @@ def test_a_step_asked_about_again_keeps_its_own_time(world, clock):  # noqa: F81
 
 @pytest.mark.parametrize("card", [
     _nudged(stage="awaiting", awaiting_reply=True, last_nudge_at=f"{DAY}T08:00:00"),
+    _nudged(stage="awaiting", awaiting_reply=True, last_nudge_at=f"{DAY}T08:00:00",
+            next_nudge_at=f"{DAY}T10:00:00"),
     _nudged(stage="resolved", next_nudge_at=f"{DAY}T10:00:00"),
     _nudged(stage="consequences"),
     _card(steps=()),
@@ -148,9 +150,22 @@ def _slotless(day, **over):
     return c
 
 
+def test_steps_longer_than_the_card_never_start_before_the_day_does(world, clock):  # noqa: F811
+    c = _on(NEXT, at="05:00")
+    c["nudge"]["graph"]["nodes"][1]["est_min"] = 90
+    world.put(c)
+    assert nudge_next.next_nudge() == f"{NEXT}T04:30:00"
+
+
+def test_an_unfinished_card_of_today_is_not_promised_for_tomorrow(world, clock):  # noqa: F811
+    world.put(_on(DAY, nudge={**_card()["nudge"], "stage": "awaiting", "awaiting_reply": True}))
+    assert nudge_next.next_nudge() is None      # she may finish it tonight
+
+
 @pytest.mark.parametrize("other", [
     _slotless(NEXT),                                                    # stacks from 10:00
     _nudged("open", stage="awaiting", awaiting_reply=True),             # rolls over to NEXT
+    {**_nudged("open", stage="awaiting", awaiting_reply=True), "dir_start_min": 1200},
     _slotless(None, column="rd", due_date=NEXT),                        # joins the board at 4:30
     _on(NEXT, "open", "15:00", nudge=None),                             # has no plan yet
 ])

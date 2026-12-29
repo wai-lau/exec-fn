@@ -55,11 +55,10 @@ def _later_time(card: dict) -> tuple[datetime | None, bool]:
 
 def _first_firm(cards: list, today: str) -> datetime | None:
     """The first nudge after today, None when a card with an open time could come first."""
-    from morning import _archive_passed_no_rollover, _roll_and_schedule
+    from morning import _roll_and_schedule
     tomorrow = (datetime.fromisoformat(today) + timedelta(days=1)).date().isoformat()
     # Only a card already on its later day is firm: one the morning run moves may be done by then.
     settled = {c["id"] for c in cards if (c.get("scheduled_day") or "") >= tomorrow}
-    _archive_passed_no_rollover(cards, tomorrow)
     for card_id in _roll_and_schedule(cards, tomorrow):
         helpers._find_card({"cards": cards}, card_id).pop("dir_start_min", None)   # restacked
     firm, open_times = [], []
