@@ -20,14 +20,15 @@ _BOX = """s => { const r = document.querySelector(s).getBoundingClientRect();
 
 
 @pytest.fixture
-def open_page(browser, base_url, admin_headers):
-    ctx = browser.new_context(extra_http_headers=admin_headers, has_touch=True,
-                              viewport={"width": 390, "height": 844})
+def open_page(request, browser, base_url, admin_headers):
+    wide, tall, touch = getattr(request, "param", (390, 844, True))
+    ctx = browser.new_context(extra_http_headers=admin_headers, has_touch=touch,
+                              viewport={"width": wide, "height": tall})
 
-    def go(path, hold=None, board=False):
+    def go(path, hold=None, board=None):
         page = ctx.new_page()
-        if board:
-            FakeBoard(page, [])
+        if board is not None:
+            FakeBoard(page, board)
         if hold:
             page.route(re.compile(hold), lambda r: r.abort())
         page.goto(f"{base_url}{path}", wait_until="load")
@@ -41,8 +42,11 @@ def test_the_nav_bar_has_its_height_before_its_font(open_page):
     assert open_page("/debug", hold=r"/fonts/").evaluate(_BOX, ".exec-nav") == with_font
 
 
-def test_a_page_keeps_the_bar_free_before_the_script_measures_it(open_page):
-    page = open_page("/debug")
+@pytest.mark.parametrize("path", ["/debug", "/nightfall"])
+@pytest.mark.parametrize("open_page", [(390, 844, True), (390, 844, False), (844, 390, True),
+                                       (1096, 481, False)], indirect=True)
+def test_a_page_keeps_the_bar_free_before_the_script_measures_it(open_page, path):
+    page = open_page(path)
     bar = page.evaluate(_BOX, ".exec-nav")[3]
     page.evaluate("document.documentElement.style.removeProperty('--nav-h')")
     assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--nav-h')"
@@ -68,14 +72,14 @@ def test_lines_wrap_the_same_before_the_font(open_page):
 
 def test_the_month_stands_and_the_board_waits_until_the_cards_are_in(open_page):
     held = open_page("/rd", hold=r"/api/rd(\?|$)")
-    ready = open_page("/rd", board=True)
+    ready = open_page("/rd", board=[])
     ready.wait_for_selector("#board .col")
     assert held.evaluate(_BOX, "#rd-calendar") == ready.evaluate(_BOX, "#rd-calendar")
     assert held.locator("#rd-calendar .cal-d").count() >= 28
 
 
 def test_the_note_field_never_shows_as_a_bare_input(open_page):
-    page = open_page("/rd", hold=r"/exec-bubble\.css", board=True)
+    page = open_page("/rd", hold=r"/exec-bubble\.css", board=[])
     page.wait_for_selector("#exec-todo-input")
     assert page.evaluate("""(() => { const s = getComputedStyle(
         document.getElementById('exec-todo-input'));

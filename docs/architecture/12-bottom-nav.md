@@ -33,7 +33,7 @@ until then.
 | What was drawn first | Now |
 |---|---|
 | the bar as one lone icon (`--per-row` came from its script) | `--per-row` is in the markup; the bar shows once its script follows it (`:has(+ script)`) |
-| pages kept 56px free for the bar, then 113 | `html.has-nav` sets a phone's `--nav-h` to 114px in CSS |
+| pages kept 56px free for the bar (`/nightfall` none), then 113 | `html.has-nav` has the bar's four heights in CSS: one row or two, mouse or finger |
 | the bar 6px taller until the pixel font landed | the labels have a line height of their own |
 | text wrapped wider until Iosevka landed | `Mono Stand-in`: the system mono at 83% (0.6em to 0.5em a letter), Latin only |
 | the Exec button top left | its default corner is in `exec-bubble.css` |

@@ -174,6 +174,8 @@
   --lh-snug:    1.35;   /* tight prose + UI text (default reading step) */
   --lh-tight:   1.2;    /* dense transcripts: the chat scrollbacks */
   --lh-dense:   1.1;    /* packed cards: hq + rd boards */
+  --lh-mono:    1.25;   /* Iosevka's own line: rows keep their height until it lands */
+  --lh-bit:     1.03;   /* BitLight's own line, likewise (--lh-none clips its tops) */
   --lh-relaxed: 1.6;    /* airy: answer bodies, long-form */
 
   /* ── Type: letter-spacing (caps labels) ──────────────────────────────── */
@@ -328,8 +330,12 @@ body {
 /* Its script comes right after it: until then the bar is still arriving, icon by icon. */
 .exec-nav:not(:has(+ script)) { visibility: hidden; }
 
-/* The two rows' height on a phone, for what is drawn before the script measures it. */
-@media (width <= 600px) { html.has-nav { --nav-h: 114px; } }
+/* Its height for what is drawn before the script measures it: one row, or two on a phone,
+   both taller under a finger (pointer: coarse, below). */
+html.has-nav { --nav-h: 57px; }
+@media (width <= 600px) { html.has-nav { --nav-h: 100px; } }
+@media (pointer: coarse) { html.has-nav { --nav-h: 66px; } }
+@media (pointer: coarse) and (width <= 600px) { html.has-nav { --nav-h: 114px; } }
 
 /* keyboard up (input focused) — let the soft keyboard cover the nav */
 html.kb-open .exec-nav { visibility: hidden; }

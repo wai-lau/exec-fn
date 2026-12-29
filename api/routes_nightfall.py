@@ -78,6 +78,7 @@ def build_nightfall_html() -> str:
         '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
     )
     html = html.replace("<head>", '<head><base href="/nightfall-game/"><link rel="icon" href="/nightfall-game/hack.png">' + _webapp_meta + nf_head, 1)
+    html = html.replace("<html ", '<html class="has-nav" ', 1)  # the bar's height from the start
     html = html.replace("</body>", nf_body + save_script + "</body>", 1)
     return html
 
