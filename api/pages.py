@@ -142,7 +142,10 @@ def _build_nav(active=None, guest=False):
         # updating (a camera, a game), with no idea a reload is the fix. Same
         # id, so the standalone branch sees it and does not append a second.
         links.append(_REFRESH_ITEM)
-    nav = '<div class="exec-nav">' + "".join(links) + "</div>"
+    # --per-row in the markup: without it a phone's two-row layout was invalid until the script
+    # ran, and the bar was first drawn as one lone icon.
+    per_row = (len(links) + 1) // 2
+    nav = f'<div class="exec-nav" style="--per-row:{per_row}">' + "".join(links) + "</div>"
     script = (
         "<script>(function(){"
         "var de=document.documentElement;"
@@ -374,6 +377,8 @@ def _render_page(active: str | None, content: str, full_height: bool = False, gu
     # cyberpunk ambient fx on every page (nightfall composes separately and is
     # excluded; landing + graph inject the same _CRT_FX) - except crt=False
     # (/spire, owner rule 2026-10-09: no CRT effects on this game)
+    if nav:   # chrome.css: what the page keeps free for the bar before its script measures it
+        base = base.replace("<html ", '<html class="has-nav" ', 1)
     return (base
         .replace("</head>", head_inject + "</head>", 1)
         .replace("</body>", (_CRT_FX if crt else "") + body + nav + "</body>", 1))

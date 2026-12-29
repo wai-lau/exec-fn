@@ -24,6 +24,23 @@ landing and the rendered guest nav and asserts every landing link has a guest-na
 direction: `/zombo` is unlinked on purpose, the landing's `admin` link is not a nav entry). Add a
 nav entry in all four tables, and the guest list if guest-reachable.
 
+### 12h. Nothing jumps while a page loads
+
+Measured at phone size on a slowed connection (2026-12-29), then fixed.
+`tests/test_page_load_browser.py` holds back the script, font or data and looks at the page
+until then.
+
+| What was drawn first | Now |
+|---|---|
+| the bar as one lone icon (`--per-row` came from its script) | `--per-row` is in the markup; the bar shows once its script follows it (`:has(+ script)`) |
+| pages kept 56px free for the bar, then 113 | `html.has-nav` sets a phone's `--nav-h` to 114px in CSS |
+| the bar 6px taller until the pixel font landed | the labels have a line height of their own |
+| text wrapped wider until Iosevka landed | `Mono Stand-in`: the system mono at 83% (0.6em to 0.5em a letter), Latin only |
+| the Exec button top left | its default corner is in `exec-bubble.css` |
+
+`/rd` draws its month before the cards arrive and shows the board only with its columns (§8i);
+`/debug` shows its later headings once everything is in.
+
 ### 12f. The nav icons are traced, not drawn — and stay pixel art
 
 The nav serves `web/icons/<name>.svg`, never the 27x27 PNG it was drawn from. They are **generated** by `scripts/trace-icons.py` (config tables in `scripts/icon_config.py`, helpers `icon_colour.py`/`icon_contours.py`/`icon_mask.py`): edit the script, never the SVGs. Rules and per-icon tables: `web/icons/README.md`.

@@ -14,9 +14,14 @@
   @font-face { font-family:'Iosevka Mayukai Monolite'; src:url('/fonts/iosevka-500-italic.woff2?v=1') format('woff2'); font-weight:500; font-style:italic; font-display:swap; }
   @font-face { font-family:'Iosevka Mayukai Monolite'; src:url('/fonts/iosevka-600.woff2?v=1') format('woff2'); font-weight:600; font-style:normal; font-display:swap; }
   @font-face { font-family:'Iosevka Mayukai Monolite'; src:url('/fonts/iosevka-700.woff2?v=1') format('woff2'); font-weight:700; font-style:normal; font-display:swap; }
+  /* the stand-in until Iosevka arrives: see chrome.css */
+  @font-face {
+    font-family:'Mono Stand-in'; size-adjust:83%; unicode-range:U+20-7E, U+A0-FF;
+    src:local('Menlo'), local('DejaVu Sans Mono'), local('Liberation Mono'), local('Courier New');
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    font-family: 'Iosevka Mayukai Monolite', monospace;
+    font-family: 'Iosevka Mayukai Monolite', 'Mono Stand-in', monospace;
     font-weight: 500;
     background: #000;
     height: 100vh;
@@ -53,7 +58,7 @@
     border: none;
     border-bottom: 1px solid hsl(var(--pink-hsl) / 0.25);
     color: hsl(var(--pink-hsl));
-    font-family: 'Iosevka Mayukai Monolite', monospace;
+    font-family: 'Iosevka Mayukai Monolite', 'Mono Stand-in', monospace;
     font-weight: 500;
     font-size: 0.95rem;
     padding: 4px 2px;
@@ -68,7 +73,7 @@
     background: transparent;
     border: 1px solid hsl(var(--pink-hsl) / 0.25);
     color: hsl(var(--pink-hsl) / 0.8);
-    font-family: 'Iosevka Mayukai Monolite', monospace;
+    font-family: 'Iosevka Mayukai Monolite', 'Mono Stand-in', monospace;
     font-weight: 500;
     font-size: 1rem;
     line-height: 1;

@@ -1,0 +1,89 @@
+"""What a page shows WHILE it loads: nothing may jump once its script, font or data arrives.
+
+Each case holds one of those back and looks at the page as it is until then (measured 2026-12-29:
+/rd's board fell by a third of the screen, the nav bar began as one lone icon).
+
+    .venv/bin/pytest tests/test_page_load_browser.py -q
+"""
+import re
+
+import pytest
+
+pytest.importorskip("playwright.sync_api")
+
+from fake_board import FakeBoard  # noqa: E402
+
+pytestmark = pytest.mark.browser
+
+_BOX = """s => { const r = document.querySelector(s).getBoundingClientRect();
+  return [r.left, r.top, r.width, r.height].map(Math.round); }"""
+
+
+@pytest.fixture
+def open_page(browser, base_url, admin_headers):
+    ctx = browser.new_context(extra_http_headers=admin_headers, has_touch=True,
+                              viewport={"width": 390, "height": 844})
+
+    def go(path, hold=None, board=False):
+        page = ctx.new_page()
+        if board:
+            FakeBoard(page, [])
+        if hold:
+            page.route(re.compile(hold), lambda r: r.abort())
+        page.goto(f"{base_url}{path}", wait_until="load")
+        return page
+    yield go
+    ctx.close()
+
+
+def test_the_nav_bar_has_its_height_before_its_font(open_page):
+    with_font = open_page("/debug").evaluate(_BOX, ".exec-nav")
+    assert open_page("/debug", hold=r"/fonts/").evaluate(_BOX, ".exec-nav") == with_font
+
+
+def test_a_page_keeps_the_bar_free_before_the_script_measures_it(open_page):
+    page = open_page("/debug")
+    bar = page.evaluate(_BOX, ".exec-nav")[3]
+    page.evaluate("document.documentElement.style.removeProperty('--nav-h')")
+    assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--nav-h')"
+                         ) == f"{bar}px"
+
+
+def test_a_bar_still_arriving_is_not_shown(open_page):
+    page = open_page("/debug")
+    shown = "getComputedStyle(document.querySelector('.exec-nav')).visibility"
+    assert page.evaluate(shown) == "visible"
+    page.evaluate("document.querySelector('.exec-nav + script').remove()")
+    page.evaluate("while (document.querySelector('.exec-nav').nextSibling)"
+                  " document.querySelector('.exec-nav').nextSibling.remove()")
+    assert page.evaluate(shown) == "hidden"
+
+
+def test_lines_wrap_the_same_before_the_font(open_page):
+    """The stand-in font has Iosevka's letter width; the text's height must not change."""
+    tall = "document.querySelector('main').getBoundingClientRect().height"
+    before = open_page("/privacy", hold=r"/fonts/").evaluate(tall)
+    assert abs(before - open_page("/privacy").evaluate(tall)) < 4
+
+
+def test_the_month_stands_and_the_board_waits_until_the_cards_are_in(open_page):
+    held = open_page("/rd", hold=r"/api/rd(\?|$)")
+    ready = open_page("/rd", board=True)
+    ready.wait_for_selector("#board .col")
+    assert held.evaluate(_BOX, "#rd-calendar") == ready.evaluate(_BOX, "#rd-calendar")
+    assert held.locator("#rd-calendar .cal-d").count() >= 28
+
+
+def test_the_note_field_never_shows_as_a_bare_input(open_page):
+    page = open_page("/rd", hold=r"/exec-bubble\.css", board=True)
+    page.wait_for_selector("#exec-todo-input")
+    assert page.evaluate("""(() => { const s = getComputedStyle(
+        document.getElementById('exec-todo-input'));
+        return [s.backgroundColor, s.borderTopWidth]; })()""") == ["rgba(0, 0, 0, 0)", "0px"]
+
+
+def test_the_exec_button_starts_in_its_corner(open_page):
+    page = open_page("/debug", hold=r"/exec-link\.js")
+    left, top, width, height = page.evaluate(_BOX, "#exec-bubble")
+    nav_top = page.evaluate(_BOX, ".exec-nav")[1]
+    assert (left + width, top + height) == (390 - 14, nav_top - 10)

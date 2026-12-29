@@ -23,6 +23,16 @@
 /* BitLight maps the curly quotes, en/em dash and ellipsis to EMPTY glyphs
    (width, no outline), so "J\2019vlyn" drew as "J vlyn". The range leaves
    those code points out, so they fall back to the next font in the stack. */
+/* What text wears until Iosevka arrives: the system mono (0.6em a letter) shrunk to Iosevka's
+   0.5em, so lines wrap the same and nothing below them jumps. Latin only: a glyph the Iosevka
+   subset lacks still comes from plain monospace, at its own size. Twin: web/index.html. */
+@font-face {
+  font-family: 'Mono Stand-in';
+  src: local('Menlo'), local('DejaVu Sans Mono'), local('Liberation Mono'), local('Courier New');
+  size-adjust: 83%;
+  unicode-range: U+20-7E, U+A0-FF;
+}
+
 @font-face {
   font-family: BitLight;
   src: url('/fonts/bitlight.1fe0875b.ttf') format('truetype');
@@ -142,7 +152,7 @@
   --radius-round:  50%;
 
   /* ── Type: family ────────────────────────────────────────────────────── */
-  --font-mono:   'Iosevka Mayukai Monolite', monospace;  /* the interface's body */
+  --font-mono:   'Iosevka Mayukai Monolite', 'Mono Stand-in', monospace;  /* the interface's body */
   --font-pixel:  '04b25', monospace;                     /* pixel display */
   --font-bit:    'BitLight', monospace;                  /* nightfall-adjacent */
   --font-ui:     system-ui, sans-serif;                  /* tarot reader UI */
@@ -315,6 +325,12 @@ body {
   border-top: 1px solid hsl(var(--green-hsl) / 0.12);
 }
 
+/* Its script comes right after it: until then the bar is still arriving, icon by icon. */
+.exec-nav:not(:has(+ script)) { visibility: hidden; }
+
+/* The two rows' height on a phone, for what is drawn before the script measures it. */
+@media (width <= 600px) { html.has-nav { --nav-h: 114px; } }
+
 /* keyboard up (input focused) — let the soft keyboard cover the nav */
 html.kb-open .exec-nav { visibility: hidden; }
 
@@ -345,6 +361,7 @@ html.kb-open { --kb-anchor: var(--kb, 0px); }
 .exec-nav .nav-label {
   font-family: var(--font-pixel);
   font-size: var(--fs-2xs);
+  line-height: var(--lh-none);   /* the bar keeps its height when the pixel font lands */
   text-transform: uppercase;
   letter-spacing: var(--tracking-wide);
 }

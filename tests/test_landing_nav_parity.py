@@ -30,7 +30,7 @@ import pytest
 _WHEEL = re.compile(r'<a\s+class="wheel-item"\s+href="([^"]+)"')
 # The nav is one `<div class="exec-nav">...</div>`; take its hrefs in isolation
 # so a link elsewhere on the page cannot satisfy the assertion for it.
-_NAV_BLOCK = re.compile(r'<div class="exec-nav">(.*?)</div>', re.S)
+_NAV_BLOCK = re.compile(r'<div class="exec-nav"[^>]*>(.*?)</div>', re.S)
 _HREF = re.compile(r'href="([^"]+)"')
 
 
