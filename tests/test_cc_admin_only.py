@@ -40,10 +40,11 @@ _DECORATOR = re.compile(
 
 # Fired with an empty JSON body: the handler rejects that before doing any work,
 # so the request is safe even if auth is the thing that is broken.
-_SAFE_EMPTY_POST = {"/api/cc/query"}
+_SAFE_EMPTY_POST = {"/api/cc/query", "/api/cc/away/query"}
 
 # Never fired: in the failure case these mutate real state.
-_STRUCTURAL_ONLY = {"/api/cc/new", "/api/cc/resume", "/api/cc/interrupt", "/api/cc/warm"}
+_STRUCTURAL_ONLY = {"/api/cc/new", "/api/cc/resume", "/api/cc/interrupt", "/api/cc/warm",
+                    "/api/cc/away/warm"}
 
 
 def _cc_routes():

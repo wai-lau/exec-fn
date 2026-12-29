@@ -34,6 +34,9 @@ _CONNECT_TIMEOUT = float(os.environ.get("CC_CONNECT_TIMEOUT", "3"))
 _BUSY_WAIT_S = float(os.environ.get("CC_BUSY_WAIT", "300"))
 _BUSY_POLL_S = 0.5
 _KEEPALIVE_S = 15.0
+# A limited turn (claude-box/limited.mjs) has its own sidecar paths: a sidecar without them
+# answers 404, where a flag it does not know would run the turn with every tool.
+_LIMITED = "-limited"
 
 
 def _headers() -> dict:
@@ -201,20 +204,22 @@ async def new_conversation() -> dict:
         return {"ok": False, "detail": str(exc)}
 
 
-async def warm() -> dict:
+async def warm(limited: bool = False) -> dict:
     """Have the sidecar start the next turn's process now (claude-box/warm.mjs)."""
     if not _TOKEN:
         return {"ok": False, "detail": "CC_SIDECAR_TOKEN unset"}
+    url = f"{_CC_URL}/warm{_LIMITED if limited else ''}"
     try:
         async with httpx.AsyncClient(timeout=_HEALTH_TIMEOUT) as client:
-            r = await client.post(f"{_CC_URL}/warm", headers=_headers())
+            r = await client.post(url, headers=_headers())
             r.raise_for_status()
             return r.json()
     except Exception as exc:
         return {"ok": False, "detail": str(exc)}
 
 
-async def stream_query(prompt: str, images: list | None = None, files: list | None = None):
+async def stream_query(prompt: str, images: list | None = None, files: list | None = None,
+                       limited: bool = False):
     """Yield already-encoded SSE frames from the sidecar, passed straight through.
 
     The sidecar's event vocabulary (session/text_delta/text/thinking/tool/
@@ -228,7 +233,7 @@ async def stream_query(prompt: str, images: list | None = None, files: list | No
     upstream read and only the queue read times out: a timeout on the upstream
     itself would cancel the run's stream."""
     q: asyncio.Queue = asyncio.Queue()
-    pump = asyncio.create_task(_pump(_query_frames(prompt, images, files), q))
+    pump = asyncio.create_task(_pump(_query_frames(prompt, images, files, limited), q))
     try:
         while True:
             try:
@@ -265,13 +270,15 @@ def _query_body(prompt: str, images: list | None, files: list | None) -> dict:
     return body
 
 
-async def _query_frames(prompt: str, images: list | None, files: list | None):
+async def _query_frames(prompt: str, images: list | None, files: list | None,
+                        limited: bool = False):
     """The turn's frames: wait for the run slot, then relay the sidecar."""
     if not _TOKEN:
         yield _frame({"type": "error", "detail": "CC_SIDECAR_TOKEN unset"})
         return
 
     body = _query_body(prompt, images, files)
+    url = f"{_CC_URL}/query{_LIMITED if limited else ''}"
     # connect fails fast; read is unbounded because an agent turn legitimately
     # runs long and the sidecar already enforces its own idle timeout.
     timeout = httpx.Timeout(None, connect=_CONNECT_TIMEOUT)
@@ -287,7 +294,7 @@ async def _query_frames(prompt: str, images: list | None, files: list | None):
         async with httpx.AsyncClient(timeout=timeout) as client:
             while True:
                 async with client.stream(
-                    "POST", f"{_CC_URL}/query", headers=_headers(), json=body
+                    "POST", url, headers=_headers(), json=body
                 ) as r:
                     if r.status_code != 429:
                         async for frame in _relay(r):

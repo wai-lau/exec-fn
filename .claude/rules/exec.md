@@ -25,7 +25,8 @@ and the archives/exile moves of the last 7 days (`exec_board.py`, **ARCHITECTURE
 **The Exec panel runs on the /cc sidecar**: it posts Wai's words to
 `/api/cc/query` and replays `/api/cc/exec-history` (the /cc thread + chat.json's nudges/comments by
 time) — one conversation behind both doors; the SDK keeps real tool calls in the thread, so no
-two-pass guard there. **ARCHITECTURE.md §7f**.
+two-pass guard there. **ARCHITECTURE.md §7f**. The Pi away from
+home uses `/api/cc/away/*`: limited turns.
 
 **Every Discord Exec turn is TWO PASSES** (`api/chat_passes.py`): **ACT** (tools on, its text
 DISCARDED, tool rounds until it stops) then **REPLY** (`tool_choice: none`, streamed, reports only

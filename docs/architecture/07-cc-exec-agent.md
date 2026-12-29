@@ -101,6 +101,11 @@ The panel on `/rd` + `/hq` (`web/exec-bubble.js`) POSTs `{prompt}` — Wai's wor
   people can write (an invite becomes a card), so `exec_context.wrap` breaks every `@name` in it
   into `@ name`; Wai's own words stay as typed. The titler has the reading switched off
   (`claude-box/title-gen.mjs`). No stored conversation or card had ever used it.
+- **The Pi away from home has its own two paths** (`/api/cc/away/query`, `/api/cc/away/warm`,
+  2026-12-29): its turns are limited to the card tools and web search (claude-box S-17).
+  `exec_context.wrap(limited=True)` marks the message `TYPED ON THE PI AWAY FROM HOME` for good and
+  leaves the kept notes out. The Pi at home, the site and the phone use the full paths. Pinned by
+  `tests/test_cc_away.py`.
 - **The two-pass guard is NOT on this path.** The SDK transcript keeps real tool_use/tool_result
   pairs; `chat_passes.py` stays for Discord inbound (`.claude/rules/exec.md` § Exec chat tools).
   `/api/chat` still exists for Discord.

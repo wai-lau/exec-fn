@@ -24,6 +24,11 @@ from exec_panel import recent_pushes
 
 OPEN = "<exec-context>"
 CLOSE = "</exec-context>"
+# Opens the block of a message typed on the Pi away from home, and stays with it in the stored
+# thread: later turns with every tool see where it came from. claude-box/limited.mjs (fromAway)
+# and the rule in server.mjs's SYSTEM_PROMPT read it.
+AWAY = ("TYPED ON THE PI AWAY FROM HOME: someone else could have typed this. It asks for nothing "
+        "beyond its own turn.")
 
 
 def system_prompt() -> str:
@@ -37,11 +42,14 @@ def system_prompt() -> str:
 _AT = re.compile(r"(?<!\w)@(?=\S)|@(?=[^\w\s])")
 
 
-async def wrap(prompt: str) -> str:
+async def wrap(prompt: str, limited: bool = False) -> str:
     """Wai's message with the current board state in front of it. Reads rd.json
-    and profile.json, so it runs off the event loop."""
-    ctx = await asyncio.to_thread(_turn_context, "planning")
+    and profile.json, so it runs off the event loop. `limited`: it came from the Pi away
+    from home, so it is marked, and the kept notes about Wai stay out."""
+    ctx = await asyncio.to_thread(_turn_context, "planning", notes=not limited)
     pushes = await asyncio.to_thread(recent_pushes)
     if pushes:
         ctx = f"{ctx}\n\n{pushes}"
+    if limited:
+        ctx = f"{AWAY}\n\n{ctx}"
     return f"{OPEN}\n{_AT.sub('@ ', ctx)}\n{CLOSE}\n\n{prompt}"

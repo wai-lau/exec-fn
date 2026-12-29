@@ -155,6 +155,32 @@ async def exec_history():
     return JSONResponse(await exec_panel.merged_history())
 
 
+# ── the Pi away from home ─────────────────────────────────────────────────────
+# A text typed on the Pi while it is not known to be on the home network (owner rule, 2026-12-29:
+# from there nothing dangerous and nothing sensitive, enforced by code). bin/exec-chat of the
+# monitoring project picks the path. Own paths, not a field in the body: a server that does not
+# know them answers 404 instead of running the turn with every tool. What a limited turn can do:
+# claude-box/limited.mjs.
+
+@protected.post("/api/cc/away/warm")
+async def cc_warm_away():
+    return JSONResponse(await cc_client.warm(limited=True))
+
+
+@protected.post("/api/cc/away/query")
+async def cc_query_away(request: Request):
+    """Like /api/cc/query, for words only: {prompt}."""
+    body = await request.json()
+    prompt = str(body.get("prompt") or "").strip()
+    if body.get("images") or body.get("files"):
+        return JSONResponse({"error": "words only from here"}, status_code=403)
+    if not prompt:
+        return JSONResponse({"error": "prompt required"}, status_code=400)
+    if len(prompt) > _MAX_PROMPT:
+        return JSONResponse({"error": "prompt too long"}, status_code=413)
+    return await _run(prompt, [], [], limited=True)
+
+
 @protected.post("/api/cc/new")
 async def cc_new():
     return JSONResponse(await cc_client.new_conversation())
@@ -211,12 +237,16 @@ async def cc_query(request: Request):
         return JSONResponse({"error": f"at most {_MAX_IMAGES} images"}, status_code=413)
     if any(len((im or {}).get("data") or "") > _MAX_IMAGE_B64 for im in images):
         return JSONResponse({"error": "image too large"}, status_code=413)
+    return await _run(prompt, images, files)
+
+
+async def _run(prompt: str, images: list, files: list, limited: bool = False) -> StreamingResponse:
     await _answer_open_step(prompt)     # before wrap, which shows the agent the step's state
     # The agent is Exec: it needs the board as it is NOW, every turn. The
     # length check above is on Wai's words only; the block is ours.
-    prompt = await exec_context.wrap(prompt)
+    prompt = await exec_context.wrap(prompt, limited)
     return StreamingResponse(
-        cc_client.stream_query(prompt, images, files),
+        cc_client.stream_query(prompt, images, files, limited),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

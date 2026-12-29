@@ -218,17 +218,20 @@ _CHAT_STATIC_PREFIX = (
 )
 
 
-def _turn_context(stage: str = "planning", actions: list | None = None) -> str:
+def _turn_context(stage: str = "planning", actions: list | None = None,
+                  notes: bool = True) -> str:
     """Everything Exec needs that changes per turn: today, the board, the log,
     known context, open nudges. The in-container chat puts it in an unmarked
     second system block; the sidecar gets it at the top of the user message
-    (exec_context.wrap) -- either way it stays out of the cached prefix."""
-    ctx = _load_json("profile", {"notes": []})
+    (exec_context.wrap) -- either way it stays out of the cached prefix. `notes=False`
+    leaves out what is kept about Wai (a turn from the Pi away from home)."""
+    ctx = _load_json("profile", {"notes": []}) if notes else {}
     rd = _load_rd()
 
     cards = rd.get("cards", [])
 
-    ctx_text = "\n".join(f"- [{n.get('date','')}] {n['note']}" for n in ctx.get("notes", [])) or "None."
+    ctx_text = "\n".join(f"- [{n.get('date','')}] {n['note']}" for n in ctx.get("notes", [])) or (
+        "None." if notes else "Not shown here.")
     rd_log_entries = get_rd_log(limit=20)
     # id on every line: one create can emit BOTH a `created` and an `updated`
     # entry (create_card with a due_date patches it straight after), and with

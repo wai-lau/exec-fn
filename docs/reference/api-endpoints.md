@@ -159,6 +159,9 @@ Every API route, one line each. Indexed from CLAUDE.md and
 - POST `/api/cc/query`: **Owner-only.** `{prompt, images?}` → SSE relayed verbatim from the sidecar:
   `text_delta` as words are written, then the whole block as `text`. 400 empty, 413 over limits.
   Failures arrive as an `error` FRAME, never raised.
+- POST `/api/cc/away/query`, POST `/api/cc/away/warm`: **Owner-only.** The same two for a text typed
+  on the Pi away from home: a limited turn (cards and web search only; `{prompt}` only, 403 with a
+  picture or file), same frames. **ARCHITECTURE.md §7f, claude-box S-17**.
 - GET `/api/exec/prompt`: **Sidecar token only.** Exec's static system prompt
   (`chat._CHAT_STATIC_PREFIX`) for the sidecar agent; the per-turn board rides in the user message
   as an `<exec-context>` block (`exec_context.wrap`, stripped from history by the sidecar).

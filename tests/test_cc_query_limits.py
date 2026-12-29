@@ -21,13 +21,14 @@ def ask(monkeypatch):
     async def ready(*_a):
         return None
 
-    async def wrap(prompt):
+    async def wrap(prompt, limited=False):
+        assert not limited
         return prompt
     reached = []
     monkeypatch.setattr(routes_cc, "_answer_open_step", ready)
     monkeypatch.setattr(routes_cc.exec_context, "wrap", wrap)
     monkeypatch.setattr(routes_cc.cc_client, "stream_query",
-                        lambda *a: reached.append(a) or iter(()))
+                        lambda *a: reached.append(a[:3]) or iter(()))
 
     def send(**body):
         class Request:
