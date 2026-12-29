@@ -243,4 +243,4 @@ function toggleLog(i) {
 }
 
 
-loadDebug();
+loadDebug().finally(() => document.querySelector('.dbg-wrap').classList.add('ready'));

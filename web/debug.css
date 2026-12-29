@@ -8,6 +8,9 @@ body { overflow-y: auto !important; background: hsl(var(--bg-hsl)); }
 .dbg-section { margin-bottom: var(--space-10); }
 .dbg-section:last-child { margin-bottom: 0; }
 
+/* Until everything is in, only the first heading shows: the rest would be pushed off the page. */
+.dbg-wrap:not(.ready) .dbg-section + .dbg-section { visibility: hidden; }
+
 .dbg-empty { color: hsl(var(--green-hsl) / 0.45); font-size: var(--fs-sm); }
 
 a, .dbg-mtg-assistant a { color: hsl(var(--cyan-hsl) / 0.8); text-decoration: none; }
