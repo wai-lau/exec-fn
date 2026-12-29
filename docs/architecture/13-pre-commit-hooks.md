@@ -189,6 +189,11 @@ typewriter).
 
 Since 2026-11-10 (owner rule: a 500-line limit on every file, including docs) exec-fn caps every text file, not just code: `ARCHITECTURE.md` / `ARCHAEOLOGY.md` are indexes over `docs/architecture/` + `docs/archaeology/` (one file per `## N.` section), and `web/chrome.css` → `chrome.css` + `crt.css`.
 
+**A second worktree tests its own files** (2026-12-29). It shares the main checkout's hook, so the
+suite used to run on the main tree: a commit with three red tests passed. The hook now takes the
+worktree as `HOST` when it has a `.venv` and the apps; without them it warns that the tests ran on
+the main checkout.
+
 History: [ARCHAEOLOGY.md §13](../archaeology/13-pre-commit-hooks.md).
 
 ---
