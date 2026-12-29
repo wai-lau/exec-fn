@@ -96,6 +96,11 @@ The panel on `/rd` + `/hq` (`web/exec-bubble.js`) POSTs `{prompt}` — Wai's wor
 
 - **Frames.** `text` blocks are whole assistant messages; a reply that resumes after a tool call is a second block of the SAME answer (joined with a blank line). `tool` → `tool_result` pairs arrive FIFO (§7c). Only `mcp__exec__*` calls leave a card receipt; web search / Bash leave a tool line. Board refresh needs nothing client-side: `/api/exec/tool/*` pushes `{cards_changed}` over the monitor SSE.
 - **Replay** is `GET /api/cc/exec-history` (`api/exec_panel.py`, `merged_history`): the sidecar transcript (text, one `action` row per tool call, claude-box S-10) plus chat.json's `monitor` rows, sorted by time (`_when` normalises the sidecar's `Z` stamps and chat.json's `+00:00`). User turns get their `[dd/mm HH:MM ET]` chip from the stored ts (`execFmtTs`, `web/exec-bubble-msg.js`), so nothing time-shaped goes in the prompt. Replay keeps images and actions (`execReplayAction`).
+- **A file named on a card is never opened** (2026-12-29). The agent's program reads `@path` in a
+  message by itself: no tool, no gate, outside the sandbox too. The board block holds text other
+  people can write (an invite becomes a card), so `exec_context.wrap` breaks every `@name` in it
+  into `@ name`; Wai's own words stay as typed. The titler has the reading switched off
+  (`claude-box/title-gen.mjs`). No stored conversation or card had ever used it.
 - **The two-pass guard is NOT on this path.** The SDK transcript keeps real tool_use/tool_result
   pairs; `chat_passes.py` stays for Discord inbound (`.claude/rules/exec.md` § Exec chat tools).
   `/api/chat` still exists for Discord.

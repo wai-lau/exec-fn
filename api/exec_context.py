@@ -17,6 +17,7 @@ change it in both places.
 """
 
 import asyncio
+import re
 
 from chat import _CHAT_STATIC_PREFIX, _turn_context
 from exec_panel import recent_pushes
@@ -29,6 +30,13 @@ def system_prompt() -> str:
     return _CHAT_STATIC_PREFIX
 
 
+# "@path" in a message makes the CLI read that file into the turn: by itself, outside the sandbox
+# too, whatever tools the turn has (measured 2026-12-29, SDK 0.3.265). Other people can write what
+# stands on a card (a calendar invite becomes one), so in the block no "@name" survives but the
+# one inside an address (a@b). Wai's own words stay as typed.
+_AT = re.compile(r"(?<!\w)@(?=\S)|@(?=[^\w\s])")
+
+
 async def wrap(prompt: str) -> str:
     """Wai's message with the current board state in front of it. Reads rd.json
     and profile.json, so it runs off the event loop."""
@@ -36,4 +44,4 @@ async def wrap(prompt: str) -> str:
     pushes = await asyncio.to_thread(recent_pushes)
     if pushes:
         ctx = f"{ctx}\n\n{pushes}"
-    return f"{OPEN}\n{ctx}\n{CLOSE}\n\n{prompt}"
+    return f"{OPEN}\n{_AT.sub('@ ', ctx)}\n{CLOSE}\n\n{prompt}"

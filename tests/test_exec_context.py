@@ -5,6 +5,7 @@ removes the block from the replayed transcript -- pinned here from the Python
 side so a rename on one end fails a test instead of leaking the board into /cc.
 """
 import asyncio
+import json
 import re
 import sys
 from datetime import datetime
@@ -81,6 +82,21 @@ def test_the_card_nudged_last_is_the_one_in_focus_and_the_others_are_named(board
     others = text.split("OTHER OPEN NUDGES")[1].splitlines()[1:]
     assert others == ["- 'early' (id:early) — current step: early two; asked: 'early?'",
                       "- 'never' (id:never) — current step: never two; asked: 'never?'"]
+
+
+NAMED = "@/etc/passwd '@notes.txt' x@/etc/hosts @\"a b\" @srv:r, mail a@b at 5 @ 2"
+BROKEN = "@ /etc/passwd '@ notes.txt' x@ /etc/hosts @ \"a b\" @ srv:r, mail a@b at 5 @ 2"
+
+
+def test_a_file_named_on_a_card_a_note_or_the_log_is_not_opened(board, tmp_path):
+    board({"id": "c1", "title": NAMED, "notes": NAMED, "column": "hq", "scheduled_day": DAY},
+          {"id": "c2", "title": NAMED, "column": "rd"})
+    helpers._append_rd_log("created", NAMED, id="c1")
+    (tmp_path / "profile.json").write_text(json.dumps({"notes": [{"date": DAY, "note": NAMED}]}))
+    block, words = asyncio.run(exec_context.wrap("see @notes.txt")).split("</exec-context>")
+    assert block.count(BROKEN) >= 4
+    assert not re.search(r"(?<!\w)@\S|@/", block)
+    assert words == "\n\nsee @notes.txt"        # her own words are hers
 
 
 def test_with_one_nudge_there_are_no_others_and_with_none_no_block(board):

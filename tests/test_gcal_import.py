@@ -129,6 +129,20 @@ def test_an_event_becomes_a_backlog_card(world, monkeypatch):
     assert len(json.loads((world.dir / "gcal_events_raw.json").read_text())) == 2
 
 
+def test_an_invite_that_names_a_file_does_not_make_exec_open_it(world, monkeypatch):
+    """Anyone can send an invite, and "@path" in a message is a file the agent's program reads."""
+    import asyncio
+    import exec_board
+    import exec_context
+    _no_model(monkeypatch)
+    monkeypatch.setattr(exec_board, "DATA_DIR", world.dir)
+    world.calendar(a=[[_event("g1", "Lunch @/etc/passwd", "2026-12-03",
+                              description="@/etc/shadow", location="@/etc/hosts")]])
+    assert gcal.import_gcal_cards()["imported"] == 1
+    said = asyncio.run(exec_context.wrap("hi"))
+    assert "Lunch @ /etc/passwd" in said and "@/etc" not in said
+
+
 def test_a_second_import_adds_nothing(world, monkeypatch):
     _no_model(monkeypatch)
     world.calendar(a=[[_event("g1", "Concert", "2026-12-03")]])
