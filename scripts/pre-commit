@@ -13,6 +13,19 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 #     (scripts/tooling-paths.txt) into the sub repo's gitignored .exec-fn/ and
 #     runs this copy from there. ARCHITECTURE.md §1e.
 HOST="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+# A second worktree of exec-fn shares the main checkout's hook, so HOST would be the MAIN tree and
+# its files would be the ones tested, not what is being committed (2026-12-29: a commit with three
+# red tests passed). Where the worktree can run the suite (a .venv, the apps checked out), it is
+# HOST itself; elsewhere the gates below still check the main tree, and say so.
+if [ "$HOST" != "$REPO_ROOT" ] && [ -f "$REPO_ROOT/conftest.py" ] \
+    && [ "$(git rev-parse --path-format=absolute --git-common-dir)" = "$HOST/.git" ]; then
+  if [ -x "$REPO_ROOT/.venv/bin/pytest" ] && [ -d "$REPO_ROOT/apps/noodle/tests" ]; then
+    HOST="$REPO_ROOT"
+  else
+    echo "WARNING: this worktree has no .venv or no apps: the tests below run on $HOST,"
+    echo "         not on this commit. Run them on the main checkout after the merge."
+  fi
+fi
 # Which repo is committing (spire, noodle, cc-sidecar, exec-fn) -- the gates
 # that only one repo needs key off this, and they all live HERE.
 REPO_NAME="$(basename -s .git "$(git config --get remote.origin.url 2>/dev/null || echo "$REPO_ROOT")")"
