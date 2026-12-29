@@ -209,8 +209,8 @@ def _normalize_graph(data: dict) -> dict:
     ids = {n["id"] for n in nodes}
     edges = [
         {"from": e["from"], "to": e["to"]}
-        for e in data.get("edges", [])
-        if e.get("from") in ids and e.get("to") in ids
+        for e in data.get("edges") or []
+        if isinstance(e, dict) and e.get("from") in ids and e.get("to") in ids
     ]
     nodes, edges = _linearize_chain(nodes, edges)   # breakdown is a chain, never parallel
     active = data.get("active_node")

@@ -41,6 +41,11 @@ An in-process asyncio loop (`_run_nudge_loop`, `nudge_loop.py`; lifespan-started
 ### 15b. Everything in hq has a plan
 
 Each tick, hq cards missing a graph (not reminders/books) get a **silent decompose** (`_build_graph`, no nudge sent) that builds the prep steps only; the event block is appended by `compute_deadlines` -> `ensure_event_block`.
+- **A broken answer never becomes a plan** (2026-12-28): `_parse_json` returns the first JSON it can
+  read, so an answer cut off halfway came back as its first step alone and emptied the breakdown.
+  `nudge_llm._checked_call` wants a list of labelled steps, asks once more, then raises and leaves
+  the card as it was (the loop waits 5 minutes; Exec is told). Links in another shape are dropped:
+  the steps keep their order. Pinned by `tests/test_nudge_plan_answers.py`.
 
 - `prep_time = 0` -> **fully decomposed**: the whole `estimated_time` is work steps, no event block. `work = 0` (self-task) likewise: all steps, no event node.
 - **Strict linear chain, never parallel.** `_linearize_chain` (called in `_normalize_graph`) topo-sorts the LLM's steps by its edges, then re-chains `step1->...->stepN`, discarding branching. Legacy parallel graphs relinearize on their next breakdown/recalc.

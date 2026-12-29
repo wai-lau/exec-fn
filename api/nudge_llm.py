@@ -116,6 +116,32 @@ def _json_call(system: str, user: str, max_tokens: int = 700) -> dict:
     return _parse_json(msg.content[0].text)
 
 
+# Room for a plan of about 25 steps: the longest one kept so far has 13.
+_PLAN_TOKENS = 1500
+
+
+def _has_steps(data: dict) -> bool:
+    nodes = data.get("nodes")
+    return bool(nodes) and isinstance(nodes, list) and all(
+        isinstance(nd, dict) and nd.get("id") and nd.get("label") for nd in nodes)
+
+
+def _checked_call(system: str, user: str, whole) -> dict:
+    """The model's answer once `whole` accepts it, asked for a second time if need be.
+
+    `_parse_json` returns the first JSON it can read, so an answer cut off halfway comes back
+    as its first step alone: a dict without steps. Taken as a plan, that would empty the card's
+    breakdown."""
+    for _ in range(2):
+        try:
+            data = _json_call(system, user, max_tokens=_PLAN_TOKENS)
+        except (ValueError, IndexError):        # no JSON in it, or no text at all
+            continue
+        if isinstance(data, dict) and whole(data):
+            return data
+    raise ValueError("the breakdown came back incomplete twice, so nothing was changed; try again")
+
+
 # ── decomposition (one LLM call: build graph + first node + opening nudge) ─────
 def decompose_sync(card: dict, feedback: str = "") -> dict:
     system = (
@@ -157,7 +183,7 @@ def decompose_sync(card: dict, feedback: str = "") -> dict:
         )
     if feedback.strip():
         user += f"\n\nWAI'S FEEDBACK TO INCORPORATE: {feedback.strip()}"
-    return _normalize_graph(_json_call(system, user))
+    return _normalize_graph(_checked_call(system, user, _has_steps))
 
 
 # ── triage: did a card edit change what the plan should be? ───────────────────
@@ -190,7 +216,7 @@ def triage_sync(card: dict) -> dict:
         '"est_min":15},...],"edges":[{"from":"n1","to":"n2"},...],"active_node":"n1"}'
     )
     user = f"{_card_brief(card)}\n\nCURRENT BREAKDOWN:\n{existing}"
-    data = _json_call(system, user, max_tokens=700)
+    data = _checked_call(system, user, lambda d: d.get("needs_update") is False or _has_steps(d))
     if not data.get("needs_update"):
         return {"needs_update": False}
     g = _normalize_graph(data)
