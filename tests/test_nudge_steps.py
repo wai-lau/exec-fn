@@ -114,10 +114,10 @@ def say(monkeypatch, prompt):
     """Send a message from the Exec panel; the agent behind it is a stub. Returns what it got."""
     got = []
 
-    async def wrap(text):
+    async def wrap(text, limited=False):
         return text
 
-    async def stream(text, images, files):
+    async def stream(text, images, files, limited=False):
         got.append(text)
         yield b""
 
