@@ -100,19 +100,21 @@ def test_presence_module_failure_does_not_take_the_page_offline(owner_context, b
     fetch, so a throw there used to skip checkHealth() -- leaving `health` at
     its false default: every voice greyed out, "TTS server offline" shown while
     both upstreams were up. Block the script and prove the page still comes up.
+    The health answer is given here, so the voice servers need not be reachable.
     """
     page = owner_context.new_page()
+    page.route("**/api/hosaka/health*", lambda route: route.fulfill(
+        json={"ok": True, "home": True, "piper": True}))
     page.route("**/hosaka-presence.js*", lambda route: route.abort())
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"{base_url}/hosaka")
     page.wait_for_selector("#tts-presence")
     page.wait_for_function(
-        "() => typeof health !== 'undefined' && health.ok !== undefined", timeout=10000
+        "() => typeof health !== 'undefined' && health.ok === true", timeout=10000
     )
 
     assert page.evaluate("typeof HosakaPresence") == "undefined", "module must really be blocked"
-    assert page.evaluate("health").get("ok") is True, "health must be fetched anyway"
     assert page.locator("#tts-speak").inner_text().strip().lower() == "speak"
     assert page.locator("#tts-status").inner_text().strip() == "", "no offline banner while up"
     # The count keeps its server-rendered default rather than blanking out.

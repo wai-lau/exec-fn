@@ -138,8 +138,8 @@ def test_a_long_message_never_puts_the_box_outside_the_composer(table):
     table.wait_for_timeout(100)
     assert table.evaluate(_STATE, 9999)["shown"]
     table.evaluate("document.getElementById('msg-input').scrollTop = 0")
-    table.wait_for_timeout(100)
-    assert not table.evaluate(_STATE, 9999)["shown"]
+    # redrawn on the next frames, which a busy computer can hold up for half a second
+    table.wait_for_function(f"at => !({_STATE})(at).shown", arg=9999, timeout=5000)
 
 
 def test_sending_leaves_one_cursor_in_an_empty_box(table):
