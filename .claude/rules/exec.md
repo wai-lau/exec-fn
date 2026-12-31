@@ -68,7 +68,8 @@ existed, with an invented card id). Cost: ~9s to first text on an action turn vs
   (overdue target clamped to today). Target = today → a timed due_date pins `dir_start_min =
   event_time - prep` (`scheduler.timed_start_min`), else stacks via `scheduler.place_card_today()`
   (explicit `dir_start_min` overrides); other days clear it.
-- `update_context`: add/remove/replace a fact in `profile.json`.
+- `update_context`: add/remove/replace a fact in `profile.json`; `match` must name ONE note, else
+  nothing changes and the error lists them (`small_stores.py`).
 - `decompose_task`: Build/rebuild the card's **prep** breakdown (`card["nudge"]["graph"]`) and pick
   the first chunk; the atomic event block is appended automatically. Optional `feedback` rebuilds
   from the existing breakdown. Not for reminders/books (No-Rollover cards CAN decompose).

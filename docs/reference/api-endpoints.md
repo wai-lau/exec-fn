@@ -19,7 +19,8 @@ Every API route, one line each. Indexed from CLAUDE.md and
   (card-dialog "breakdown"/"recalculate"). **ARCHITECTURE.md §15**.
 - GET `/api/context`: Returns profile.json (alias of `/api/profile`)
 - GET `/api/profile`: Returns profile.json
-- PATCH `/api/context`: Replace profile.json `notes` field. Atomic write.
+- PATCH `/api/context`: Change one long-term note (/debug). Body `{was:{date,note}, note}`; `note`
+  null deletes it. Returns `{notes}`; 409 when `was` is no longer there. **ARCHITECTURE.md §3**.
 - GET/POST/DELETE `/api/chat`: Legacy Exec chat (chat.json + two-pass SSE). The panel left it in
   phase 3; Discord inbound still uses the two-pass path until phase 4.
 - GET `/api/cc/exec-history`: **Owner-only.** The panel's replay: `{messages:[{role

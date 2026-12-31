@@ -383,35 +383,3 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     clone.pop("dir_start_min", None)
     clone.pop("completed_late", None)  # don't inherit the prior occurrence's flag
     return clone
-
-
-def _apply_context_update(action: str, note: str = "", match: str = "") -> dict:
-    ctx_path = DATA_DIR / "profile.json"
-    ctx = json.loads(ctx_path.read_text()) if ctx_path.exists() else {"notes": []}
-    notes = ctx.get("notes", [])
-
-    if action == "add":
-        if not note.strip():
-            return {"error": "note required for add"}
-        existing = {n["note"].strip().lower() for n in notes}
-        if note.strip().lower() not in existing:
-            notes.append({"date": date.today().isoformat(), "note": note.strip()})
-    elif action in ("remove", "replace"):
-        if not match.strip():
-            return {"error": "match required for remove/replace"}
-        before = len(notes)
-        notes = [n for n in notes if match.strip().lower() not in n["note"].lower()]
-        if len(notes) == before:
-            return {"error": f"no note matched: {match!r}"}
-        if action == "replace":
-            if not note.strip():
-                return {"error": "note required for replace"}
-            notes.append({"date": date.today().isoformat(), "note": note.strip()})
-    else:
-        return {"error": f"unknown action: {action}"}
-
-    ctx["notes"] = notes
-    tmp = ctx_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(ctx, indent=2))
-    tmp.replace(ctx_path)
-    return {"ok": True, "action": action, "notes_count": len(notes)}

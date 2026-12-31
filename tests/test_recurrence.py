@@ -14,6 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 
 import helpers  # noqa: E402
+import small_stores  # noqa: E402
 
 TODAY = date(2026, 12, 1)
 
@@ -163,7 +164,7 @@ def notes(tmp_path, monkeypatch):
     (("remove", "", "TEA"), ["No car"]),
     (("replace", "Likes coffee", "tea"), ["No car", "Likes coffee"])])
 def test_a_note_is_changed(notes, args, after):
-    assert helpers._apply_context_update(*args) == \
+    assert small_stores.apply_context_update(*args) == \
         {"ok": True, "action": args[0], "notes_count": len(after)}
     assert notes() == after
 
@@ -172,13 +173,13 @@ def test_a_note_is_changed(notes, args, after):
     ("add", " "), ("remove", "", ""), ("remove", "", " "), ("remove", "", "dog"),
     ("replace", "", "tea"), ("forget", "x", "tea")])
 def test_an_incomplete_change_is_refused_and_loses_nothing(notes, args):
-    assert "error" in helpers._apply_context_update(*args)
+    assert "error" in small_stores.apply_context_update(*args)
     assert notes() == ["Likes tea", "No car"]
 
 
 def test_the_first_note_makes_the_file(tmp_path, monkeypatch):
     monkeypatch.setattr(helpers, "DATA_DIR", tmp_path)
-    helpers._apply_context_update("add", "Likes tea")
+    small_stores.apply_context_update("add", "Likes tea")
     assert json.loads((tmp_path / "profile.json").read_text())["notes"][0]["note"] == "Likes tea"
 
 

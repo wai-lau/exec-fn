@@ -5,8 +5,9 @@ from card_schedule import _RESCHED_GUARD_MSG, apply_schedule, nudge_resched_bloc
 from helpers import (
     _load_rd, _save_rd, _find_card, _RD_LOCK,
     _append_rd_log, _DEFAULT_MINUTES, _now_et,
-    _apply_context_update, recurring_clone,
+    recurring_clone,
 )
+from small_stores import apply_context_update
 
 # Every tool below holds _RD_LOCK around its whole load-modify-save cycle:
 # these run on real OS threads (asyncio.to_thread in chat_passes), parallel to
@@ -184,7 +185,7 @@ def _tool_delete_card(input_: dict) -> dict:
 
 
 def _tool_update_context(input_: dict) -> dict:
-    return _apply_context_update(
+    return apply_context_update(
         action=input_.get("action", ""),
         note=input_.get("note", ""),
         match=input_.get("match", ""),

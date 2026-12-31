@@ -15,6 +15,7 @@ for _k in ("API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"):
     os.environ.setdefault(_k, "test")  # read at import by auth
 
 import anthropic  # noqa: E402
+import helpers  # noqa: E402
 import morning  # noqa: E402
 
 NOTES = [{"date": "2026-01-01", "note": n} for n in ("likes tea", "likes tea a lot", "has a cat")]
@@ -23,6 +24,7 @@ LOG = [{"action": "moved", "title": "tea", "source": "rd", "from_col": "rd", "to
 
 @pytest.fixture
 def notes(tmp_path, monkeypatch):
+    monkeypatch.setattr(helpers, "DATA_DIR", tmp_path)
     path = tmp_path / "profile.json"
     path.write_text(json.dumps({"notes": NOTES, "other": 1}))
     w = SimpleNamespace(path=path, answer="none", asked=[], during=lambda: None)

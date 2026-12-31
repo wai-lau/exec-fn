@@ -12,22 +12,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 for _k in ("API_KEY", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET"):
     os.environ.setdefault(_k, "test")
 
+import helpers  # noqa: E402
 import morning  # noqa: E402
 
 
-def test_morning_drops_only_the_done_notes(tmp_path):
+def test_morning_drops_only_the_done_notes(tmp_path, monkeypatch):
+    monkeypatch.setattr(helpers, "DATA_DIR", tmp_path)
     path = tmp_path / "exec_todos.json"
     path.write_text(json.dumps({"items": [
         {"id": "a", "text": "keep"},
         {"id": "b", "text": "gone", "done": True},
         {"id": "c", "text": "also keep"},
     ]}))
-    morning._purge_done_todos(path)
+    morning._purge_done_todos()
     assert [t["id"] for t in json.loads(path.read_text())["items"]] == ["a", "c"]
 
 
-def test_morning_purge_without_a_file_is_a_no_op(tmp_path):
-    morning._purge_done_todos(tmp_path / "exec_todos.json")
+def test_morning_purge_without_a_file_is_a_no_op(tmp_path, monkeypatch):
+    monkeypatch.setattr(helpers, "DATA_DIR", tmp_path)
+    morning._purge_done_todos()
     assert not (tmp_path / "exec_todos.json").exists()
 
 

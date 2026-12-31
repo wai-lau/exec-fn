@@ -460,7 +460,9 @@ def _chat_tools() -> list:
                 "properties": {
                     "action": {"type": "string", "enum": ["add", "remove", "replace"], "description": "add=new note, remove=delete matching note, replace=remove old + add new."},
                     "note": {"type": "string", "description": "The new fact to store. Required for add and replace."},
-                    "match": {"type": "string", "description": "Substring of the existing note to find and remove. Required for remove and replace."},
+                    "match": {"type": "string", "description": (
+                        "Part of the ONE existing note to remove, long enough that no other note "
+                        "contains it. Required for remove and replace.")},
                 },
                 "required": ["action"],
             },

@@ -7,6 +7,7 @@ from helpers import (
     _LOG_LOCK, _RD_LOG, read_activity_log,
 )
 from chat import _dedupe_context
+from small_stores import drop_todos, replace_seen_notes
 
 
 # ── morning pipeline ───────────────────────────────────────────────────────────
@@ -45,22 +46,6 @@ def _backup_board(days: int = 30) -> None:
                 old.unlink()
 
 
-def _save_notes(profile_path, seen: list, notes: list) -> None:
-    """Write `notes` in place of the `seen` ones the model was asked about.
-
-    It answers for seconds, and Exec can add a note meanwhile: that one is kept, after the
-    others. When the seen notes themselves changed, nothing is written and the next morning
-    asks again."""
-    profile = json.loads(profile_path.read_text()) if profile_path.exists() else {}
-    now = profile.get("notes", [])
-    if now[:len(seen)] != seen:
-        return
-    profile["notes"] = notes + now[len(seen):]
-    tmp = profile_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(profile, indent=2))
-    tmp.replace(profile_path)
-
-
 def _morning_retrospective(log_entries: list, profile_path) -> None:
     if not log_entries:
         return
@@ -94,7 +79,7 @@ def _morning_retrospective(log_entries: list, profile_path) -> None:
         return
     learned = [{"date": today, "note": line.strip()} for line in text.splitlines() if line.strip()]
     seen = profile.get("notes", [])
-    _save_notes(profile_path, seen, seen + learned)
+    replace_seen_notes(seen, seen + learned)
 
 
 def _purge_stale_notes(profile_path) -> None:
@@ -129,7 +114,7 @@ def _purge_stale_notes(profile_path) -> None:
             to_remove.add(int(part))
     if not to_remove:
         return
-    _save_notes(profile_path, notes, [n for i, n in enumerate(notes) if i not in to_remove])
+    replace_seen_notes(notes, [n for i, n in enumerate(notes) if i not in to_remove])
 
 
 def _archive_passed_no_rollover(cards: list, today_iso: str) -> list:
@@ -201,20 +186,11 @@ def _roll_and_schedule(cards: list, today_iso: str) -> set:
     return restack
 
 
-def _purge_done_todos(path) -> None:
+def _purge_done_todos() -> None:
     """Drop the scratch notes checked off since the last morning run. Checking
     one only marks it done, so it stays (struck through) for the rest of the
     day; this is where it actually leaves."""
-    if not path.exists():
-        return
-    data = json.loads(path.read_text())
-    items = data.get("items", [])
-    kept = [t for t in items if not t.get("done")]
-    if len(kept) != len(items):
-        data["items"] = kept
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=2))
-        tmp.replace(path)
+    drop_todos(lambda t: t.get("done"))
 
 
 def _prune_cron_logs(days: int = 30) -> None:
@@ -260,7 +236,7 @@ def _dedupe_profile(profile_path) -> None:
         return
     ctx = json.loads(profile_path.read_text())
     if len(ctx.get("notes", [])) > 1:
-        _save_notes(profile_path, ctx["notes"], _dedupe_context(ctx["notes"]))
+        replace_seen_notes(ctx["notes"], _dedupe_context(ctx["notes"]))
 
 
 def _import_calendar() -> None:
@@ -304,7 +280,7 @@ def build_morning() -> dict:
     _run_step(errors, "purge_stale", lambda: _purge_stale_notes(profile_path))
     _run_step(errors, "gcal_import", _import_calendar)
     _run_step(errors, "prune_cron", _prune_cron_logs)
-    _run_step(errors, "purge_done_todos", lambda: _purge_done_todos(DATA_DIR / "exec_todos.json"))
+    _run_step(errors, "purge_done_todos", _purge_done_todos)
     overnight = _run_step(errors, "host_cron", lambda: __import__("cron_health").overnight_failures(_now_et().date() - timedelta(days=1)))
     if overnight:
         errors["host_cron"] = "; ".join(overnight)

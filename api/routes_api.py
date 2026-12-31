@@ -2,10 +2,8 @@
 nudge control. HTML page routes live in routes_views.py."""
 import html
 import json
-import time
 import asyncio
 from datetime import date
-from pathlib import Path
 
 from fastapi import Request, HTTPException
 from fastapi.responses import (
@@ -21,6 +19,7 @@ from helpers import (
 from monitor import schedule_monitor, flush_monitor, _entry_is_significant
 from monitor_sse import _monitor_subscribers, push_to_monitor
 import nudge_llm as _nllm
+import small_stores
 from nudge_loop import _nudge_tick
 
 _RD_COLUMNS = ["rd", "hq", "archives", "exile"]
@@ -117,12 +116,6 @@ async def api_rd_recalc(card_id: str, request: Request):
             n["active_node"] = _nudge._first_open(g["nodes"], g["edges"])
         _save_rd(rd)
     return {"ok": True, "nudge": card["nudge"]}
-
-
-def _atomic_write_json(path: Path, data) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2))
-    tmp.replace(path)
 
 
 def _minutes_late(card) -> int:
@@ -356,68 +349,54 @@ def api_context():
 
 
 @protected.patch("/api/context")
-async def api_context_patch(request: Request):
-    body = await request.json()
-    data = _load_json("profile", {"notes": []})
-    data["notes"] = body.get("notes", data.get("notes", []))
-    _atomic_write_json(DATA_DIR / "profile.json", data)
-    return {"ok": True}
+def api_context_edit(body: dict):
+    """Body `{was: {date, note}, note}`: change one note (/debug); a null `note` deletes it.
+    One note, not the list: a page opened earlier would put back an old list and drop what
+    Exec noted since."""
+    was, note = body.get("was"), body.get("note")
+    if not isinstance(was, dict) or "note" not in body or not (
+            note is None or (isinstance(note, str) and note.strip())):
+        raise HTTPException(status_code=400, detail="need {was, note}")
+    notes = small_stores.edit_note(was, note.strip() if note else None)
+    if notes is None:
+        raise HTTPException(status_code=409, detail="that note has changed or is gone")
+    return {"notes": notes}
 
 
-# Exec-panel scratch todo list — a lightweight, separate list from rd.json cards.
-# Lives in exec_todos.json. The checkbox sets `done` (PATCH); the item stays,
-# struck through, until the 4:30 morning run drops it (morning._purge_done_todos).
-def _save_todos(data) -> None:
-    _atomic_write_json(DATA_DIR / "exec_todos.json", data)
-
-
+# The scratch todo list on /rd: a lightweight list apart from the rd.json cards
+# (exec_todos.json). The checkbox sets `done` (PATCH); the item stays, struck
+# through, until the 4:30 morning run drops it (morning._purge_done_todos).
 @protected.get("/api/todos")
 def api_todos():
     return _load_json("exec_todos", {"items": []})
 
 
 @protected.post("/api/todos")
-async def api_todos_add(request: Request):
-    body = await request.json()
+def api_todos_add(body: dict):
     text = (body.get("text") or "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="empty todo")
-    data = _load_json("exec_todos", {"items": []})
-    item = {"id": f"todo-{int(time.time() * 1000)}", "text": text}
-    data.setdefault("items", []).append(item)
-    _save_todos(data)
-    return item
+    return small_stores.add_todo(text)
 
 
 @protected.patch("/api/todos/{todo_id}")
-async def api_todos_edit(todo_id: str, request: Request):
+def api_todos_edit(todo_id: str, body: dict):
     """Body `{text?, done?}`: edit the text and/or check it off (or back on)."""
-    body = await request.json()
     if "text" not in body and "done" not in body:
         raise HTTPException(status_code=400, detail="nothing to change")
     text = (body.get("text") or "").strip() if "text" in body else None
     if text is not None and not text:
         raise HTTPException(status_code=400, detail="empty todo")
-    data = _load_json("exec_todos", {"items": []})
-    item = next((t for t in data.get("items", []) if t.get("id") == todo_id), None)
+    done = bool(body["done"]) if "done" in body else None
+    item = small_stores.edit_todo(todo_id, text, done)
     if item is None:
         raise HTTPException(status_code=404, detail="todo not found")
-    if text is not None:
-        item["text"] = text
-    if "done" in body:
-        if body["done"]:
-            item["done"] = True
-        else:
-            item.pop("done", None)
-    _save_todos(data)
     return item
 
 
 @protected.delete("/api/todos/{todo_id}")
 def api_todos_delete(todo_id: str):
-    data = _load_json("exec_todos", {"items": []})
-    data["items"] = [t for t in data.get("items", []) if t.get("id") != todo_id]
-    _save_todos(data)
+    small_stores.drop_todos(lambda t: t.get("id") == todo_id)
     return {"ok": True}
 
 

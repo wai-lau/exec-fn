@@ -42,20 +42,13 @@ function enterEditMode(row, idx) {
   saveBtn.title = 'save';
   saveBtn.onclick = async () => {
     const text = textarea.value.trim();
-    if (!text) return;
-    profileNotes[idx] = { ...n, note: text };
-    await patchProfile();
-    renderProfile();
+    if (text) await patchNote(n, text, saveBtn);
   };
   const delBtn = document.createElement('button');
   delBtn.className = 'dbg-note-del';
   delBtn.textContent = '×';
   delBtn.title = 'delete';
-  delBtn.onclick = async () => {
-    profileNotes.splice(idx, 1);
-    await patchProfile();
-    renderProfile();
-  };
+  delBtn.onclick = () => patchNote(n, null, delBtn);
   textarea.addEventListener('keydown', e => {
     if (e.key === 'Escape') renderProfile();
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveBtn.click(); }
@@ -66,12 +59,22 @@ function enterEditMode(row, idx) {
   textarea.select();
 }
 
-async function patchProfile() {
-  await fetch('/api/context', {
+// Change one note on the server (`text` null deletes it) and draw the list it answers with,
+// which also has what Exec noted since this page loaded. On a failure the row stays open.
+async function patchNote(was, text, btn) {
+  const r = await fetch('/api/context', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ notes: profileNotes }),
-  });
+    body: JSON.stringify({ was: was, note: text }),
+  }).catch(() => null);
+  if (!r || !r.ok) {
+    btn.textContent = '!';
+    btn.title = r && r.status === 409 ? 'this note has changed: reload the page'
+      : 'not saved: try again';
+    return;
+  }
+  profileNotes = (await r.json()).notes;
+  renderProfile();
 }
 
 async function renderProfileSection(ctxRes) {
