@@ -123,6 +123,16 @@ def ensure_nudge(card: dict) -> dict:
     return card["nudge"]
 
 
+def bring_back(card: dict) -> None:
+    """A card returning from archives or exile starts its loop afresh and keeps its plan. It was
+    left as it stopped: `resolved` (archived by Exec or the morning), which no scan looks at
+    again, or still awaiting an answer (archived from its dialog)."""
+    n = card.get("nudge")
+    if isinstance(n, dict):
+        kept = {k: n[k] for k in ("graph", "active_node") if k in n}
+        card["nudge"] = {**default_nudge_state(), **kept}
+
+
 # ── dependency-graph helpers ──────────────────────────────────────────────────
 def _first_open(nodes: list, edges: list) -> str | None:
     """First not-done node whose prerequisites (incoming edges) are all done.

@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api"))
 
 import helpers  # noqa: E402
 import card_schedule  # noqa: E402
+import nudge  # noqa: E402
 
 TODAY = date.today()
 NEAR = (TODAY + timedelta(days=2)).isoformat()
@@ -124,6 +125,24 @@ def test_a_finished_card_comes_back_to_the_board(data_dir, column):
     assert (c["column"], c["scheduled_day"]) == ("hq", NEAR)
 
 
+@pytest.mark.parametrize("stage", ["resolved", "awaiting"])
+@pytest.mark.parametrize("move", [card_schedule.drop_on_day, card_schedule.apply_schedule])
+@pytest.mark.parametrize("column", ["archives", "exile"])
+def test_a_card_brought_back_is_nudged_again(data_dir, column, move, stage):
+    """Archived by Exec or by the morning it was `resolved`, which no scan ever looks at again;
+    archived from its dialog while waiting for an answer, it refused a later day."""
+    plan = {"nodes": [{"id": "n1", "label": "shoes", "done": True}, {"id": "n2", "label": "go"}],
+            "edges": [{"from": "n1", "to": "n2"}]}
+    _seed(data_dir, [_base(column=column, scheduled_day=TODAY.isoformat(), nudge={
+        **nudge.default_nudge_state(), "stage": stage, "awaiting_reply": True, "graph": plan,
+        "active_node": "n2", "next_nudge_at": "2026-01-01T10:00", "last_nudge_text": "Shoes?",
+        "consequences": {"asked_at": "x", "answer": "a fee", "decision": "delete"}})])
+    assert "error" not in move("c1", NEAR)
+    c = _card(data_dir, "c1")
+    assert (c["column"], c["scheduled_day"]) == ("hq", NEAR)
+    assert c["nudge"] == {**nudge.default_nudge_state(), "graph": plan, "active_node": "n2"}
+
+
 def test_an_active_nudge_refuses_a_later_day(data_dir):
     _seed(data_dir, [_base(column="hq", scheduled_day=TODAY.isoformat(),
                            nudge={"stage": "nudging", "consequences": {}})])
@@ -198,3 +217,5 @@ def test_exec_scheduling_nothing_it_can_place_writes_nothing(data_dir, card_id, 
 def test_only_putting_off_a_nudged_card_needs_the_talk(nudge, day, blocked):
     card = _base(scheduled_day=TODAY.isoformat(), nudge=nudge)
     assert card_schedule.nudge_resched_blocked(card, day) is blocked
+    card["column"] = "archives"      # a finished card has no running loop to put off
+    assert card_schedule.nudge_resched_blocked(card, day) is False

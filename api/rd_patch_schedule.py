@@ -14,7 +14,10 @@ def _due_day(c) -> str:
 
 def _patch_column_move(c, old, new_cards):
     """A card PATCHed into a different column."""
+    from nudge import bring_back
     from scheduler import schedule_to_day, logical_today_iso
+    if old.get("column") in ("archives", "exile") and c.get("column") in ("rd", "hq"):
+        bring_back(c)
     if old.get("column") == "hq" and c.get("column") != "hq":
         # Leaving hq drops the card off the week -- EXCEPT into archives,
         # where the move means "done" and scheduled_day is the only

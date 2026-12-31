@@ -7,6 +7,7 @@ The nudge protection lives here too, so both paths refuse to defer an
 active-nudge card without the consequences conversation.
 """
 from helpers import _RD_LOCK, _append_rd_log, _find_card, _load_rd, _save_rd
+from nudge import bring_back
 
 _ACTIVE_NUDGE_STAGES = ("nudging", "awaiting", "stalled", "consequences")
 
@@ -21,7 +22,7 @@ def nudge_resched_blocked(card: dict, requested: str | None) -> bool:
     """Due dates are protected: an active-nudge card can't be deferred without the
     consequences conversation. Same-day/earlier moves stay allowed."""
     n = card.get("nudge") or {}
-    if n.get("stage") not in _ACTIVE_NUDGE_STAGES:
+    if n.get("stage") not in _ACTIVE_NUDGE_STAGES or card.get("column") in ("archives", "exile"):
         return False
     if (n.get("consequences") or {}).get("answer"):
         return False
@@ -38,6 +39,9 @@ def apply_schedule(card_id: str, requested: str, dir_start_min: int | None = Non
         card = _find_card(rd, card_id)
         if not card:
             return {"error": f"Card not found: {card_id}"}
+        if card.get("column") not in ("rd", "hq"):
+            card["column"] = "rd"      # back from archives/exile, as in drop_on_day
+            bring_back(card)
         # The day turns over at 4:30, not midnight. On the calendar's day a card scheduled at
         # 00:30 for "today" got a slot counted from yesterday: it landed a day late.
         result = schedule_to_day(card, rd.get("cards", []), requested,
@@ -86,6 +90,8 @@ def drop_on_day(card_id: str, day: str) -> dict:
         old = card.get("due_date") or ""
         clock = card.get("scheduled_time") or (old.split("T", 1)[1] if "T" in old else "")
         due = f"{day}T{clock}" if clock else day
+        if card.get("column") not in ("rd", "hq"):
+            bring_back(card)
         dateable_only = bool(card.get("is_reminder") or card.get("is_book"))
         if dateable_only:
             if card.get("column") not in ("rd", "hq"):

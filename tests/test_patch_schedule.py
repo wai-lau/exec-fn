@@ -84,6 +84,17 @@ def test_a_finished_card_dragged_back_into_hq_is_placed_again():
     assert (c["column"], c["scheduled_day"]) == ("hq", TODAY)
 
 
+@pytest.mark.parametrize("column, to, stage", [
+    ("archives", "rd", "idle"), ("exile", "hq", "idle"), ("archives", "exile", "resolved"),
+    ("hq", "archives", "resolved")])
+def test_a_card_brought_back_can_be_nudged_again(column, to, stage):
+    old = _card(column=column, nudge={"version": 1, "stage": "resolved", "active_node": "n2"})
+    c = _patch(old, column=to)
+    assert (c["nudge"]["stage"], c["nudge"]["active_node"]) == (stage, "n2")
+    assert old["nudge"]["stage"] == "resolved"     # the copy it is compared with stays
+    assert "nudge" not in _patch(_card(column=column), column=to)
+
+
 # ── date and time edits on a placed card ─────────────────────────────────────
 
 def test_an_edited_date_moves_the_placed_card_with_it():

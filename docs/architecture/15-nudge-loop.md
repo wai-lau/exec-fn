@@ -99,6 +99,10 @@ A step nudges **exactly once**, at its start (`_due_nudge`). No reply -> `awaiti
   `stage=idle` (keeps graph; leaving `idle` clears `last_nudge_at`, so the card is nudged on its new
   day); `archive_card` -> `resolved`; `exile_card` leaves `stage` alone. The 4:30 reconcile (§15f)
   moves any live stage to `nudging` or `idle`.
+- **A card back from archives or exile starts its loop afresh and keeps its plan**
+  (`nudge.bring_back`: board save, calendar drop, Exec's `schedule_card`). Until 2026-12-31 one
+  archived by Exec or the morning stayed `resolved` and was never nudged again, one archived from
+  its dialog while awaiting an answer refused a later day, and `schedule_card` left it in archives.
 
 ### 15e. A nudge ASKS whether the step is done; it never asserts that it isn't
 
