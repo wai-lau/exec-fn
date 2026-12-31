@@ -72,3 +72,11 @@ def test_guests_neither_save_nor_resume(store):
 def test_reading_id_shape_is_checked():
     with pytest.raises(ValueError):
         routes.SaveBody(id="../../etc", messages=_msgs(1))
+
+
+def test_a_damaged_journal_is_set_aside_not_saved_over(store):
+    store.write_text('[{"messages": [')
+    _save(id="r-a", messages=_msgs(1))
+    assert [r["id"] for r in json.loads(store.read_text())] == ["r-a"]
+    [kept] = store.parent.glob("tarot_readings.json.unreadable-*")
+    assert kept.read_text() == '[{"messages": ['

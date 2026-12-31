@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from helpers import _read_json_or_set_aside
 from mtg.agent import stream_chat
 from mtg.lookup import lookup_rule
 from rate_limit import RateLimit, cap_messages, guest_hour
@@ -34,19 +35,16 @@ def _session_path(session_id: str) -> Path:
 
 def _append_exchange(session_id: str, user_msg: str, assistant_msg: str) -> None:
     path = _session_path(session_id)
-    if path.exists():
-        try:
-            session = json.loads(path.read_text())
-        except Exception:
-            session = {"id": session_id, "started_at": datetime.now().isoformat(timespec="seconds"), "exchanges": []}
-    else:
-        session = {"id": session_id, "started_at": datetime.now().isoformat(timespec="seconds"), "exchanges": []}
-    session["exchanges"].append({
-        "ts": datetime.now().isoformat(timespec="seconds"),
+    now = datetime.now().isoformat(timespec="seconds")
+    session = _read_json_or_set_aside(path, {}) or {"id": session_id, "started_at": now}
+    session.setdefault("exchanges", []).append({
+        "ts": now,
         "user": user_msg,
         "assistant": assistant_msg,
     })
-    path.write_text(json.dumps(session, indent=2))
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(session, indent=2))
+    tmp.replace(path)
 
 
 def _migrate_old_log() -> None:

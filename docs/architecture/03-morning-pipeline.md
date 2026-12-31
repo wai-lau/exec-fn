@@ -75,7 +75,8 @@ skip the lock — a private object + atomic replace make that safe.
 **`activity_log.json` has its own lock, `helpers._LOG_LOCK`**, held around the append and the
 morning rotation. Every reader goes through `read_activity_log()`: a damaged file is renamed to
 `activity_log.json.unreadable-<timestamp>` (kept, never deleted) and reads as empty, so it cannot
-stop the morning run or fail a board save. Pinned by `tests/test_activity_log.py`.
+stop the morning run or fail a board save. Pinned by `tests/test_activity_log.py`. The
+saved tarot readings and the /mtg sessions do the same (since 2026-12-31).
 
 ### 3b. scheduler.py — the time model
 

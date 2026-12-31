@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from auth import SESSION_TOKEN
-from helpers import DATA_DIR
+from helpers import DATA_DIR, _read_json_or_set_aside
 from rate_limit import RateLimit, cap_messages, guest_hour
 from tarot import openings, prefetch, voice_synth
 from tarot.agent import stream_chat
@@ -268,11 +268,8 @@ def _is_owner(request: Request) -> bool:
 
 
 def _load_readings() -> list:
-    try:
-        existing = json.loads(_READINGS_PATH.read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
-    return existing if isinstance(existing, list) else []
+    """Every kept reading. A damaged file is set aside, not saved over with one reading."""
+    return _read_json_or_set_aside(_READINGS_PATH, [])
 
 
 # One writer at a time: two quick saves of the same reading (a turn, then Reset)
