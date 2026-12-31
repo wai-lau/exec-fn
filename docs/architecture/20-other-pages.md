@@ -148,7 +148,7 @@ significant.
   changing the count.
 - **Owner notes** (Wai, 2026-11-30): one update per service, shown to everyone under its name (no
   description line since 2026-12-09). Stored in `api/data/status_notes.json` by owner-only `GET/POST
-  /api/status/notes` (`api/routes_status_notes.py`, file kept 0644 for `www-data`); A note stays
+  /api/status/notes` (`api/routes_status_notes.py`, file kept 0644 for `www-data`). A note stays
   until the owner clears it with `[edit update]` then `[clear]` (2026-12-09; it used to go after 30
   min of green). `status.js` asks that GET on load and, on a 200, adds `[post update]`/`[edit
   update]` under each service. The page reloads itself each minute from script (meta refresh only in
