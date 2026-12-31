@@ -39,7 +39,6 @@ var WHEEL_MAX_BURST = 3;       // slots a SINGLE wheel event may carry
 var WHEEL_GESTURE_MS = 220;    // idle gap that ends a scroll gesture
 var WHEEL_TAP_SLOP = 8;        // px of movement that still counts as a tap
 var WHEEL_NAV_MAX_MS = 900;    // never hold a tap's navigation longer than this
-var WHEEL_STILL_MS = 150;      // how long the wheel must rest before the CRT pane returns
 
 var wheelItems = [];
 var wheelN = 0;
@@ -57,7 +56,6 @@ var wheelDragging = false;
 var wheelStartY = 0;
 var wheelDragFrom = 0;  // wheel position when the drag began
 var wheelMoved = 0;     // furthest the live press has travelled
-var wheelStillTimer = 0;
 
 function wheelReduced() {
   return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -148,22 +146,7 @@ function wheelNormalize() {
   wheelPos = wheelTarget;
 }
 
-// While the wheel turns, html.wheel-moving hides the CRT punch pane
-// (landing.css): a backdrop-filter over moving content re-runs every frame
-// (owner call, 2026-12-17: it may drop out during a spin). It returns once the
-// wheel has rested WHEEL_STILL_MS, so the run of steps in one scroll gesture
-// does not flicker it on and off between them.
-function wheelMoving(on) {
-  clearTimeout(wheelStillTimer);
-  var de = document.documentElement;
-  if (on) { de.classList.add('wheel-moving'); return; }
-  wheelStillTimer = setTimeout(function () {
-    de.classList.remove('wheel-moving');
-  }, WHEEL_STILL_MS);
-}
-
 function wheelLand() {
-  wheelMoving(false);
   wheelNormalize();
   wheelRender();
   if (wheelPending) { var href = wheelPending; wheelPending = ''; location.href = href; }
@@ -185,7 +168,6 @@ function wheelFrame(now) {
 function wheelTick() {
   if (wheelReduced()) { wheelPos = wheelTarget; wheelLand(); return; }
   if (!wheelRaf) {
-    wheelMoving(true);
     wheelPrevFrame = 0;
     wheelRaf = requestAnimationFrame(wheelFrame);
   }
@@ -245,7 +227,6 @@ function wheelOnMove(e) {
   if (!wheelDragging) return;
   var dy = e.clientY - wheelStartY;
   if (Math.abs(dy) > wheelMoved) wheelMoved = Math.abs(dy);
-  if (wheelMoved > WHEEL_TAP_SLOP) wheelMoving(true);
   wheelPos = wheelDragFrom - dy / wheelPitch;
   wheelTarget = wheelPos;
   wheelRender();

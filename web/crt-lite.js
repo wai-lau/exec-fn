@@ -7,7 +7,7 @@
 // are static, cost nothing and stay.
 //
 // So it is measured, not guessed: time a run of frames once the page has
-// settled, and if the median is slow, add html.crt-lite (chrome.css hides the
+// settled, and if the median is slow, add html.crt-lite (crt.css hides the
 // two layers). The verdict is remembered for a week so a slow machine's next
 // visit starts light instead of lagging for the second it takes to find out.
 (function () {

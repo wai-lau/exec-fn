@@ -45,10 +45,9 @@ guarded.
 **Position is a float animated by `requestAnimationFrame`** (exponential settle, `WHEEL_TAU` 95ms
 off real elapsed time). **Nothing is CSS-transitioned** — a transition tweens in a straight line and
 flattens the arc — so the script writes `transform`/`opacity`/`visibility`/`pointer-events` inline
-per frame. While it turns, `html.wheel-moving` hides the CRT punch pane `.cyber-crt` (a
-backdrop-filter over moving content re-runs every frame; owner call, 2026-12-17); it returns after
-`WHEEL_STILL_MS` (150ms) at rest. Only the RESTING position is a whole slot, so a gesture always
-ends snapped.
+per frame. The page is as dark while it turns as at rest (owner rule, 2026-12-30): here the CRT
+punch is a colour-burn layer, not a backdrop-filter (§10a-bis). Only the RESTING position is a whole
+slot, so a gesture always ends snapped.
 
 | Input | Behaviour |
 |---|---|

@@ -17,6 +17,7 @@
     "#ffafaf",
     "#fff",
     "#ffffff",
+    "hsl(00%84%)",
     "hsl(${ch}/0.12)",
     "hsl(${ch}/0.45)",
     "hsl(${col.value}/${p.a})",

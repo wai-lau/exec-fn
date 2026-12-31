@@ -46,6 +46,27 @@ Hue and opacity are different knobs: dropping a stripe's alpha makes scanlines f
 
 So the punch caches (its backdrop is bg+lines+static content) and the sweep stays ABOVE them. `.cyber-scan` stays plain-alpha (a blend mode on the animated layer is the same trap). Never animate anything beneath the punch. `prefers-reduced-motion` stops the animations.
 
+### 10a-bis. The landing page burns instead
+
+On `/` something under the punch moves whenever the wheel turns. From 2026-12-17 the pane was hidden
+during a spin, which kept it smooth but paled the page from a mean grey of 30 to 45 of 255. Since
+2026-12-30 `landing.css` turns `.cyber-crt` into one grey layer with `mix-blend-mode: color-burn`,
+at rest and turning alike, so nothing switches. At rest it is at most 5 of 255 from the pane
+(mean 0.25; Chrome with a GPU, 1600x900 and 430x932). The 0.3px blur is gone there.
+
+Median ms per frame during a spin, on machines without a GPU:
+
+| Layer | Chromium 1600x900 | Firefox 1600x900 | WebKit 430x932 |
+|---|---|---|---|
+| none (hidden during a spin, until 2026-12-30) | 33 | 17 to 33 | 16 |
+| colour-burn | 33 | 17 | 16 |
+| the pane without its blur | 67 | 100 | 19 |
+| the pane | 67 to 83 | 100 | 25 to 29 |
+
+With a GPU (Chrome, up to 7680x4320) all four ran at 60 frames a second. A screenshot in
+Playwright's Firefox or WebKit leaves a backdrop-filter out but draws the burn: compare pages with
+the pane in Chromium. `tests/test_landing_browser.py` holds the grey at rest, turning and stopped.
+
 ### 10b. Zoom-lock
 
 Scanline geometry is `calc(N * var(--crt-u))`, `--crt-u = 1px * var(--crt-scale)`. `web/crt-zoom.js`
@@ -59,7 +80,12 @@ stripe is the same: a hard 1-unit green row in the second unit of every two.
 
 **The cached-composite argument holds only on a GPU.** With software compositing the backdrop pane re-runs on the CPU every frame anything moves, and the sweep moves every frame. Without the pane + sweep (then two panes) the landing goes from ~5fps to 60fps on a throttled software renderer; the blend layer and the wheel's blur were measured and are NOT the cost.
 
-`web/crt-lite.js` (loaded on `/` only, via `_LANDING_SCRIPT`) times up to `SAMPLES` 30 frames or `WINDOW_MS` 1.2s, starting 500ms after `load`; a median over `SLOW_MS` 25ms adds `html.crt-lite`, and crt.css hides `.cyber-crt`, `.cyber-scan` (static scanlines + tint stay). The verdict is kept in localStorage `crt.lite` (a timestamp) for 7 days. Headless WebKit/Chromium on the droplet are software-composited and go lite — clear `localStorage['crt.lite']` and pre-empt the check when the full stack is under test.
+`web/crt-lite.js` (loaded on `/` only, via `_LANDING_SCRIPT`) times up to `SAMPLES` 30 frames or
+`WINDOW_MS` 1.2s, starting 500ms after `load`; a median over `SLOW_MS` 25ms adds `html.crt-lite`,
+and crt.css hides `.cyber-crt`, `.cyber-scan` (static scanlines + tint stay; on `/` the burn layer
+stays too, 10a-bis). The verdict is kept in localStorage `crt.lite` (a timestamp) for 7 days.
+Headless WebKit/Chromium on the droplet are software-composited and go lite — clear
+`localStorage['crt.lite']` and pre-empt the check when the full stack is under test.
 
 ### 10c. Dimming on the dense pages
 
