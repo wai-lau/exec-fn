@@ -16,7 +16,8 @@
 #
 # The probe's exit codes carry the distinction that matters:
 #   0  the tool set is exactly ALLOWED_TOOLS
-#   1  an UNEXPECTED tool reached the model  -> a real finding, shout
+#   1  an UNEXPECTED tool, a plugin or an output style reached the model
+#      -> a real finding, shout
 #   2  the probe could not run (auth, network, SDK shape) -> noise, retry tomorrow
 # Escalating on 2 would cry wolf every time the box had a bad night.
 set -uo pipefail
@@ -89,7 +90,7 @@ case "$RC" in
   1)
     # Do NOT stamp: an unfixed drift must re-report every night rather than
     # going quiet because it was seen once.
-    say "!!! TOOL DRIFT after sdk bump to $VERSION -- a tool outside ALLOWED_TOOLS"
+    say "!!! TOOL DRIFT after sdk bump to $VERSION -- a tool outside ALLOWED_TOOLS, or a plugin"
     say "!!! /cc hands out a shell; review claude-box/server.mjs BUILTIN_TOOLS now"
     ;;
   *)

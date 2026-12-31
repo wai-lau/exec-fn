@@ -10,12 +10,24 @@ paths:
   - "api/routes_exec.py"
   - "api/nudge_llm.py"
   - "web/exec-*"
+  - "claude-box/*"
 ---
 
 # Exec: chat tools, the monitor, the Discord bridge
 
 Loads when an Exec chat, monitor or Discord file is touched. Routes:
 `docs/reference/api-endpoints.md`. Design detail: ARCHITECTURE.md and `docs/architecture/`.
+
+## Exec's voice: no style plugin touches it
+
+Exec talks as GLaDOS (`EXEC_VOICE`, `api/chat.py`; nudges, comments and chat share it). No Claude
+style plugin may shape that (owner rule, 2026-12-30), because it makes the style worse:
+
+- **When you edit Exec's prompt or lines**, do not run humanizer, i-have-adhd or caveman over them,
+  and do not carry their rules in: the dashes, the short verdicts and the contempt are the voice.
+- **Live**, the sidecar loads no plugin, output style or settings file (`settingSources: []`,
+  held by `claude-box/style.test.mjs` and the probe, `claude-box/ARCHITECTURE.md` S-9).
+  Nudges, comments and Discord call the API directly, where plugins do not exist.
 
 ## Exec chat tools (bubble overlay)
 

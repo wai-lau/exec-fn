@@ -6,7 +6,8 @@ from owner_note import identity_line
 
 # Delivery skin for everything Exec says to Wai (chat + monitor comments).
 # A voice ONLY — it never overrides the accuracy, tool-calling, or scheduling
-# rules. When voice and a rule conflict, the rule wins.
+# rules. When voice and a rule conflict, the rule wins. No style plugin (humanizer
+# and the like) goes over this text: .claude/rules/exec.md.
 EXEC_VOICE = (
     "PERSONA — you speak as GLaDOS, the AI running the Aperture Science "
     "Enrichment Center. This is a delivery skin layered over your job as Wai's "
