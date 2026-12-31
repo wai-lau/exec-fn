@@ -40,6 +40,7 @@ until then.
 | `/rd`: date and month at the top, then under the books bar | the bar starts at last visit's height (`rd-books-room.js`, `localStorage` `rd.booksH`) |
 | `/rd` on a desktop: calendar rows 46px, then 29 | `rd-split.js` loads before `rd.js`, so the first month drawn is already fitted |
 | `/rd`: cards 4px taller once Iosevka landed | the card's foot and the bars' chips have a line height of their own |
+| `/hosaka`: sliders and text box moved twice, by up to 24px | the stand-in font there too; the top row keeps the mode strip's height |
 
 A browser's first visit to `/rd` has no height to go by, and a visit with another number of books
 has the wrong one: the date and month still move once then.

@@ -115,6 +115,18 @@ def test_cards_and_bars_keep_their_height_when_the_font_lands(open_page):
     assert tall[0] == tall[1]
 
 
+def test_hosaka_stands_before_its_font_and_the_mode_strip(open_page):
+    """With the home computer on: its "offline" line takes room of its own."""
+    parts = ("#tts-cb", "#tts-temperature", "#tts-text")
+    page = open_page("/hosaka", hold=r"/api/hosaka/health")
+    page.evaluate("document.getElementById('tts-status').textContent = ''")
+    page.evaluate("document.getElementById('gpu-mode').hidden = false")
+    ready = [page.evaluate(_BOX, part) for part in parts]
+    held = open_page("/hosaka", hold=r"/fonts/|/(gpu-mode|tts)\.js")
+    for part, there in zip(parts, ready):
+        assert abs(held.evaluate(_BOX, part)[1] - there[1]) <= 3, part
+
+
 def test_the_note_field_never_shows_as_a_bare_input(open_page):
     page = open_page("/rd", hold=r"/exec-bubble\.css", board=[])
     page.wait_for_selector("#exec-todo-input")

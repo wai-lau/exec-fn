@@ -9,7 +9,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  font: 15px/1.5 'Iosevka Mayukai Monolite', ui-monospace, monospace;
+  font: 15px/1.5 var(--font-mono);
   color: hsl(var(--green-hsl) / 0.8);
 }
 
@@ -41,8 +41,10 @@
 
 /* Top line: connected-users count on the left, then the diagnostic status
    (offline reason / glados-only), and the GPU-mode toggle flush right (pushed
-   there by margin-left:auto below). The status shrinks/wraps between them. */
+   there by margin-left:auto below). The status shrinks/wraps between them.
+   As tall as that strip from the start: it is shown once its state is known. */
 .tts-presence-row {
+  min-height: 28.5px;
   display: flex;
   align-items: baseline;
   gap: var(--space-4);
