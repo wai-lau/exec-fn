@@ -217,3 +217,13 @@ flowchart TD
 - **It cannot see** a tab that is frozen or closed, a phone without a connection, or a page that
   looks wrong without an error.
 - The test suite's requests (`x-ratelimit-exempt`) are checked but never counted.
+
+### 20o. The 404 page
+
+A browser that opens an address that does not exist gets a page (`api/not_found.py`, wired in
+`main.py`; owner rule, 2026-12-31, her text): a small 404, one sentence and a link home, on the
+landing page's black and green, status 404. "A browser" = GET or HEAD with `text/html` in `Accept`,
+outside `/api/`; every other request keeps `{"detail": ...}`. The page is the same for every address
+and visitor, and a page behind a sign-in still answers 401 (the redirect to a login) before any 404,
+so it does not tell whether a protected file exists. No `web/404.html`: `StaticFiles` would send
+that to scripts and images too. Pinned by `tests/test_not_found.py`.

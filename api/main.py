@@ -27,6 +27,7 @@ from routers import public, protected, guest_protected
 from security_headers import SecurityHeadersMiddleware
 from asset_version import VersionedAssetsMiddleware
 import log_masking
+from not_found import not_found_handler
 import routes_views  # noqa: F401  — registers HTML routes on the shared routers
 import routes_api    # noqa: F401  — registers JSON routes on the shared routers
 import routes_morning  # noqa: F401  — POST /api/morning
@@ -204,6 +205,8 @@ async def unauthorized_handler(request: Request, exc: HTTPException):
         return RedirectResponse("/login", status_code=302)
     return JSONResponse({"detail": "Unauthorized"}, status_code=401)
 
+
+app.add_exception_handler(404, not_found_handler)   # a page for a browser, JSON for the rest
 
 app.include_router(public)
 app.include_router(protected)

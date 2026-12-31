@@ -1,0 +1,34 @@
+/* The 404 page (api/not_found.py): the landing page's black and green, one sentence, one link. */
+.not-found {
+  min-height: 100dvh;
+  padding: var(--space-8);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  color: hsl(var(--green-hsl));
+}
+.not-found h1, .not-found a {
+  font-family: var(--font-pixel);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-normal);
+  line-height: var(--lh-none);
+  letter-spacing: var(--tracking-wide);
+}
+.not-found h1 { color: hsl(var(--green-hsl) / 0.8); }
+.not-found p {
+  max-width: 34rem;
+  margin: var(--space-7) 0 var(--space-8);
+  font-size: var(--fs-xl);
+  line-height: var(--lh-relaxed);
+  text-wrap: balance;
+}
+.not-found a {
+  padding: var(--space-3) var(--space-4);   /* a thumb's worth around a short word */
+  text-transform: uppercase;
+  text-decoration: none;
+  color: hsl(var(--green-hsl));
+}
+.not-found a:hover, .not-found a:focus-visible {
+  text-shadow: 0 0 8px hsl(var(--green-hsl) / 0.45);
+}
