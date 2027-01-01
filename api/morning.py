@@ -161,13 +161,15 @@ def _roll_and_schedule(cards: list, today_iso: str) -> set:
     """Roll past-dated scheduled_day forward; auto-schedule rd cards due
     within the 7-day window (rd->hq) on their due day. Returns ids needing
     a today restack."""
-    from scheduler import schedule_to_day
+    from scheduler import YEARLY, schedule_to_day
     restack: set[str] = set()
     for c in cards:
         sd = c.get("scheduled_day")
         # No-Rollover cards don't roll: a missed fixed occurrence stays in the past
         # rather than moving to today.
         if sd and sd < today_iso and c.get("column") in ("rd", "hq") and not c.get("no_rollover"):
+            if c.get("recur_type") in YEARLY:
+                c.setdefault("recur_from", sd[:10])   # placed before adopt_due kept it
             c["scheduled_day"] = today_iso
             restack.add(c["id"])
     for c in cards:
@@ -176,7 +178,8 @@ def _roll_and_schedule(cards: list, today_iso: str) -> set:
         # card whose due date has already passed is left alone here too —
         # schedule_to_day clamps an overdue target to today, which is exactly
         # the rollover this flag exists to prevent.
-        if not dd or c.get("scheduled_day") or c.get("column") != "rd":
+        # A book is dated but never scheduled: it would lose the date it is due back.
+        if not dd or c.get("scheduled_day") or c.get("column") != "rd" or c.get("is_book"):
             continue
         if c.get("no_rollover") and dd[:10] < today_iso:
             continue

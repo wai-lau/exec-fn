@@ -348,8 +348,12 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     if not card.get("recur_type"):
         return None
     # A scheduled card has no due date (scheduler.adopt_due): step from its
-    # scheduled day instead, and carry its clock time onto the next due date.
-    base = card.get("due_date") or card.get("scheduled_day") or ""
+    # scheduled day instead, and carry its clock time onto the next due date. A
+    # birthday or holiday steps from its own date (recur_from): the morning run
+    # moves a missed one to today, which would be next year's date too.
+    from scheduler import YEARLY
+    yearly = card.get("recur_from") if card["recur_type"] in YEARLY else None
+    base = card.get("due_date") or yearly or card.get("scheduled_day") or ""
     next_due = _next_recurrence(base, card["recur_type"], card=card)
     if not next_due:
         return None
@@ -361,7 +365,8 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     if clock:
         next_due = f"{next_due}T{clock}"
     key = (card.get("title", "").lower(), next_due[:10])
-    if key in {(c.get("title", "").lower(), (c.get("due_date") or "")[:10]) for c in all_cards}:
+    if key in {(c.get("title", "").lower(),
+                (c.get("due_date") or c.get("scheduled_day") or "")[:10]) for c in all_cards}:
         return None
     clone = copy.deepcopy(card)
     # ms timestamp alone can collide when one patch archives two recurring
@@ -374,6 +379,7 @@ def recurring_clone(card: dict, all_cards: list) -> dict | None:
     clone["column"] = "rd"
     clone["due_date"] = next_due
     clone.pop("recur_day", None)
+    clone.pop("recur_from", None)
     if card["recur_type"] not in ("week", "bi-week") and own_day > int(next_due[8:10]):
         clone["recur_day"] = own_day    # this month lacks its day; the next may not
     clone["scheduled_day"] = None

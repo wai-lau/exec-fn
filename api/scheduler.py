@@ -67,6 +67,10 @@ def event_clock(c: dict) -> datetime | None:
         return None
 
 
+# A birthday or holiday falls on its own date, whatever day the reminder was seen on.
+YEARLY = ("birthday", "holiday")
+
+
 def adopt_due(card: dict) -> None:
     """A scheduled card has NO due date (owner rule, 2026-11-28: a due date is
     only for unscheduled cards; once a card is scheduled it loses its due date
@@ -76,6 +80,8 @@ def adopt_due(card: dict) -> None:
     if not card.get("scheduled_day"):
         return
     dd = card.get("due_date") or ""
+    if dd and card.get("recur_type") in YEARLY:
+        card["recur_from"] = dd[:10]    # the real date, wherever the card is moved to
     if "T" in dd and not card.get("scheduled_time"):
         card["scheduled_time"] = dd.split("T")[1][:5]
     if dd:

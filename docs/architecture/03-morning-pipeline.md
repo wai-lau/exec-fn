@@ -53,7 +53,14 @@
   11-27, 11-30. A new host job or a new failure string adds a `MARKERS` entry.
 - **Sidecar thread**: the panel's thread lives in the cc sidecar (§7f), not `chat.json`, so deleting `chat.json` alone left the panel on yesterday's conversation. The route calls `cc_client.new_conversation()` after `build_morning()`; the sidecar archives before dropping its pointer and refuses (500) if the archive fails, surfacing as `errors.cc_new`.
 - **Errors are posted, not buried**: any entry in `errors`, or a crash of `build_morning()`, goes through `routes_morning._post_morning_errors` — a `monitor` message in the fresh `chat.json` plus a `{comment}` push (panel replays it, Discord DMs it). A clean morning posts nothing. The route also pushes `{cards_changed}`.
-- **Open pages reload** (2026-11-01): the server side reset fine, but a tab left open overnight kept yesterday's Exec transcript in its DOM. The route ends by writing `data/nightly.json` `{at}`; public `GET /api/nightly` returns it. `web/nightly-reload.js`, appended to every `_build_nav` page (owner + guest), records the stamp at load, re-asks on `visibilitychange` and every 5 min, and reloads when it moves — deferred while a field has focus. A crashed morning writes no stamp, so nothing reloads. Pages without the nav (`/spire`, `/nightfall`, landing, `/recruiter`, `/graph`) don't carry it.
+- **Open pages reload** (2026-11-01): the server side reset fine, but a tab left open overnight
+  kept yesterday's Exec transcript in its DOM. The route ends by writing `data/nightly.json`
+  `{at}`; public `GET /api/nightly` returns it. `web/nightly-reload.js`, appended to every
+  `_build_nav` page (owner + guest), records the stamp at load, re-asks on `visibilitychange` and
+  every 5 min, and reloads when it moves — deferred while a field has focus, a card dialog is
+  open, or a message or note is typed and not sent (`unsaved()`). A crashed morning writes no
+  stamp, so nothing reloads. Pages without the nav (`/spire`, `/nightfall`, landing, `/recruiter`,
+  `/graph`) don't carry it.
 - **Roll/layout block** runs under `_RD_LOCK`: first `_archive_passed_no_rollover` — every rd/hq `no_rollover` card whose day (`scheduled_day`, else the due date) is before today goes to archives ON that day, nudge resolved, recurring ones revived via `recurring_clone`; logged `source=morning` + `actor=morning`, which the monitor skips. Before 2026-11-10 such a card sat in hq outside the visible week, /hq's `consult_oracle` re-dayed it (a rollover after all) and a hand archive recorded the wrong day; `consult_oracle` now leaves a passed `no_rollover` card alone. Then `_roll_and_schedule` (past `scheduled_day` on rd/hq cards -> today, except `no_rollover`; dated rd cards inside the window -> hq via `schedule_to_day`, a past-due `no_rollover` card is left alone), restack of carryover + unpositioned today cards, `layout_day` from `AUTOSTACK_ANCHOR` (10:00), then `nudge_deadlines.morning_reconcile`.
 
 ### rd.json concurrency — `helpers._RD_LOCK`
@@ -101,7 +108,10 @@ All `dir_start_min` / `scheduled_day` logic lives here. Window = `SCHED_WINDOW_D
   the backlog leaves no date at all. **`event_clock`** is the one reader of a card's event time
   (scheduled_time on a scheduled card, a timed due_date otherwise), used by `timed_start_min` and
   `nudge_deadlines.card_deadline`. Repeats step from the scheduled day when there is no due date and
-  carry the time onto the clone's due date (`helpers.recurring_clone`). The card dialog's date field
+  carry the time onto the clone's due date (`helpers.recurring_clone`), except a birthday or holiday
+  (`scheduler.YEARLY`): it keeps its real date in `recur_from` and steps from that, because the
+  morning run moves a missed one to today and next year's date moved along. Books are dated but the
+  morning run never schedules them (they lost the date). The card dialog's date field
   shows the due date or, failing that, the scheduled day; an edit is sent as `due_date` and the
   PATCH moves the scheduled day to it. A card still holding both (none live after the 2026-11-28
   migration) shows its date red with `!` on /rd when the due date is earlier.

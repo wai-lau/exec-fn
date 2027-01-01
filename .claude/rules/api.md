@@ -71,6 +71,8 @@ comments**. **ARCHITECTURE.md §20i**.
 `rd` with reset `scheduled_day` and `due_date` advanced via `_next_recurrence()`. The clone's
 `nudge` state and `dir_start_min` are stripped — each occurrence starts its own loop. In a month
 without its day the clone keeps `recur_day` (the 31st, waiting on Feb 28th) and goes back to it.
+A birthday or holiday steps from its own date, `recur_from` (kept by `adopt_due` and the morning
+roll), not from the day it was seen on. **ARCHITECTURE.md §3b**.
 
 **rd.json concurrency**: every read-modify-write holds `helpers._RD_LOCK` around the WHOLE
 load→mutate→save, never across an LLM/network call; `_load_rd()` returns a private object,
