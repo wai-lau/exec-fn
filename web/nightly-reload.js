@@ -3,7 +3,8 @@
 // kept yesterday's transcript and board in its DOM. The page notes the last
 // run's stamp at load (/api/nightly, the server's clock, so no skew), then
 // re-asks whenever it comes back into view and every 5 min; a new stamp ->
-// reload. Never while Wai is typing: that waits for the field to lose focus.
+// reload. Never over something typed: it waits while a field has focus, and as
+// long as a card dialog is open or a message or note is written and not sent.
 (function () {
   var seen;
   var pending = false;
@@ -13,8 +14,21 @@
     return !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
   }
 
+  // Words or files that only this page holds. Tapping "save" takes the focus out
+  // of the card dialog before the tap lands, so focus alone is not enough, and a
+  // hidden tab keeps its draft too. The /rd search box is no draft.
+  function unsaved() {
+    if (document.querySelector('.cd-ov.open')) return true;
+    if (typeof execPending !== 'undefined' && execPending.length) return true;
+    return [...document.querySelectorAll('[contenteditable="true"], textarea, input[type=text]')]
+      .some(function (el) {
+        if (el.id === 'rd-search' || el.closest('.cd-ov')) return false;
+        return el.isContentEditable ? !!el.textContent.trim() : el.value !== el.defaultValue;
+      });
+  }
+
   function reload() {
-    if (!document.hidden && typing()) { pending = true; return; }
+    if (unsaved() || (!document.hidden && typing())) { pending = true; return; }
     location.reload();
   }
 
