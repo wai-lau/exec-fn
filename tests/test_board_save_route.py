@@ -156,3 +156,12 @@ def test_exec_puts_a_new_card_on_top_and_logs_it_as_its_own(board):
     assert new["estimated_time"] == helpers._DEFAULT_MINUTES and "is_reminder" not in new
     assert board.log() == [{"action": "created", "title": "Buy milk", "source": "Exec",
                             "column": "rd"}]
+
+
+def test_an_edit_to_a_deleted_card_does_not_bring_back_a_broken_one(board):
+    board.put(card("a"))
+    with pytest.raises(routes_api.HTTPException) as gone:
+        board.save({"id": "dead", "notes": "typed"})
+    assert gone.value.status_code == 410
+    board.save({"id": "dead", "order": 1}, {"id": "a", "order": 4})   # a drag past it still saves
+    assert set(board.cards()) == {"a"} and board.cards()["a"]["order"] == 4

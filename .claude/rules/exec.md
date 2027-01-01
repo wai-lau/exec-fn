@@ -59,7 +59,8 @@ existed, with an invented card id). Cost: ~9s to first text on an action turn vs
   recurring card's next occurrence via `helpers.recurring_clone` — the same helper `PATCH /api/rd`
   uses, so both archive paths clone identically.
 - `exile_card`: Move card to exile column (drop / won't-do). Clears `scheduled_day`.
-- `update_card`: Edit title/category/size (importance)/estimated_time/prep_time/notes/is_book
+- `update_card`: Edit title/category/size (importance)/estimated_time/prep_time/notes/is_book; a
+  `notes` that lacks a line the card has is refused, unless `replace_notes`
   (`is_reminder`/`no_rollover` are not in its schema — set them on `create_card`). Size is a manual
   importance rating — not derived from estimated_time. `estimated_time` is total (prep+event);
   `prep_time` is the decomposed prep slice (`estimated_time - prep_time` = the atomic event).

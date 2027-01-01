@@ -115,10 +115,12 @@ and three named files. The folder is the submodule's whole checkout, and until 2
 `?source=` query param (`rd` default / `Exec` / `hq`; `dirs` is a legacy label in
 `monitor._SRC_LABELS`). Atomic write. **Merge-by-id, NOT whole-array replace**
 (`helpers._merge_cards`): clients send only touched cards with only the fields they own (rd.js `{id,
-order}`, plus `column` when it changed; card-dialog the edited card, with `nudge` only when a
-breakdown step was edited in that dialog; hq timeline the mutated card); the server shallow-merges
+order}`, plus `column` when it changed; card-dialog the fields edited in it, `nudge` only when a
+breakdown step was; hq timeline what the drag changed, `patchFields`), so what Exec or another
+device wrote meanwhile stays; the server shallow-merges
 onto disk by id, so omitted fields (esp. server-owned `card["nudge"]`) survive. A sent `nudge`
-replaces wholesale. Unknown id = new card. Side-effects run on the merged list:
+replaces wholesale. Unknown id = new card when it has a title and column, else an edit to a card
+deleted meanwhile: left out, 410 when nothing else was sent. Side-effects run on the merged list:
 `apply_patch_schedule` (`rd_patch_schedule.py`: hq<->rd moves; re-pin `dir_start_min` to
 `event_time - prep` via `scheduler.timed_start_min` when a timed due_date or `prep_time` changes, a
 plain drag is left alone), recurring revival on archived `recur_type` cards, monitor debounce if

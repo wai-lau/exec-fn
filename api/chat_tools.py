@@ -143,12 +143,27 @@ def _apply_size_time(card: dict, input_: dict, changed: list) -> None:
     # importance (size) is a manual rating now — no longer derived from time
 
 
+def _dropped_note_lines(card: dict, input_: dict) -> list:
+    """Lines of the card's notes that an update_card call would silently erase: sending
+    only the new entry as `notes` did that."""
+    if "notes" not in input_ or input_.get("replace_notes"):
+        return []
+    new = input_["notes"] or ""
+    return [ln.strip() for ln in (card.get("notes") or "").splitlines()
+            if ln.strip() and ln.strip() not in new]
+
+
 def _tool_update_card(input_: dict) -> dict:
     with _RD_LOCK:
         rd = _load_rd()
         card = _find_card(rd, input_.get("id", ""))
         if not card:
             return {"error": f"Card not found: {input_.get('id')}"}
+        lost = _dropped_note_lines(card, input_)
+        if lost:
+            return {"error": "Nothing changed: these notes would lose lines. Send the current text "
+                             "plus the new entry, or replace_notes=true if Wai asked to rewrite "
+                             "them.", "missing": lost, "current_notes": card["notes"]}
         changed = []
         if "is_reminder" in input_:
             _apply_reminder_flag(card, input_, changed)
@@ -296,8 +311,7 @@ def _tool_decompose_task(input_: dict) -> dict:
         if not card:
             return {"error": f"Card not found: {input_.get('id')}"}
         n = _nudge.ensure_nudge(card)
-        n["graph"] = {"nodes": result["nodes"], "edges": result["edges"]}
-        n["active_node"] = result["active_node"]
+        _nudge.set_plan(n, result, keep_places=False)
         _nd.compute_deadlines(card)          # appends the event block
         g = n["graph"]
         if n["active_node"] not in {nd["id"] for nd in g["nodes"]}:

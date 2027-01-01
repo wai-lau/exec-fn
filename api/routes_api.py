@@ -107,8 +107,7 @@ async def api_rd_recalc(card_id: str, request: Request):
         if not card:
             raise HTTPException(status_code=404)
         n = _nudge.ensure_nudge(card)
-        n["graph"] = {"nodes": result["nodes"], "edges": result["edges"]}
-        n["active_node"] = result["active_node"]
+        _nudge.set_plan(n, result, keep_places=False)
         n["triage_pending"] = False
         _nd.compute_deadlines(card)          # appends the event block
         g = n["graph"]
@@ -226,6 +225,16 @@ def _flag_triage(new_cards: list, old_cards: dict) -> None:
             c["nudge"]["triage_pending"] = True
 
 
+def _known_or_whole(sent: list, old_cards: dict) -> list:
+    """The sent cards minus edits to a card that no longer exists: a page opened
+    before Exec deleted it sends just the edited fields, and merged in they would
+    come back as a card with no title or column. 410 when that leaves nothing."""
+    kept = [c for c in sent if c.get("id") in old_cards or (c.get("title") and c.get("column"))]
+    if sent and not kept:
+        raise HTTPException(status_code=410, detail="that card was deleted")
+    return kept
+
+
 @protected.patch("/api/rd")
 async def api_rd_patch(request: Request, source: str = "rd"):
     from helpers import _load_rd, _save_rd, _merge_cards, _RD_LOCK
@@ -245,7 +254,8 @@ async def api_rd_patch(request: Request, source: str = "rd"):
         # The existing schedule/log/revival side-effects below all run on this
         # MERGED full-board list exactly as they used to run on a client-sent
         # whole array, diffing it against the same `old_cards` disk snapshot.
-        new_cards = _merge_cards(disk_cards, body.get("cards", []))
+        sent = _known_or_whole(body.get("cards", []), old_cards)
+        new_cards = _merge_cards(disk_cards, sent)
 
         # Apply side-effects that mutate new_cards in place (scheduled_day logic)
         apply_patch_schedule(new_cards, old_cards)

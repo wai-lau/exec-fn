@@ -134,6 +134,28 @@ def bring_back(card: dict) -> None:
 
 
 # ── dependency-graph helpers ──────────────────────────────────────────────────
+def _step_name(node: dict) -> str:
+    return " ".join((node.get("label") or "").lower().split())
+
+
+def set_plan(n: dict, plan: dict, *, keep_places: bool) -> None:
+    """Put a rebuilt plan on the nudge block `n` without undoing what Wai did to the
+    old one: a step of the same name that was done stays done and, with
+    `keep_places`, stays where it was put on the timeline. By name, because the
+    model numbers its steps afresh."""
+    old = {_step_name(nd): nd for nd in n["graph"]["nodes"]}
+    for nd in plan["nodes"]:
+        was = old.get(_step_name(nd)) or {}
+        if was.get("done"):
+            nd["done"] = True
+        if keep_places and was.get("tl_offset") is not None:
+            nd["tl_offset"] = was["tl_offset"]
+    n["graph"] = {"nodes": plan["nodes"], "edges": plan["edges"]}
+    open_ids = {nd["id"] for nd in plan["nodes"] if not nd.get("done")}
+    n["active_node"] = (plan["active_node"] if plan["active_node"] in open_ids
+                        else _first_open(plan["nodes"], plan["edges"]))
+
+
 def _first_open(nodes: list, edges: list) -> str | None:
     """First not-done node whose prerequisites (incoming edges) are all done.
 

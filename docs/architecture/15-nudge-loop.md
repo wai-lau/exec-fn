@@ -36,9 +36,14 @@ An in-process asyncio loop (`_run_nudge_loop`, `nudge_loop.py`; lifespan-started
 | `awaiting_reply`, `last_nudge_text` | one-nudge-per-step latch; previous nudge fed back as an anti-repeat signal |
 | `consequences` | `{asked_at, answer, decision}` |
 | `auto_deadline` | staggered deadline for a today card with no fixed one (`assign_auto_deadlines`; stacks by `_lead` from now, in `order`) |
-| `triage_pending` | title/notes changed (`routes_api._flag_triage`, `chat_tools`) -> next tick runs `triage_sync` and rebuilds the plan only if `needs_update`; a result is dropped (flag kept) if the graph's done-state moved during the LLM call |
+| `triage_pending` | title/notes changed -> next tick runs `triage_sync`; the plan is rebuilt only on `needs_update` (rules below the table) |
 | `version` | `1` |
 | `window_deadline`, `redecompose_count`, `redecompose_at` | **vestigial**: the first is only ever set to `None`, the other two are never incremented |
+
+A triage result is dropped (flag kept) if a step was ticked, renamed or re-timed during the LLM
+call. The flag is set by `routes_api._flag_triage` and `chat_tools`. Every rebuild goes through
+`nudge.set_plan`: a step of the same name that was done stays done, and after a triage it also keeps
+its place on the timeline (`tl_offset`).
 
 `redecompose_count` is still read: `chat.py` and `nudge_llm.py` put it in the prompt, always 0.
 
