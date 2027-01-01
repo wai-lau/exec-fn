@@ -119,3 +119,29 @@ def test_a_card_due_later_moves_to_today_without_a_warning(hq):
     }}""")
     page.wait_for_timeout(300)
     assert page.locator("#hq-toast.show").count() == 0
+
+
+@pytest.mark.parametrize("leave", ["pagehide", "visibilitychange"])
+def test_a_drop_is_saved_when_the_page_is_left_at_once(hq, leave):
+    page, board = hq
+    page.evaluate("""leave => {
+        queueUpdate("a", "2031-05-06", 3);
+        Object.defineProperty(document, "hidden", {value: true, configurable: true});
+        (leave === "pagehide" ? window : document).dispatchEvent(new Event(leave));
+        clearTimeout(saveTimer);          // what a closed or frozen page does to it
+    }""", leave)
+    page.wait_for_timeout(300)
+    assert board.by_id("a")["scheduled_day"] == "2031-05-06"
+    assert len(board.patches("/api/hq")) == 1
+
+
+def test_a_timeline_drag_sends_only_what_it_moved(hq):
+    """A note written between the read and the write stays."""
+    page, board = hq
+    page.evaluate("""async () => { await saveEstimatedTime("t", 45);
+                                   await saveStartTime("t", 600); }""")
+    for body in board.patches():
+        assert set(body["cards"][0]) <= {"id", "estimated_time", "dir_start_min",
+                                         "scheduled_time", "due_date"}
+    assert board.by_id("t")["estimated_time"] == 45
+    assert board.by_id("t")["dir_start_min"] == 600

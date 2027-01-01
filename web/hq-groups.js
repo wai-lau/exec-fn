@@ -44,19 +44,10 @@ function fmtClock(min) {
   return `${hh}:${String(mm).padStart(2, '0')}${ap}`;
 }
 
-// Persist a single field on one card without clobbering the rest: refetch the
-// card as the server has it, mutate, PATCH. Used for sub-step time/size/done.
-// A failure reaches the toast via saveOk/saveFailed (hq-save.js, same scope).
+// Change one card's own fields, sub-step time/size/done included (patchFields,
+// hq-save.js). A failure reaches the toast via saveFailed (same scope).
 async function patchCard(cid, mutate) {
-  try {
-    const card = await fetchCard(cid);   // hq-save.js
-    if (!card) return;
-    mutate(card);
-    // Merge-patch contract: send only the one card we touched, not the whole
-    // board snapshot — the server shallow-merges by id, so a stale full-array
-    // PATCH would otherwise clobber other cards' server-owned nudge state.
-    saveOk(await fetch('/api/rd', {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({cards: [card]})}));
-  } catch (e) { saveFailed(e); }
+  try { await patchFields(cid, mutate); } catch (e) { saveFailed(e); }
 }
 // Lock every still-default sub-step to an explicit offset so editing one never
 // shifts the others (a default start = the running sum of prior steps' estimates,

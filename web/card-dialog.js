@@ -182,6 +182,8 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
   let _cdCallback = null;
   let _cdSource = 'rd';
   let _cdNudgeEdited = false;   // a breakdown step was edited since the last save
+  let _cdShown = {};            // the fields as opened or last saved (_fields)
+  let _cdDueShown = '';
 
   function _togglePages(show) {
     document.getElementById('cd-pages-wrap').style.display = show ? 'block' : 'none';
@@ -264,22 +266,22 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     return iso;
   }
 
-  // Merge-patch contract: the dialog edits exactly one card — send only that
-  // card, so the server's shallow merge-by-id leaves every other
-  // fetched-at-open-time card untouched on disk. `nudge` rides along only when a
-  // breakdown step was edited here: a sent one replaces the stored one whole, and
-  // the nudge loop writes there every ~30s while the dialog is open. fetch()
-  // resolves on a 4xx/5xx, so a bad status is thrown: every caller goes through
-  // _saving.
-  async function _patch(card) {
-    const sent = {...card}, edited = _cdNudgeEdited;
-    if (!edited) delete sent.nudge;
+  // Merge-patch contract: send only what was edited here (`changes`), so a note
+  // Exec added, a done tap on another device or a nudge step taken while the
+  // dialog was open stays on disk. A sent `nudge` replaces the stored one whole.
+  // fetch() resolves on a 4xx/5xx, so a bad status is thrown: every caller goes
+  // through _saving.
+  async function _patch(card, changes) {
+    const sent = {id: card.id, ...changes}, edited = _cdNudgeEdited;
+    if (edited) sent.nudge = card.nudge;
+    if (Object.keys(sent).length === 1) return;   // nothing edited: nothing to write
     _cdNudgeEdited = false;
     try {
       const r = await fetch(`/api/rd?source=${_cdSource}`, {
         method: 'PATCH', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({cards: [sent]}),
       }).catch(() => { throw new Error('save failed (offline)'); });
+      if (r.status === 410) throw new Error('this card was deleted');
       if (!r.ok) throw new Error('save failed (HTTP ' + r.status + ')');
     } catch (e) {
       _cdNudgeEdited = _cdNudgeEdited || edited;
@@ -346,6 +348,8 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     const _pt = c.prep_time || 0, _et = c.estimated_time || 0;
     document.getElementById('cd-prep').value = fmtDuration(_pt);
     document.getElementById('cd-dur').value = fmtDuration(_et ? Math.max(0, _et - _pt) : 0);
+    _cdShown = _fields();
+    _cdDueShown = document.getElementById('cd-due').value;
     // Open first so the graph can measure layout (autoscroll to the active step).
     document.getElementById('cd-modal').classList.add('open');
     const hasGraph = !!(c.nudge && c.nudge.graph && c.nudge.graph.nodes && c.nudge.graph.nodes.length);
@@ -378,50 +382,52 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
     return c.scheduled_time ? c.scheduled_day + 'T' + c.scheduled_time : c.scheduled_day;
   }
 
-  // Read every dialog field onto the card and persist it. Shared by every footer
-  // button, so nothing typed is lost whichever one ends the edit. Done and exile
-  // pass the column to move to. It goes on a copy: after a failed move the dialog
-  // is still open, and a later save must not carry the card off the board.
+  // Every dialog field but the date, as card fields.
+  function _fields() {
+    const val = id => document.getElementById(id).value;
+    const on = id => document.getElementById(id).checked;
+    const f = {
+      category: val('cd-cat'), notes: val('cd-notes').trim(),
+      recur_type: on('cd-recurring') ? val('cd-recur') : null,
+      is_reminder: on('cd-reminder'), no_rollover: on('cd-norollover'), is_book: on('cd-book'),
+      pinned_reminder: on('cd-reminder') && on('cd-pin-reminder'),
+      size: on('cd-reminder') ? null : val('cd-size'), prep_time: null,
+    };
+    if (val('cd-title').trim()) f.title = val('cd-title').trim();
+    if (!f.is_reminder) {
+      // Time = prep (lead-up) + work; estimated_time is their sum (the schedule block).
+      f.prep_time = parseDuration(val('cd-prep')) || 0;
+      const total = f.prep_time + (parseDuration(val('cd-dur')) || 0);
+      if (total > 0) f.estimated_time = total;
+    }
+    if (f.is_book) {
+      const page = id => { const n = parseInt(val(id)); return isNaN(n) ? null : n; };
+      f.current_page = page('cd-current-page');
+      f.total_pages = page('cd-total-pages');
+    }
+    return f;
+  }
+
+  // Save the fields that differ from what the dialog showed (_cdShown). Shared by
+  // every footer button, so nothing typed is lost whichever one ends the edit. Done
+  // and exile pass the column to move to; it never goes on `c`, so a save after a
+  // failed move does not carry the card off the board.
   async function _collectAndPatch(column) {
     const c = _cdCards.find(x => x.id === _cdId);
     if (!c) return null;
-    c.title = document.getElementById('cd-title').value.trim() || c.title;
-    c.category = document.getElementById('cd-cat').value;
-    const isReminder = document.getElementById('cd-reminder').checked;
-    c.size = isReminder ? null : document.getElementById('cd-size').value;
-    // Time = prep (lead-up) + work; estimated_time is their sum (the schedule block).
-    const prep = parseDuration(document.getElementById('cd-prep').value) || 0;
-    const work = parseDuration(document.getElementById('cd-dur').value) || 0;
-    if (isReminder) {
-      c.prep_time = null;
-    } else {
-      c.prep_time = prep;
-      if (prep + work > 0) c.estimated_time = prep + work;
-    }
+    const f = _fields(), changes = {};
+    Object.keys(f).forEach(k => { if (f[k] !== _cdShown[k]) changes[k] = f[k]; });
     const dueRaw = document.getElementById('cd-due').value;
-    // The field shows a year-less rendering of c.due_date (_fmt). Only re-parse
+    // The field shows a year-less rendering of the date (_fmt). Only re-parse
     // when the text actually changed -- round-tripping the untouched string
     // through _parseMD's "already passed this year -> bump" heuristic would
     // silently corrupt the year on every save that doesn't touch due date.
-    const dueWasShown = _cdDate(c) ? _fmt(_cdDate(c)) : '';
-    if (dueRaw !== dueWasShown) {
-      c.due_date = await _resolve(dueRaw, c.size, c.estimated_time);
+    if (dueRaw !== _cdDueShown) {
+      changes.due_date = await _resolve(dueRaw, f.size, f.estimated_time || c.estimated_time);
     }
-    c.notes = document.getElementById('cd-notes').value.trim();
-    c.recur_type = document.getElementById('cd-recurring').checked
-      ? document.getElementById('cd-recur').value : null;
-    c.is_reminder = document.getElementById('cd-reminder').checked;
-    c.no_rollover = document.getElementById('cd-norollover').checked;
-    c.is_book = document.getElementById('cd-book').checked;
-    c.pinned_reminder = c.is_reminder ? document.getElementById('cd-pin-reminder').checked : false;
-    if (c.is_book) {
-      const cp = parseInt(document.getElementById('cd-current-page').value);
-      const tp = parseInt(document.getElementById('cd-total-pages').value);
-      c.current_page = isNaN(cp) ? null : cp;
-      c.total_pages  = isNaN(tp) ? null : tp;
-    }
-    await _patch(column ? {...c, column} : c);
-    return c;
+    await _patch(c, column ? {...changes, column} : changes);
+    _cdShown = f; _cdDueShown = dueRaw;
+    return Object.assign(c, changes);
   }
 
   window.cdSave = async function() {
@@ -460,6 +466,7 @@ body:has(.cd-ov.open) #exec-bubble { display:none !important; }
       if (d && d.nudge) {
         c.nudge = d.nudge; c.notes = notes;
         _cdNudgeEdited = false;   // the server stored this one itself
+        Object.assign(_cdShown, {notes, prep_time: prep, estimated_time: c.estimated_time});
         const has = !!(c.nudge.graph && c.nudge.graph.nodes && c.nudge.graph.nodes.length);
         document.getElementById('cd-graph-label').style.display = has ? 'flex' : 'none';
         document.getElementById('cd-graph').style.display = has ? 'block' : 'none';

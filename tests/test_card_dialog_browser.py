@@ -181,3 +181,54 @@ def test_a_failed_breakdown_says_so(open_dialog):
     page.wait_for_selector(TOAST["rd"], timeout=4000)
     assert "breakdown failed" in page.text_content(TOAST["rd"])
     assert page.is_enabled("#cd-breakdown")
+
+
+def test_a_save_keeps_what_changed_elsewhere_while_the_dialog_was_open(open_dialog):
+    """Exec adds a note and another device finishes the card; here only the title changes."""
+    page, board = open_dialog(notes="old note", category="Self")
+    board.by_id("c1").update(notes="old note\nadded by Exec", column="archives", size="boulder")
+    page.fill("#cd-title", "new title")
+    _press(page, "save")
+    page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
+    now = board.by_id("c1")
+    assert (now["title"], now["notes"]) == ("new title", "old note\nadded by Exec")
+    assert (now["column"], now["size"]) == ("archives", "boulder")
+
+
+def test_closing_an_untouched_dialog_writes_nothing(open_dialog):
+    page, board = open_dialog(category="from the calendar", notes=" spaced ", estimated_time=95)
+    page.click("#cd-modal", position={"x": 2, "y": 2})      # a tap beside the card saves
+    page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
+    assert board.patches() == []
+
+
+def test_every_edited_field_is_sent(open_dialog):
+    page, board = open_dialog()
+    page.fill("#cd-title", "T")
+    page.fill("#cd-notes", "N")
+    page.fill("#cd-prep", "30m")
+    page.fill("#cd-dur", "1h")
+    page.select_option("#cd-size", "plan")
+    page.select_option("#cd-cat", "Hobby")
+    for box in ("norollover", "book", "recurring"):
+        page.check(f"#cd-{box}")
+    page.select_option("#cd-recur", "month")
+    page.fill("#cd-current-page", "7")
+    page.fill("#cd-total-pages", "90")
+    _press(page, "save")
+    page.wait_for_selector("#cd-modal.open", state="hidden", timeout=4000)
+    [patch] = [body["cards"][0] for body in board.patches()]
+    assert patch == {"id": "c1", "title": "T", "notes": "N", "prep_time": 30,
+                     "estimated_time": 90, "size": "plan", "category": "Hobby",
+                     "no_rollover": True, "is_book": True, "recur_type": "month",
+                     "current_page": 7, "total_pages": 90}
+
+
+def test_a_deleted_card_says_so_and_keeps_the_text(open_dialog):
+    page, board = open_dialog()
+    board.fail["PATCH /api/rd"] = 410
+    page.fill("#cd-notes", "typed")
+    _press(page, "save")
+    page.wait_for_selector(TOAST["rd"], timeout=4000)
+    assert "deleted" in page.text_content(TOAST["rd"])
+    assert page.input_value("#cd-notes") == "typed"

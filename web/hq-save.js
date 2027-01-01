@@ -27,12 +27,28 @@ async function fetchCard(cardId) {
   return rd.cards.find(c => c.id === cardId);
 }
 
-async function saveStartTime(cardId, startMin) {
-  await whileSaving(() => _saveStartTime(cardId, startMin));
-}
-async function _saveStartTime(cardId, startMin) {
+// Change one card: `mutate` edits it as the server has it now, and only the fields
+// that came out different are sent. The server merges by id, so a note or a nudge
+// step written between the read and this write stays.
+async function patchFields(cardId, mutate) {
   const card = await fetchCard(cardId);
   if (!card) return;
+  const was = {};
+  Object.keys(card).forEach(k => { was[k] = JSON.stringify(card[k]); });
+  mutate(card);
+  const sent = {id: cardId};
+  Object.keys(card).forEach(k => { if (JSON.stringify(card[k]) !== was[k]) sent[k] = card[k]; });
+  if (Object.keys(sent).length === 1) return;
+  saveOk(await fetch('/api/rd', {
+    method: 'PATCH', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({cards: [sent]}),
+  }));
+}
+
+async function saveStartTime(cardId, startMin) {
+  await whileSaving(() => patchFields(cardId, card => _moveStart(card, startMin)));
+}
+function _moveStart(card, startMin) {
   card.dir_start_min = startMin;
   // Dragging the block on the today timeline moves the event with it: keep the
   // event time = block start + prep, so the due TIME follows the drag while the
@@ -43,26 +59,12 @@ async function _saveStartTime(cardId, startMin) {
   const hhmm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   if (card.scheduled_time) card.scheduled_time = hhmm;
   else if (card.due_date) card.due_date = card.due_date.split('T')[0] + 'T' + hhmm;
-  // Merge-patch contract: send only the one mutated card, not the whole
-  // fetched snapshot — the server shallow-merges by id, preserving every
-  // other card's server-owned nudge state that this snapshot doesn't carry.
-  saveOk(await fetch('/api/rd', {
-    method: 'PATCH', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({cards: [card]}),
-  }));
 }
 
 async function saveEstimatedTime(cardId, mins) {
   setStatus('saving...');
   try {
-    const card = await fetchCard(cardId);
-    if (card) {
-      card.estimated_time = mins;
-      saveOk(await fetch('/api/rd', {
-        method: 'PATCH', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({cards: [card]}),
-      }));
-    }
+    await patchFields(cardId, card => { card.estimated_time = mins; });
     setStatus('saved');
     setTimeout(() => setStatus(''), 1200);
   } catch(e) { saveFailed(e); }
@@ -93,7 +95,7 @@ async function flushUpdates() {
   setStatus('saving...');
   await whileSaving(async () => {
     saveOk(await fetch('/api/hq', {
-      method: 'PATCH',
+      method: 'PATCH', keepalive: true,   // it outlives the page (below)
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({updates}),
     }));
@@ -101,6 +103,12 @@ async function flushUpdates() {
     setTimeout(() => setStatus(''), 1500);
   });
 }
+
+// Leaving /hq right after a drop: the move still waits for its 600 ms, and a page
+// that is gone or frozen never sends it.
+function flushOnLeave() { if (saveTimer) flushUpdates(); }
+window.addEventListener('pagehide', flushOnLeave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushOnLeave(); });
 
 // A drop that takes a card off its day redraws the board from the server. The
 // reload follows the save, however long that takes: timed beside it, a slow save
