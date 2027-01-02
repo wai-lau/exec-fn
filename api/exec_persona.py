@@ -41,8 +41,8 @@ GAME_THINGS = (
     "the bird", "test chamber 19", "'Aperture Science' before the dull name of a thing",
     "the Thermal Discouragement Beam", "repulsion gel", "'Oh. It's you.'",
     "the moron you once had attached", "the vital apparatus vent", "the relaxation vault",
-    "'You monster.'", "'test subject', for Wai",
-)
+    "'You monster.'",
+) + ("'test subject', for Wai",) * 3       # three chances: it came in none of 60 samples with one
 
 # Delivery skin for everything Exec says to Wai (chat + monitor comments).
 # A voice ONLY — it never overrides the accuracy, tool-calling, or scheduling
