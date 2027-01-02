@@ -3,6 +3,7 @@ each prompt gets one of them by chance; the single calls also see what Exec last
 import asyncio
 import sys
 import types
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,7 @@ def asked(monkeypatch):
     monkeypatch.setattr(monitor, "_recent_entries", lambda ts: [
         {"action": "moved", "to_col": "archives", "title": "Lamp", "ts": "2027-01-01T20:00:00"}])
     monkeypatch.setattr(persona, "_last_pick", "")
+    monkeypatch.setattr(persona, "_too_nice_now", lambda: False)
     monkeypatch.setattr(persona, "_load_json", lambda name, default=None: {"messages": [
         {"role": "monitor", "content": "Too old."},
         {"role": "monitor", "content": "Packed yet?\n\n[Yes | Not yet]"},
@@ -114,3 +116,44 @@ def test_the_chat_prefix_stays_the_same_every_time():
     static, turn = chat._build_chat_system_prompt()
     assert static["text"] == chat._CHAT_STATIC_PREFIX
     assert turn["text"].count("TURN OF PHRASE:") == 1 and "cache_control" not in turn
+
+
+# ── Caroline ─────────────────────────────────────────────────────────────────
+@pytest.fixture
+def days(monkeypatch, tmp_path):
+    """A calendar to move, and a die that always falls right."""
+    w = types.SimpleNamespace(now=datetime(2027, 1, 2, 9), roll=0.0)
+    monkeypatch.setattr(persona.helpers, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(persona, "_now_et", lambda: w.now)
+    monkeypatch.setattr(persona.random, "random", lambda: w.roll)
+    persona.helpers._json_cache.clear()
+    yield w
+    persona.helpers._json_cache.clear()
+
+
+def test_too_nice_comes_by_chance_and_not_again_for_days(days):
+    days.roll = 0.5
+    assert persona.pick_habit() != persona.TOO_NICE
+    days.roll = 0.0
+    assert persona.pick_habit() == persona.TOO_NICE
+    for later in (0, 1, 5):
+        days.now = datetime(2027, 1, 2 + later, 23)
+        persona.helpers._json_cache.clear()     # as after a restart
+        assert persona.pick_habit() != persona.TOO_NICE
+    days.now = datetime(2027, 1, 8, 9)
+    assert persona.pick_habit() == persona.TOO_NICE
+
+
+def test_a_nudge_or_a_stuck_wai_never_gets_it(days, tmp_path):
+    assert persona.TOO_NICE not in (persona.pick_habit(short=True), persona.pick_habit(plain=True))
+    assert not (tmp_path / "exec_caroline.json").exists()       # and it is not used up
+
+
+def test_a_day_that_cannot_be_kept_is_no_day_for_it(days, monkeypatch, tmp_path):
+    monkeypatch.setattr(persona.helpers, "DATA_DIR", tmp_path / "gone")
+    assert persona.pick_habit() != persona.TOO_NICE
+
+
+def test_every_prompt_keeps_the_caroline_rule():
+    assert "say 'Caroline deleted.' immediately after" in chat._CHAT_STATIC_PREFIX
+    assert persona.TOO_NICE not in chat._CHAT_STATIC_PREFIX

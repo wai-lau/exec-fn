@@ -15,6 +15,11 @@ game thing and one nothing, never the same twice running; a nudge draws only fro
 for nudges, which made up a log; "praise, then the measure", which made up counts and hours (so the
 habits now forbid both). Pinned in `tests/test_exec_persona.py`.
 
+**Too nice** (owner rule, 2027-01-02): now and then one line is truly kind, and Exec blames it on
+what is left of Caroline and deletes her. `pick_habit()` gives that (`TOO_NICE`) to one comment or
+chat turn in ten, at the earliest six days after the last (`data/exec_caroline.json`, the day it was
+offered). Never to a nudge, which has no room for it; the text leaves it out when Wai is stuck.
+
 **Exec's own changes never trigger a comment.** `exec_tools.run_tool` runs the handler through `_as_exec`, which sets the `helpers.LOG_ACTOR` contextvar (`"exec"`) INSIDE the worker thread (cannot leak across requests); `_append_rd_log_batch` copies it onto each entry as `actor: "exec"`. `_by_exec` is checked by `_is_commentable`, `_entry_is_significant` and `generate_encouragement`. The marker is `actor`, NOT `source`: the panel's archive/exile taps PATCH `/api/rd?source=Exec` and still earn a comment. Pinned by `tests/test_monitor_actor.py`.
 
 ### 16a. What counts as significant

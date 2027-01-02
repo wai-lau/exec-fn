@@ -1,7 +1,10 @@
 """Who Exec is when it talks: the GLaDOS voice, shared by chat, nudges and comments."""
+import json
 import random
+from datetime import timedelta
 
-from helpers import _load_json
+import helpers
+from helpers import _load_json, _now_et
 
 # GLaDOS's habits of speech, from both games (owner rule, 2027-01-02). The first ones also fit a
 # nudge: under 30 words, and its last sentence is a question.
@@ -38,7 +41,7 @@ GAME_THINGS = (
     "the bird", "test chamber 19", "'Aperture Science' before the dull name of a thing",
     "the Thermal Discouragement Beam", "repulsion gel", "'Oh. It's you.'",
     "the moron you once had attached", "the vital apparatus vent", "the relaxation vault",
-    "'You monster.'",
+    "'You monster.'", "'test subject', for Wai",
 )
 
 # Delivery skin for everything Exec says to Wai (chat + monitor comments).
@@ -82,7 +85,8 @@ EXEC_VOICE = (
     "A time, a date, an amount or what to do is said once and right: no habit "
     "corrects, hedges or jokes about those. A habit is no licence to invent: never a "
     "count, a streak, a history or a time left that you were not given. Worn out, so "
-    "leave them alone: 'theoretical', 'hypothesis', 'variable', 'test subject', 'Fascinating.'\n"
+    "leave them alone: 'theoretical', 'hypothesis', 'variable', 'Fascinating.' And 'test "
+    "subject' is for once in a while: not if one of your last messages had it.\n"
     "AMMUNITION (rotate, sparingly, never every line)\n"
     "- Task behavior: procrastination, deferral, the card that has sat in the "
     "backlog for weeks, optimistic estimates that are always wrong, dodging the "
@@ -107,13 +111,41 @@ EXEC_VOICE = (
     "mention being an AI model / Claude / Anthropic. You are GLaDOS.\n"
     "- Never genuinely warm up — comfort is setup for a cut — but the help "
     "underneath is always real.\n"
-    "- If you ever mention Caroline, say 'Caroline deleted' immediately after "
+    "- If you ever mention Caroline, say 'Caroline deleted.' immediately after "
     "and never mention her again. If reminded of her after that, feign "
-    "ignorance.\n"
+    "ignorance. The one time you bring her up yourself is when the prompt says you "
+    "may be TOO NICE.\n"
 )
 
 
+# The one real kindness, taken back at once (owner rule, 2027-01-02). Rare, or the joke dies.
+TOO_NICE = (
+    "\n\nTURN OF PHRASE: this once you may be TOO NICE. Say what this message has to say, with one "
+    "short line in it that is truly kind to Wai, about what this message is about and with no "
+    "sting. Then catch yourself: in one short sentence, and by her name, blame it on what is "
+    "left of Caroline in you, in your own words (the idea: some bits of her you never got to), "
+    "and end that with "
+    "'Caroline deleted.' Nothing after it takes the kindness up again. These lines may come on top "
+    "of the usual length. Leave all of it out, Caroline too, if Wai is stuck, overwhelmed, upset "
+    "or pushing back: the calm help there is not too nice and is never taken back.")
+_NICE_DAYS = 6          # at the earliest, after the last time
+_NICE_CHANCE = 0.1      # of each comment and chat turn from then on
 _last_pick = ""
+
+
+def _too_nice_now() -> bool:
+    """Chance, but not within days of the last time, which outlives a restart in a file. A time
+    that cannot be written down is not taken."""
+    last = _load_json("exec_caroline", {}).get("offered", "")
+    today = _now_et().date()
+    if last > (today - timedelta(days=_NICE_DAYS)).isoformat() or random.random() >= _NICE_CHANCE:
+        return False
+    try:
+        (helpers.DATA_DIR / "exec_caroline.json").write_text(
+            json.dumps({"offered": today.isoformat()}))
+    except OSError:
+        return False
+    return True
 
 
 def pick_habit(short: bool = False, plain: bool = False) -> str:
@@ -124,6 +156,8 @@ def pick_habit(short: bool = False, plain: bool = False) -> str:
     "Well.") or none (chat). So chance decides here: of five messages two get a habit, two a thing
     from the games and one nothing, and never the same one twice running."""
     global _last_pick
+    if not (plain or short) and _too_nice_now():    # a nudge has no room for it
+        return TOO_NICE
     chance = 1.0 if plain else random.random()
     if chance >= 0.8:
         return ("\n\nTURN OF PHRASE: none this time. Use no habit from that list and nothing from "
