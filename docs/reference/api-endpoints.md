@@ -173,6 +173,11 @@ Every API route, one line each. Indexed from CLAUDE.md and
 - POST `/api/exec/tool/{name}`: **Sidecar token only.** Runs one Exec card tool via
   `exec_tools.run_tool` (the same dispatcher the chat path uses) → `{result}`; pushes
   `{cards_changed}`.
+- GET `/api/yt-dlp/state`: Guest-or-full. `{ok, message}`: can this visitor download now, and why
+  not; a guest also gets `left`, the owner `guests` `{open, today, refused}`.
+- POST `/api/yt-dlp/jobs` `{link, form: best|m4a}`, GET `…/jobs/{job}`, GET `…/jobs/{job}/file`:
+  Guest-or-full, each caller's own jobs only. Errors are `{detail: {error, message}}`.
+- POST `/api/yt-dlp/guests` `{open}`: **Owner-only.** The guests' switch. **ARCHITECTURE.md §20o**.
 - GET `/api/printer/health`: Guest-or-full. `{ok:true}` 200 when the printer's SPA shell answers
   through the tunnel, `{ok:false}` 503 otherwise (printer off / home box asleep / tunnel down).
   `/printer` polls it to mount/unmount the SPA iframe (owner) or the camera (guest).

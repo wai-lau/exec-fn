@@ -1,0 +1,123 @@
+/* /yt-dlp: one field, one button, then the file. Looks like /hosaka (tts.css). */
+.yt {
+  max-width: 620px;
+  height: 100%;
+  margin: 0 auto;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1.5rem 1rem calc(var(--nav-h, 64px) + 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font: 15px/1.5 var(--font-mono);
+  color: hsl(var(--green-hsl) / 0.8);
+}
+
+.yt-top {
+  min-height: 28.5px; /* as tall as the guests switch, which comes a moment later */
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--fs-sm);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+#yt-note {
+  color: hsl(var(--green-hsl) / 0.45);
+}
+
+#yt-guests {
+  flex-shrink: 0;
+}
+
+#yt-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.yt input,
+.yt select,
+.yt-row button,
+.yt-button {
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: hsl(var(--bg-hsl));
+  border: 1px solid hsl(var(--green-hsl) / 0.45);
+  border-radius: var(--radius-3);
+  padding: var(--space-2-5) var(--space-4);
+}
+
+.yt input {
+  width: 100%;
+  font-size: var(--fs-xl); /* under 16px an iPhone zooms the page into the field */
+}
+
+.yt-row {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.yt-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.yt-row button,
+.yt-button {
+  flex: 0 0 auto;
+  cursor: pointer;
+  font-weight: var(--fw-bold);
+  text-align: center;
+  text-decoration: none;
+  color: hsl(var(--bg-hsl));
+  background: hsl(var(--green-hsl) / 0.8);
+  border-color: hsl(var(--green-hsl));
+}
+
+.yt-row button:hover:not(:disabled),
+.yt-button:hover {
+  background: hsl(var(--green-hsl));
+}
+
+.yt-row button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.yt [hidden] {
+  display: none;
+}
+
+#yt-title {
+  overflow-wrap: anywhere;
+}
+
+#yt-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: var(--space-2);
+  appearance: none;
+  border: 0;
+  background: hsl(var(--green-hsl) / 0.12);
+}
+
+#yt-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+#yt-bar::-webkit-progress-value {
+  background: hsl(var(--green-hsl) / 0.8);
+}
+
+#yt-bar::-moz-progress-bar {
+  background: hsl(var(--green-hsl) / 0.8);
+}
+
+#yt-say {
+  min-height: 1.5em;
+}

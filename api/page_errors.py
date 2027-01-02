@@ -30,7 +30,7 @@ from routers import protected, public
 PAGES = frozenset({
     "/", "/UI", "/debug", "/emet", "/exec", "/graph", "/guest", "/hosaka", "/hq", "/login", "/mtg",
     "/nightfall", "/noodle", "/noodle-tc", "/printer", "/privacy", "/rd", "/recruiter",
-    "/security", "/spire", "/tarot", "/zombo"})
+    "/security", "/spire", "/tarot", "/yt-dlp", "/zombo"})
 SCRIPT_KINDS = frozenset({
     "Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "URIError", "EvalError",
     "AggregateError", "InternalError", "DOMException"})

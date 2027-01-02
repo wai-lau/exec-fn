@@ -284,6 +284,7 @@ every `§N` reference still resolves here, then one click to the file.
 - [20k. `/exec` + `/privacy` (Google OAuth verification)](docs/architecture/20-other-pages.md#20k-exec--privacy-google-oauth-verification)
 - [20m. Phone notifications](docs/architecture/20-other-pages.md#20m-phone-notifications)
 - [20n. Browser error reports](docs/architecture/20-other-pages.md#20n-browser-error-reports)
+- [20o. `/yt-dlp`](docs/architecture/20-other-pages.md#20o-yt-dlp)
 
 ## 21. noodle — moved to its own repo
 

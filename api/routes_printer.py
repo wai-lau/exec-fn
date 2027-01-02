@@ -35,7 +35,7 @@ import websockets
 from fastapi import Request, Response, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from auth import API_KEY, SESSION_TOKEN, is_guest_session, same_secret
+from auth import SESSION_TOKEN, is_guest_session, is_owner, same_secret
 from pages import _render_page, _tmpl
 from printer_camera import CONTENT_TYPE as CAMERA_CONTENT_TYPE, GUEST_FRAME_INTERVAL, camera
 from printer_status import public_status, status
@@ -64,19 +64,10 @@ _HTTP_TIMEOUT = httpx.Timeout(10.0, connect=4.0, read=60.0, write=None)
 _PROXY_METHODS = ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"]
 
 
-def _is_owner(request: Request) -> bool:
-    """Full-session cookie or the admin bearer -- the tier that may drive the
-    machine. Everyone else who got past the guest gate is a read-only viewer."""
-    if same_secret(request.cookies.get("session"), SESSION_TOKEN):
-        return True
-    auth = request.headers.get("authorization", "")
-    return auth.startswith("Bearer ") and same_secret(auth[7:], API_KEY)
-
-
 def _has_view_access(request: Request) -> bool:
     """The guest gate, checked by hand for the routes that can't take the
     router dependency (see printer_video)."""
-    return _is_owner(request) or is_guest_session(request.cookies.get("guest_session"))
+    return is_owner(request) or is_guest_session(request.cookies.get("guest_session"))
 
 
 @guest_protected.get("/printer", response_class=HTMLResponse)
@@ -85,7 +76,7 @@ async def printer_page(request: Request):
     marked on the wrapper so printer.js never even mounts the SPA frame (the
     proxy route would 401 it anyway; this is the belt to that braces)."""
     html = _tmpl("printer.html")
-    guest = not _is_owner(request)
+    guest = not is_owner(request)
     if guest:
         html = html.replace('<main class="printer">', '<main class="printer" data-readonly="1">', 1)
     return _render_page("printer", html, full_height=True, guest=guest)
@@ -139,7 +130,7 @@ async def printer_video(request: Request):
         return JSONResponse({"detail": "Unauthorized"}, status_code=401)
     if not camera.can_admit():
         return JSONResponse({"ok": False, "detail": "too many viewers"}, status_code=503)
-    interval = 0.0 if _is_owner(request) else GUEST_FRAME_INTERVAL
+    interval = 0.0 if is_owner(request) else GUEST_FRAME_INTERVAL
     return StreamingResponse(
         camera.frames(min_interval=interval),
         media_type=CAMERA_CONTENT_TYPE,

@@ -229,3 +229,54 @@ outside `/api/`; every other request keeps `{"detail": ...}`. The page is the sa
 and visitor, and a page behind a sign-in still answers 401 (the redirect to a login) before any 404,
 so it does not tell whether a protected file exists. No `web/404.html`: `StaticFiles` would send
 that to scripts and images too. Pinned by `tests/test_not_found.py`.
+
+### 20o. `/yt-dlp`
+
+Paste a YouTube link, save the video's sound as YouTube has it (2027-01-02). Guest-gated like
+`/mtg` (owner decision, 2027-01-01). It is in the owner's nav only; no public page links to it.
+
+```mermaid
+%%{init: {"flowchart": {"htmlLabels": false}}}%%
+flowchart LR
+  B["browser"] -->|"link"| S["routes_ytdlp.py"]
+  S -->|"video id, form, who"| T["reverse tunnel :8133"]
+  T --> H["yt_box.py, home server"]
+  H -->|"yt-dlp"| Y["YouTube"]
+  H -->|"sound file"| S
+  S -->|"passed on, not stored"| B
+```
+
+- **Why at home:** YouTube answers the droplet's address with "Sign in to confirm you're not a
+  bot" (tried 2027-01-01). The home server's address works. Nothing here tries to get past that
+  check; if home is turned away too, the page says so.
+- **Best quality** is the best sound stream there is (mostly Opus), moved into a plain `.opus` or
+  `.m4a` file without a conversion. "Plays everywhere" takes YouTube's own AAC stream, also
+  unconverted.
+- **The link never travels.** `video_id()` accepts YouTube's hosts only and hands on 11 characters;
+  `yt_box.py` checks them again, rebuilds the address, and runs yt-dlp with an argument list, its
+  YouTube extractor only, and no cookies.
+- **Limits:**
+
+| | Guest | Owner |
+|---|---|---|
+| Downloads a day | 5 each, 30 together | no limit |
+| Length, size | 20 minutes, 60 MB | no limit |
+| At a time | 1, and one file kept | any, queued |
+| Order | after the owner's | first |
+| From YouTube, to the site | 2 MB/s, 1 MB/s | 6 MB/s, 4 MB/s |
+
+- For everyone: one download runs at a time, no playlists, no live streams, a file is kept for half
+  an hour, and 8 GB of the home server's disk stay free. The line measured 133 Mbit/s down and 110
+  up; the paces keep the TV streams going.
+- **A guest's count** hangs on the guest login and on the address, so a new login brings no new
+  allowance. Both are kept as keyed hashes in `data/yt_dlp.json` and dropped at midnight. The home
+  server gets one hash and shows a job only to the hash that asked. Its log has no video, title or
+  asker.
+- **The guests' switch** is on the owner's page (`POST /api/yt-dlp/guests`). Closing also ends
+  running guest downloads and removes guests' files. It closes by itself when YouTube turns the
+  home server away and stays closed until the owner opens it; at 30 a day it is closed until
+  midnight. Nothing of this touches the owner's downloads.
+- **Home half:** `yt-box/` (install, units, updates, what the tunnel's key may do):
+  [`yt-box/README.md`](../../yt-box/README.md). `yt-update.timer` fetches a new yt-dlp daily.
+- Tests: `tests/test_ytdlp_routes.py` (the site against the real home service with a made-up
+  yt-dlp), `tests/test_yt_box.py`, `tests/test_ytdlp_browser.py`.

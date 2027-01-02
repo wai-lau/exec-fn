@@ -126,6 +126,14 @@ async def verify_turnstile(token: str, remoteip: Optional[str] = None) -> bool:
         return False
 
 
+def is_owner(request) -> bool:
+    """Full-session cookie or the admin bearer, for a route guests share with the owner."""
+    if same_secret(request.cookies.get("session"), SESSION_TOKEN):
+        return True
+    header = request.headers.get("authorization", "")
+    return header.startswith("Bearer ") and same_secret(header[7:], API_KEY)
+
+
 def require_auth(
     session: Optional[str] = Cookie(default=None),
     credentials: Optional[HTTPAuthorizationCredentials] = Security(bearer),

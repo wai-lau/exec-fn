@@ -31,25 +31,25 @@ Two cookie auth tiers:
   /login` (already-authed visitors redirect to `?next=`/`/rd`).
 - `guest_session` cookie (`POST /guest`, solving a **Cloudflare Turnstile** challenge; the page
   auto-submits on solve) — guest set: `/mtg`, `/tarot`, `/nightfall`, `/spire`, `/noodle`, `/graph`,
-  `/UI`, `/security`, `/printer` (read-only), `/zombo` (unlinked, still gated), `/noodle-tc`. Each
-  guest gets their own random token (`auth.issue_guest_token`; only its sha256 + expiry is
-  stored, in `data/guest_sessions.json`); check one with `auth.is_guest_session`. No guest
-  bearer. Tests mint one with owner-only `POST /api/guest/token` (conftest `guest_token()`).
-  `GET /guest-login` → 302 `/guest`.
+  `/UI`, `/security`, `/printer` (read-only), `/zombo` and `/yt-dlp` (unlinked, still gated),
+  `/noodle-tc`. Each guest gets their own random token (`auth.issue_guest_token`; only its sha256 +
+  expiry is stored, in `data/guest_sessions.json`); check one with `auth.is_guest_session`. No guest
+  bearer. Tests mint one with owner-only `POST /api/guest/token` (conftest `guest_token()`). `GET
+  /guest-login` → 302 `/guest`.
 
 Both cookies: `HttpOnly`, `SameSite=Lax`, `Secure`, `Max-Age` 400 days (`auth.SESSION_MAX_AGE`) —
 logins survive restarts because the COOKIE lives long; rotating `API_KEY` revokes owner sessions,
 rotating `TURNSTILE_SECRET` revokes guests. **The guest page set lives in three places that must
 stay in sync**: `_GUEST_NEXT_ALLOWED` (`/guest` `next`, else `/mtg`), the 401 handler's guest prefix
-tuple in `main.py` (`/printer` and `/noodle` matched exactly), and the router tiers — or a gated
-page bounces guests to the admin login. **ARCHITECTURE.md §20a**.
+tuple in `main.py` (`/printer`, `/noodle`, `/yt-dlp` matched exactly), and the router tiers — or a
+gated page bounces guests to the admin login. **ARCHITECTURE.md §20a**.
 
 Nav: `R&D` · `HQ` · `DBG` · `BOT` · `GPH` · `UIX` · `12AM` · `SPR` (`/spire`, guest; the Nightfall
-Tower icon) · `MTG` · `TRT` · `HSK` · `3DP` · `NDL` (`/noodle`, owner; the seeker icon, `/cc`'s
-until it folded into the panel) · `TV` (`https://tv.wai-lau.net`, Jellyfin on the home PC — an
-external link, both navs + landing; nightfall's Sonar icon) · `CV` — fixed 3-char codes
-(`_NAV_LABELS`). The guest nav (`_GUEST_NAV_LINKS`) carries the guest-gated ones, pinned against the
-landing by `tests/test_landing_nav_parity.py`. Icons are GENERATED traced pixel-art SVGs
+Tower icon) · `MTG` · `TRT` · `HSK` · `YT` (`/yt-dlp`, owner) · `3DP` · `NDL` (`/noodle`, owner; the
+seeker icon, `/cc`'s until it folded into the panel) · `TV` (`https://tv.wai-lau.net`, Jellyfin on
+the home PC — an external link, both navs + landing; nightfall's Sonar icon) · `CV` — fixed 3-char
+codes (`_NAV_LABELS`). The guest nav (`_GUEST_NAV_LINKS`) carries the guest-gated ones, pinned
+against the landing by `tests/test_landing_nav_parity.py`. Icons are GENERATED traced pixel-art SVGs
 (`scripts/trace-icons.py` → `web/icons/`) — edit the script, never the SVGs. Non-ASCII labels
 re-font via `.nav-label.glyph`, sized by `transform`, never `font-size`. Standalone launch adds `F5`
 (guest nav always). **Exec is NOT a nav entry** — a floating bubble (`#exec-bubble`) under the CRT

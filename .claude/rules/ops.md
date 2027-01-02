@@ -9,6 +9,7 @@ paths:
   - "bootstrap.sh"
   - "status-box/**"
   - "api/scripts/**"
+  - "yt-box/**"
 ---
 
 # Ops: cron, Docker volumes, the droplet
@@ -110,3 +111,7 @@ OS: Ubuntu 24.04 · Domain: `wai-lau.net`
 Fresh setup: `sudo bash bootstrap.sh` (certbot email from `CERTBOT_EMAIL` or
 `/etc/exec-fn/bootstrap.env`, never the public file). A re-run leaves the live nginx site alone,
 refuses over uncommitted tracked changes (`--discard` overrides) and never runs `apt-get upgrade`.
+
+**yt-box/** runs on the home server (`ssh homeserver`), not the droplet: the downloads behind
+`/yt-dlp`. Put a change live with `bash yt-box/install.sh homeserver`; `deploy.sh` does not.
+**ARCHITECTURE.md §20o**, `yt-box/README.md`.

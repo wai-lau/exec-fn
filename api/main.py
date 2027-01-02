@@ -37,6 +37,7 @@ import routes_printer  # noqa: F401  — registers /printer + the ELEGOO printer
 import routes_cc     # noqa: F401  — registers the sandboxed Claude Code sidecar routes (/api/cc/*)
 import page_errors  # noqa: F401  — /api/page-error: pages report their own errors
 import routes_status_notes  # noqa: F401  — owner notes under each service on /status (status-box/)
+import routes_ytdlp  # noqa: F401  — registers /yt-dlp (a YouTube video's sound, fetched at home)
 import routes_zombo  # noqa: F401  — registers /zombo (secret: gated, but linked from nowhere)
 import routes_aspira  # noqa: F401  — registers /spire (+ the /aspira 301); lives in the apps/spire submodule
 import routes_exec   # noqa: F401  — registers /api/exec/tool* (the sidecar runs Exec's card tools here)
@@ -197,7 +198,8 @@ async def unauthorized_handler(request: Request, exc: HTTPException):
         # sub-paths (the proxied SPA + file endpoints) are owner-only and must
         # bounce to the admin login, not the guest gate.
         if path.startswith(("/mtg", "/tarot", "/graph", "/UI", "/security",
-                            "/nightfall", "/zombo", "/aspira", "/spire")) or path in ("/printer", "/noodle", "/noodle-tc"):
+                            "/nightfall", "/zombo", "/aspira", "/spire")) or path in (
+                "/printer", "/noodle", "/noodle-tc", "/yt-dlp"):
             return RedirectResponse(f"/guest?next={path}", status_code=302)
         if request.method == "GET" and path not in ("/", "/login", "/guest"):
             full = path + ("?" + request.url.query if request.url.query else "")

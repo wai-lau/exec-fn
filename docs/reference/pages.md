@@ -73,6 +73,9 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
   count too) and an owner-only GPU-mode strip (`web/gpu-mode.{css,js}`): lomo (nicole + glados) /
   homo (all), or "unavailable" when the home server is down; it live-syncs over SSE.
   **ARCHITECTURE.md §4**.
+- `/yt-dlp`: **Guest-gated, unlinked for guests.** Paste a YouTube link, save its best sound. The
+  home server downloads (`yt-box/`), `routes_ytdlp.py` holds the guests' limits and their switch;
+  the owner has no limits. **ARCHITECTURE.md §20o**.
 - `/printer`: Wai's ELEGOO Centauri Carbon, reverse-proxied from the home LAN (`routes_printer.py`,
   `printer_proxy.py`, `printer_camera.py`, `printer_status.py`). **Owner**: the full SPA (drives the
   machine). **Guest**: read-only camera (pulled via `/printer/frame`, ~10fps) + job strip, no

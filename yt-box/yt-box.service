@@ -1,0 +1,54 @@
+# The download service behind wai-lau.net/yt-dlp (yt_box.py), on the home server.
+[Unit]
+Description=yt-box: YouTube sound for wai-lau.net/yt-dlp (127.0.0.1:8133)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=yt-box
+ExecStart=/usr/bin/python3 -I /usr/local/lib/yt-box/yt_box.py
+Environment=YT_DLP=/var/lib/yt-update/yt-dlp PYTHONDONTWRITEBYTECODE=1
+StateDirectory=yt-box
+StateDirectoryMode=0700
+CacheDirectory=yt-box
+CacheDirectoryMode=0700
+Restart=always
+RestartSec=5
+
+# No way into the home network: this machine itself and the internet, nothing between. IPv4 only,
+# since the devices at home also have public IPv6 addresses, which no list could name.
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressAllow=localhost
+IPAddressDeny=10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4
+
+# The machine's other work goes first.
+Nice=10
+IOSchedulingClass=idle
+CPUQuota=150%
+MemoryMax=1500M
+TasksMax=150
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
