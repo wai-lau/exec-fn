@@ -45,6 +45,51 @@ const voiceGain = () => VOICE_GAIN[$("tts-voice").value] ?? 1.0;
 const SPEED_CAP = { charlie: 1.1 };
 const applyVolume = () => player.setVolume(parseFloat($("tts-volume").value) * voiceGain());
 
+// The clone sliders follow the voice: what was last set by hand for it, else its own defaults from
+// the voice list (`cb_params`), else the page's. A hand-set value is kept in this browser with the
+// default it replaced, and is dropped when that default changes.
+const CLONE_IDS = ["exaggeration", "cfg_weight", "temperature"];
+const KNOBS_KEY = "hosaka-knobs";
+let knobsVoice = null; // whose values the sliders show
+
+function savedKnobs() {
+  try {
+    return JSON.parse(localStorage.getItem(KNOBS_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function voiceDefault(name) {
+  const own = JSON.parse($("tts-voice").selectedOptions[0]?.dataset.params || "{}")[name];
+  return Number.isFinite(own) ? own : parseFloat($("tts-" + name).defaultValue);
+}
+
+function applyVoiceKnobs() {
+  const voice = $("tts-voice").value;
+  if (voice === knobsVoice || !selectedIsClone()) return;
+  knobsVoice = voice;
+  const saved = savedKnobs()[voice] || {};
+  for (const name of CLONE_IDS) {
+    const el = $("tts-" + name);
+    const def = voiceDefault(name);
+    el.value = saved[name]?.def === def ? saved[name].value : def;
+    $("tts-" + name + "-val").textContent = parseFloat(el.value).toFixed(2);
+  }
+}
+
+function keepKnob(name) {
+  const voice = $("tts-voice").value;
+  const all = savedKnobs();
+  const value = parseFloat($("tts-" + name).value);
+  all[voice] = { ...all[voice], [name]: { value, def: voiceDefault(name) } };
+  try {
+    localStorage.setItem(KNOBS_KEY, JSON.stringify(all));
+  } catch {
+    // storage off or full: the sliders still work, they are only not remembered
+  }
+}
+
 let speaking = false; // suppress health polling clobbering live speak status
 let health = { ok: false, home: false, piper: false };
 
@@ -201,6 +246,7 @@ async function loadVoices() {
       o.dataset.backend = v.backend;
       // Authoritative chatterbox-clone flag from the upstream, when present.
       if (v.cb != null) o.dataset.cb = v.cb ? "1" : "0";
+      if (v.cb_params) o.dataset.params = JSON.stringify(v.cb_params);
       o.textContent = v.id;
       og.appendChild(o);
     }
@@ -231,6 +277,7 @@ function selectedIsClone() {
 // Dim the clone knobs for non-Chatterbox voices (kokoro/piper honor only speed).
 function reflectBackend() {
   $("tts-cb").classList.toggle("off", !selectedIsClone());
+  applyVoiceKnobs();
   applyVolume(); // re-trim for the newly selected voice
   applySpeedCap(); // charlie degrades past 1.1x
 }
@@ -255,6 +302,7 @@ function wireKnobs() {
     el.addEventListener("input", () => {
       show();
       if (name === "volume") applyVolume();
+      if (CLONE_IDS.includes(name)) keepKnob(name);
     });
     show();
   }

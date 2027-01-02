@@ -73,6 +73,12 @@ All share `web/hosaka-audio.js` (`HosakaAudio.createPlayer()`): `AudioContext`, 
 | `/tarot` reader | `tarot-voice.js` | `nicole` | kokoro | **home GPU box** |
 | Exec panel + bubble | `exec-voice.js` / `exec-voice-listener.js` | `glados` | piper | **this droplet** |
 
+**The clone sliders on `/hosaka` follow the voice** (2027-01-02): picking a clone voice sets
+intensity, guidance and randomness to what was last set by hand for it in this browser
+(`localStorage`), else to its `cb_params` in the voice list, else to the page's own 0.85 / 0.75 /
+0.15. A hand-set value goes when the voice's default changes. Pinned in
+`tests/test_hosaka_knobs_browser.py`.
+
 **The last column is the difference that matters.** Exec keeps its voice with the home machine asleep; only `/tarot` speaks from the tunnel and can lose its voice (§14d, §14e).
 
 - **`web/voice-narrator.js`** sits above the player for the two narrating surfaces (`/tarot`, Exec panel): player lifecycle, persisted on/off, unlock, utterance queue, and the CONTROLLER (`elapsed()`, `duration()`, `ended`, `ok`) a typewriter paces to. `exec-voice.js` / `tarot-voice.js` are thin bindings (config + what is theirs: replay glyph, home-box probe, canned opening). The control is **`web/voice-ui.js` + `voice-ui.css`**: one `.voice-mute` element, one `data-on` contract. `/tarot` overrides the star glyph's size/factor in `tarot.css` (`.voice-mute.spread-btn .voice-glyph`) because that page has no `[x]` beside it.

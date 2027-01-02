@@ -1,0 +1,127 @@
+"""The clone sliders on /hosaka follow the picked voice (WebKit / playwright): its own defaults from
+the voice list, or what was last set by hand for it. The voice list is made up here.
+
+    .venv/bin/pytest tests/test_hosaka_knobs_browser.py -q
+"""
+import hashlib
+import json
+
+import pytest
+
+from conftest import API_KEY
+
+pytest.importorskip("playwright.sync_api")
+
+pytestmark = pytest.mark.browser
+
+PAGE = ["0.85", "0.75", "0.15"]         # what the page itself starts with
+CLANK = {"exaggeration": 0.5, "cfg_weight": 0.6, "temperature": 0.3}
+
+
+def _voices(clank=CLANK):
+    return [
+        {"id": "glados", "backend": "piper", "cb": False, "cb_params": None},
+        {"id": "nicole", "backend": "kokoro", "cb": False, "cb_params": None},
+        {"id": "charlie", "backend": "rvc", "cb": True, "cb_params": None},
+        {"id": "clank", "backend": "chatterbox", "cb": True, "cb_params": clank}]
+
+
+@pytest.fixture
+def hosaka(browser, base_url):
+    if not API_KEY:
+        pytest.skip("API_KEY not set (env or .env) — cannot mint session cookie")
+    token = hashlib.sha256(f"session:{API_KEY}".encode()).hexdigest()
+    ctx = browser.new_context()
+    ctx.add_cookies([{"name": "session", "value": token, "url": base_url}])
+    page = ctx.new_page()
+    page.voices, page.health = _voices(), {"ok": True, "home": True, "piper": True}
+
+    def answer(get):
+        return lambda route: route.fulfill(content_type="application/json", body=json.dumps(get()))
+    page.route("**/api/hosaka/voices", answer(lambda: page.voices))
+    page.route("**/api/hosaka/health", answer(lambda: page.health))
+
+    def load():
+        page.goto(f"{base_url}/hosaka")
+        page.wait_for_function("document.getElementById('tts-speak').textContent === 'Speak'")
+    page.load = load
+    load()
+    yield page
+    ctx.close()
+
+
+def knobs(page):
+    """The three sliders, which must also be what is shown and what is sent."""
+    got = page.evaluate("""() => ["exaggeration", "cfg_weight", "temperature"].map((n) => [
+        document.getElementById("tts-" + n).value,
+        document.getElementById("tts-" + n + "-val").textContent, params()[n]])""")
+    for value, shown, sent in got:
+        assert float(value) == float(shown) == sent
+    return [value for value, _, _ in got]
+
+
+def move(page, name, value):
+    page.locator(f"#tts-{name}").fill(value)
+
+
+def pick(page, voice):
+    page.locator("#tts-voice").select_option(voice)
+
+
+def test_the_sliders_take_the_voices_own_defaults(hosaka):
+    assert hosaka.locator("#tts-voice").input_value() == "charlie"
+    assert knobs(hosaka) == PAGE            # no defaults of her own: as ever
+    pick(hosaka, "clank")
+    assert knobs(hosaka) == ["0.5", "0.6", "0.3"]
+    pick(hosaka, "charlie")
+    assert knobs(hosaka) == PAGE
+
+
+def test_a_hand_set_value_stays_with_its_voice_and_survives_a_reload(hosaka):
+    pick(hosaka, "clank")
+    move(hosaka, "cfg_weight", "0.9")
+    hosaka.evaluate("checkHealth()")        # runs every 15 s
+    assert knobs(hosaka) == ["0.5", "0.9", "0.3"]
+    pick(hosaka, "charlie")
+    assert knobs(hosaka) == PAGE
+    hosaka.load()
+    assert knobs(hosaka) == PAGE
+    pick(hosaka, "clank")
+    assert knobs(hosaka) == ["0.5", "0.9", "0.3"]
+
+
+def test_a_new_default_replaces_what_was_set_against_the_old_one(hosaka):
+    pick(hosaka, "clank")
+    move(hosaka, "cfg_weight", "0.9")
+    hosaka.voices = _voices({**CLANK, "cfg_weight": 0.7})
+    hosaka.load()
+    pick(hosaka, "clank")
+    assert knobs(hosaka) == ["0.5", "0.7", "0.3"]
+
+
+def test_a_voice_without_these_sliders_leaves_them_alone(hosaka):
+    pick(hosaka, "clank")
+    pick(hosaka, "nicole")
+    assert knobs(hosaka) == ["0.5", "0.6", "0.3"]
+    pick(hosaka, "charlie")
+    assert knobs(hosaka) == PAGE
+
+
+def test_the_home_voices_going_down_and_back_lose_nothing(hosaka):
+    pick(hosaka, "clank")
+    move(hosaka, "temperature", "0.5")
+    for home in (False, True):
+        hosaka.health = {"ok": True, "home": home, "piper": True}
+        hosaka.evaluate("checkHealth()")
+    pick(hosaka, "clank")
+    assert knobs(hosaka) == ["0.5", "0.6", "0.5"]
+
+
+def test_without_storage_the_sliders_still_follow(hosaka):
+    hosaka.evaluate("""() => { Storage.prototype.setItem = Storage.prototype.getItem =
+        () => { throw new Error("off"); }; }""")
+    pick(hosaka, "clank")
+    move(hosaka, "temperature", "0.5")
+    assert knobs(hosaka) == ["0.5", "0.6", "0.5"]
+    pick(hosaka, "charlie")
+    assert knobs(hosaka) == PAGE
