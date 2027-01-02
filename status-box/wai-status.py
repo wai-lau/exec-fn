@@ -270,7 +270,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="/exec-skull.svg">
 <link rel="stylesheet" href="/status/chrome.css">
 <link rel="stylesheet" href="/status/status.css"></head><body class="doc-page">
-<div class="cyber-bg"></div><div class="cyber-lines"></div><div class="cyber-crt"></div><div class="cyber-scan"></div>
+<div class="cyber-bg"></div><div class="cyber-lines"></div><div class="cyber-crt"></div>
 <header class="doc-card st-clear st-top"><h2 class="doc-h2">wai-lau.net status</h2></header>
 <main class="doc-card st-main">
 <div class="st-banner {cls}">{banner}</div>

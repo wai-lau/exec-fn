@@ -161,7 +161,6 @@ every `§N` reference still resolves here, then one click to the file.
 
 - [10a. The invariant](docs/architecture/10-crt-effects.md#10a-the-invariant)
 - [10b. Zoom-lock](docs/architecture/10-crt-effects.md#10b-zoom-lock)
-- [10b-bis. CRT lite (measured, per machine)](docs/architecture/10-crt-effects.md#10b-bis-crt-lite-measured-per-machine)
 - [10c. Dimming on the dense pages](docs/architecture/10-crt-effects.md#10c-dimming-on-the-dense-pages)
 
 ## 11. `/graph` — serve-time transforms over a generated artifact

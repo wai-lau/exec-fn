@@ -123,16 +123,15 @@ body { overflow: hidden; height: 100vh; position: relative;
   text-shadow: 0 0 8px hsl(var(--green-hsl) / 0.45); }
 
 @media (prefers-reduced-motion: reduce) {
-  .cyber-lines, .cyber-bg, .cyber-scan { animation: none !important }
   .landing-wheel { animation: none; opacity: 1 } }
 
 /* The CRT punch (crt.css) as one colour-burn layer instead of a backdrop-filter pane, so the page
    is as dark while the wheel turns as at rest (owner rule, 2026-12-30: no paling on a scroll).
    Burning with a grey of 0.84 gives 1.19c - 0.19; the pane's brightness and contrast come to
    1.225c - 0.2, at most 5 of 255 apart here. The pane cannot stay on over a moving wheel: it
-   halves the frame rate without a strong GPU, and hiding it during a spin was what paled the page.
-   A machine too slow for the pane (crt-lite) keeps this layer. */
-.cyber-crt, html.crt-lite .cyber-crt {
-  display: block; backdrop-filter: none;
+   halves the frame rate without a strong GPU, and hiding it during a spin was what paled the
+   page. */
+.cyber-crt {
+  backdrop-filter: none;
   background: hsl(0 0% 84%); mix-blend-mode: color-burn;
 }

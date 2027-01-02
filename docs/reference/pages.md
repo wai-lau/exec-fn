@@ -114,7 +114,7 @@ Every page the app serves, one line each. Indexed from CLAUDE.md and
   (`/api/status/notes`, kept until the owner clears it). **ARCHITECTURE.md §20j**.
 - `/recruiter`: **Public.** Static résumé (`recruiter_page()`, `templates/recruiter.html`,
   `web/recruiter.css`), light theme on page-local `--cv-*` tokens, no nav. Dark toggle (`#cv-theme`)
-  → terminal look with the full 4-layer CRT stack and the summary type-out (dark only).
+  → terminal look with the full CRT stack and the summary type-out (dark only).
   **ARCHITECTURE.md §20g**.
 - `/exec`, `/privacy`: **Public.** EXEC's homepage + privacy policy for Google OAuth verification
   (`routes_legal.py`); privacy copy must match what `gcal.py` does. **ARCHITECTURE.md §20k**.

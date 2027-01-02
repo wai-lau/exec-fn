@@ -23,14 +23,10 @@ def _corner(page):
     return ImageStat.Stat(shot.crop((20, 20, 180, 180))).mean[0]
 
 
-@pytest.mark.parametrize("slow_machine", [False, True])
-def test_the_ground_is_as_dark_while_the_wheel_turns(browser, base_url, slow_machine):
+def test_the_ground_is_as_dark_while_the_wheel_turns(browser, base_url):
     ctx = browser.new_context(viewport={"width": 1280, "height": 720})
-    if slow_machine:   # crt-lite.js remembers its verdict
-        ctx.add_init_script("localStorage.setItem('crt.lite', String(Date.now()))")
     page = ctx.new_page()
     page.goto(base_url + "/", wait_until="load")
-    page.add_style_tag(content=".cyber-scan { display: none !important }")
     rest = _corner(page)
     page.evaluate(_SPIN)
     page.wait_for_function("wheelPos > 0.5")

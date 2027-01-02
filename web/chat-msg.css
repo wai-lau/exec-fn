@@ -201,7 +201,7 @@
    nothing beneath it animates. A one-character element pulsing forever
    re-fires the pane every frame for the whole time the mic is
    open -- reported as the page freezing while voice mode was on, and exactly
-   the trap crt.css warns about for .cyber-scan. A colour change is one
+   the trap crt.css warns about. A colour change is one
    repaint; an animation is one per frame, forever. */
 #input-prompt[data-live="true"],
 #exec-prompt[data-live="true"] { color: hsl(var(--green-hsl)); }

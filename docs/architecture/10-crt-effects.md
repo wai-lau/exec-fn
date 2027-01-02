@@ -1,6 +1,11 @@
 ## 10. The CRT effect stack (`_CRT_FX`)
 
-**Who gets it.** `_render_page` (unless `crt=False`: `/spire`), the landing, `/graph`, and both login screens (`/login` reads the raw static shell, `/guest` the bare one; neither picks the stack up from anywhere else). `_CRT_FX` (`pages.py`) is four divs plus `web/crt-zoom.js`. Layers are `position:fixed`, `pointer-events:none`, at `--z-modal`, so they sit over a form without taking a click. Defined in `web/crt.css` (split out of `chrome.css` 2026-11-10; `_CHROME_LINK` links both, chrome first).
+**Who gets it.** `_render_page` (unless `crt=False`: `/spire`), the landing, `/graph`, and both
+login screens (`/login` reads the raw static shell, `/guest` the bare one; neither picks the stack
+up from anywhere else). `_CRT_FX` (`pages.py`) is three divs plus `web/crt-zoom.js`. Layers are
+`position:fixed`, `pointer-events:none`, at `--z-modal`, so they sit over a form without taking a
+click. Defined in `web/crt.css` (split out of `chrome.css` 2026-11-10; `_CHROME_LINK` links both,
+chrome first).
 
 **Paint order = DOM order, and it is load-bearing:**
 
@@ -11,20 +16,18 @@ flowchart LR
   bg["cyber-bg<br/>phosphor tint<br/>static"] -->
     lines["cyber-lines<br/>scanlines, hard-light<br/>static"]
   lines --> crt["cyber-crt<br/>brightness/contrast<br/>cached"]
-  crt --> scan["cyber-scan<br/>sweep, 7s<br/>ANIMATED, last"]
 ```
 
 | Layer | What it is |
 |---|---|
 | `.cyber-bg` | phosphor tint: hard 1px stripes in the gaps between the black lines (2px period) @ 0.45, plus a centre glow @ 0.06. Static. |
 | `.cyber-lines` | **static black scanlines**: `--bg-hsl` @ 0.45, `hard-light`, a hard 1-unit line every 2 units. Notes below. |
-| `.cyber-crt` | **phosphor punch** — `backdrop-filter: blur(0.3px) brightness(0.875) contrast(1.4)` over the static composite, under the sweep. |
-| `.cyber-scan` | sweep beam, 480px tall, same whitened hue @ 0.06, plain alpha, `cyber-sweep` 7s linear. The **ONE animated layer**, painted LAST. |
+| `.cyber-crt` | **phosphor punch** — `backdrop-filter: blur(0.3px) brightness(0.875) contrast(1.4)` over the static composite, painted last. |
 
 **The tint's hue** is `--cat-social` dialled TOWARDS WHITE (`calc()` on its channels: saturation
 −40, lightness +25), so it adds no new colour literal.
 
-The three colour layers (bg, lines, scan) sit at `opacity: .85` (owner rule, 2026-12-02: a slightly
+The two colour layers (bg, lines) sit at `opacity: .85` (owner rule, 2026-12-02: a slightly
 less intense stack). Dim them with `opacity`, for the reason in 10c.
 
 **`.cyber-lines` notes.** The ONE blend layer left. Plain alpha should give the same pixels on pure
@@ -44,7 +47,13 @@ Hue and opacity are different knobs: dropping a stripe's alpha makes scanlines f
 
 > A `backdrop-filter` / `mix-blend-mode` layer is a full-viewport readback with **no partial invalidation**. Cheap ONLY when nothing under it animates (the compositor caches the texture); ruinous when it sits OVER an animated layer (re-fires every frame, forever).
 
-So the punch caches (its backdrop is bg+lines+static content) and the sweep stays ABOVE them. `.cyber-scan` stays plain-alpha (a blend mode on the animated layer is the same trap). Never animate anything beneath the punch. `prefers-reduced-motion` stops the animations.
+So the punch caches: its backdrop is bg+lines+static content. Never animate anything beneath it.
+
+**Nothing in the stack moves** (owner rule, 2027-01-02: no moving scanlines on any page). Until then
+a fourth layer, `.cyber-scan`, a 480px glow, rolled down every page in 7s.
+`tests/test_still_lines_browser.py`
+fails on any endless animation that spans the screen. With it went `crt-lite.js`, which hid the
+glow and the pane on `/` for machines without a GPU (10a-bis covers the pane there).
 
 ### 10a-bis. The landing page burns instead
 
@@ -76,22 +85,11 @@ and holds that on-screen size across browser zoom. Written on load only when it 
 fractional-DPR screen); pinch-zoom does not change DPR, so it is uncompensated. The `.cyber-bg`
 stripe is the same: a hard 1-unit green row in the second unit of every two.
 
-### 10b-bis. CRT lite (measured, per machine)
-
-**The cached-composite argument holds only on a GPU.** With software compositing the backdrop pane re-runs on the CPU every frame anything moves, and the sweep moves every frame. Without the pane + sweep (then two panes) the landing goes from ~5fps to 60fps on a throttled software renderer; the blend layer and the wheel's blur were measured and are NOT the cost.
-
-`web/crt-lite.js` (loaded on `/` only, via `_LANDING_SCRIPT`) times up to `SAMPLES` 30 frames or
-`WINDOW_MS` 1.2s, starting 500ms after `load`; a median over `SLOW_MS` 25ms adds `html.crt-lite`,
-and crt.css hides `.cyber-crt`, `.cyber-scan` (static scanlines + tint stay; on `/` the burn layer
-stays too, 10a-bis). The verdict is kept in localStorage `crt.lite` (a timestamp) for 7 days.
-Headless WebKit/Chromium on the droplet are software-composited and go lite — clear
-`localStorage['crt.lite']` and pre-empt the check when the full stack is under test.
-
 ### 10c. Dimming on the dense pages
 
-`/rd`, `/hq` and `/mtg` keep all four layers ON TOP at `--z-modal`, **dimmed to 0.65** via
+`/rd`, `/hq` and `/mtg` keep all three layers ON TOP at `--z-modal`, **dimmed to 0.65** via
 the shared `web/crt-dim.css` (linked from `rd.html`, `hq.html`, `mtg.html`):
-`.cyber-bg`/`.cyber-lines`/`.cyber-scan` at `opacity: .65`; punch `blur(0.3px) brightness(0.9)
+`.cyber-bg`/`.cyber-lines` at `opacity: .65`; punch `blur(0.3px) brightness(0.9)
 contrast(1.3)`. The rule replaces the whole filter chain, so it must repeat the blur. `/tarot` stays
 at full strength — its CRT is the mood.
 

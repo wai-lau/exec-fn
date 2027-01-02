@@ -18,13 +18,12 @@ each: `docs/reference/pages.md`. Design detail: ARCHITECTURE.md and `docs/archit
 The geometry solves itself per viewport (`wheelGeometry`) — never hard-code slot counts.
 **ARCHITECTURE.md §9**.
 
-Cyberpunk fx — the shared CRT stack `_CRT_FX`: four fixed `pointer-events:none` layers at
-`--z-modal`; **paint order `bg → lines → crt → scan` is load-bearing**. **Never put a
+Cyberpunk fx — the shared CRT stack `_CRT_FX`: three fixed `pointer-events:none` layers at
+`--z-modal`; **paint order `bg → lines → crt` is load-bearing**. **Nothing in it moves** (owner
+rule, 2027-01-02: no moving scanlines on any page). **Never put a
 `backdrop-filter`/`mix-blend-mode` layer over anything animated** (it re-reads the whole viewport
-every frame, forever), never give `.cyber-scan` a blend mode. `/rd`, `/hq`, `/mtg` dim it to 0.75
-via `web/crt-dim.css` with `opacity`, never by rescaling alphas. Both login screens carry it too.
-`/` loads `crt-lite.js`: a machine that measures slow frames (no GPU) gets `html.crt-lite`, which
-drops the backdrop pane + sweep (5fps → 60fps). **ARCHITECTURE.md §10, §10b-bis**.
+every frame, forever). `/rd`, `/hq`, `/mtg` dim it via `web/crt-dim.css` with `opacity`, never by
+rescaling alphas. Both login screens carry it too. **ARCHITECTURE.md §10**.
 
 Two cookie auth tiers:
 - `session` cookie (set via `POST /login`, requires `API_KEY`) — full access. Login form at `GET
