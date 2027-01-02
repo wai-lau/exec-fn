@@ -6,7 +6,7 @@ import anthropic
 
 from helpers import _load_json, _load_rd, _now_et, read_activity_log
 from monitor_sse import push_to_monitor
-from chat import EXEC_VOICE
+from exec_persona import EXEC_VOICE, pick_habit, said_lately
 from owner_note import identity_line
 from chat_store import append_monitor_comment
 
@@ -179,7 +179,8 @@ async def generate_encouragement(batch_start_ts: float) -> str:
         model="claude-opus-4-8",
         max_tokens=200,
         system=system,
-        messages=[{"role": "user", "content": f"Recent activity:\n{activity_text}"}],
+        messages=[{"role": "user", "content":
+                   f"Recent activity:\n{activity_text}{said_lately()}{pick_habit()}"}],
     )
     return msg.content[0].text
 

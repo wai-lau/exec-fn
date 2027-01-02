@@ -20,7 +20,8 @@ Loads when an Exec chat, monitor or Discord file is touched. Routes:
 
 ## Exec's voice: no style plugin touches it
 
-Exec talks as GLaDOS (`EXEC_VOICE`, `api/chat.py`; nudges, comments and chat share it). No Claude
+Exec talks as GLaDOS (`EXEC_VOICE` and its `HABITS`, `api/exec_persona.py`; nudges, comments and
+chat share it, **ARCHITECTURE.md §16**). No Claude
 style plugin may shape that (owner rule, 2026-12-30), because it makes the style worse:
 
 - **When you edit Exec's prompt or lines**, do not run humanizer, i-have-adhd or caveman over them,

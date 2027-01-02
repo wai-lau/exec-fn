@@ -106,7 +106,7 @@ def test_with_one_nudge_there_are_no_others_and_with_none_no_block(board):
     text = chat._turn_context()
     assert "ACTIVE NUDGE LOOP" not in text
     assert "7-DAY SCHEDULE (scheduled_day assignments this week):\n- 2026-12-01 id:c1 " in text
-    assert text.endswith("KNOWN CONTEXT:\nNone.")
+    assert "KNOWN CONTEXT:\nNone.\n\nTURN OF PHRASE:" in text
 
 
 def test_the_log_and_the_notes_are_in_the_turn(board, tmp_path):
@@ -117,4 +117,4 @@ def test_the_log_and_the_notes_are_in_the_turn(board, tmp_path):
     (tmp_path / "profile.json").write_text('{"notes": [{"date": "2026-11-01", "note": "No car"}]}')
     text = chat._turn_context()
     assert "- created 'tea' [id:c1]\n- moved 'tea' (rd → hq) [id:c1]\n" in text
-    assert text.endswith("KNOWN CONTEXT:\n- [2026-11-01] No car")
+    assert "KNOWN CONTEXT:\n- [2026-11-01] No car\n\nTURN OF PHRASE:" in text

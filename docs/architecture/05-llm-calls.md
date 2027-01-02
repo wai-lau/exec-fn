@@ -28,7 +28,8 @@ cacheable prefix = 1,024 tokens** — shorter silently caches nothing
 | `chat_passes.run_turn` (act + reply) | opus-4-8 | `_CHAT_STATIC_PREFIX` + `_chat_tools()` | 6,494 | every exec pass; each reads what the first wrote |
 
 Counts measured 2026-10-14 with the free `client.messages.count_tokens`
-endpoint (not re-checkable from source). All four clear the 1,024 floor;
+endpoint (not re-checkable from source); Exec's grew by 2,105 characters on 2027-01-02 (§16),
+about 500 tokens, not counted again. All four clear the 1,024 floor;
 **re-measure after any prompt or tool-schema edit.**
 
 **Exec:** `_build_chat_system_prompt(stage, actions=…)` (chat.py) returns a

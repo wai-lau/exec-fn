@@ -2,6 +2,19 @@
 
 Unsolicited comments after significant card activity, in Exec's GLaDOS voice (`EXEC_VOICE`, shared with chat) — backhanded observations, not encouragement. Model `claude-opus-4-8`, `max_tokens 200`.
 
+**The voice** (`api/exec_persona.py`, one text for chat, nudges and comments) ends its VOICE part
+with `HABITS`: GLaDOS's turns of phrase from both games, written as habits (owner rule, 2027-01-02),
+and `GAME_THINGS`: names, things and short known lines from them, as flavour on the topic and never
+in place of the content (same rule). One, at most two in a message, none when Wai is stuck, and
+never on a time, a date or an instruction. A model left to choose takes the same one each time (8 of
+10 nudges and comments opened with "Well.") or hardly any (chat), so `pick_habit()` picks by chance
+and names one in the part of the prompt that changes anyway: of five messages two get a habit, two a
+game thing and one nothing, never the same twice running; a nudge draws only from the ones that fit
+30 words and a closing question. A nudge and a comment have no conversation to look back on, so
+`said_lately()` shows them the last three things Exec said. Tried and dropped: "the file says it"
+for nudges, which made up a log; "praise, then the measure", which made up counts and hours (so the
+habits now forbid both). Pinned in `tests/test_exec_persona.py`.
+
 **Exec's own changes never trigger a comment.** `exec_tools.run_tool` runs the handler through `_as_exec`, which sets the `helpers.LOG_ACTOR` contextvar (`"exec"`) INSIDE the worker thread (cannot leak across requests); `_append_rd_log_batch` copies it onto each entry as `actor: "exec"`. `_by_exec` is checked by `_is_commentable`, `_entry_is_significant` and `generate_encouragement`. The marker is `actor`, NOT `source`: the panel's archive/exile taps PATCH `/api/rd?source=Exec` and still earn a comment. Pinned by `tests/test_monitor_actor.py`.
 
 ### 16a. What counts as significant

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 
 from helpers import _load_json, _parse_json
 from nudge import ensure_nudge, active_label, _normalize_graph, _parse_et, _MODEL
-from chat import EXEC_VOICE
+from exec_persona import EXEC_VOICE, pick_habit, said_lately
 from owner_note import owner_text
 
 
@@ -282,6 +282,7 @@ def nudge_text_sync(card: dict) -> str:
             f"\n\nTHE LAST NUDGE WAI READ ON THIS TASK (do not reuse its opener, its "
             f"structure, or any of its images — she has already read it):\n{prev}"
         )
+    user += said_lately() + pick_habit(short=True, plain=bool(redec))
     client = anthropic.Anthropic()
     msg = client.messages.create(
         model=_MODEL, max_tokens=200, system=system,
