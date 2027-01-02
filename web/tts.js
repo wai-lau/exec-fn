@@ -246,7 +246,8 @@ async function loadVoices() {
       o.dataset.backend = v.backend;
       // Authoritative chatterbox-clone flag from the upstream, when present.
       if (v.cb != null) o.dataset.cb = v.cb ? "1" : "0";
-      if (v.cb_params) o.dataset.params = JSON.stringify(v.cb_params);
+      // Charlie (rvc) keeps the page's own values: her `cb_params` are for callers that send none.
+      if (v.cb_params && v.backend === "chatterbox") o.dataset.params = JSON.stringify(v.cb_params);
       o.textContent = v.id;
       og.appendChild(o);
     }

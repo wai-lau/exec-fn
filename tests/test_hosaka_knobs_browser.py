@@ -22,7 +22,8 @@ def _voices(clank=CLANK):
     return [
         {"id": "glados", "backend": "piper", "cb": False, "cb_params": None},
         {"id": "nicole", "backend": "kokoro", "cb": False, "cb_params": None},
-        {"id": "charlie", "backend": "rvc", "cb": True, "cb_params": None},
+        {"id": "charlie", "backend": "rvc", "cb": True,
+         "cb_params": {"exaggeration": 0.4, "cfg_weight": 0.5, "temperature": 0.3}},
         {"id": "clank", "backend": "chatterbox", "cb": True, "cb_params": clank}]
 
 
@@ -70,7 +71,7 @@ def pick(page, voice):
 
 def test_the_sliders_take_the_voices_own_defaults(hosaka):
     assert hosaka.locator("#tts-voice").input_value() == "charlie"
-    assert knobs(hosaka) == PAGE            # no defaults of her own: as ever
+    assert knobs(hosaka) == PAGE            # not her own 0.4 / 0.5 / 0.3: as ever
     pick(hosaka, "clank")
     assert knobs(hosaka) == ["0.5", "0.6", "0.3"]
     pick(hosaka, "charlie")

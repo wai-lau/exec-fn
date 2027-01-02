@@ -76,7 +76,9 @@ All share `web/hosaka-audio.js` (`HosakaAudio.createPlayer()`): `AudioContext`, 
 **The clone sliders on `/hosaka` follow the voice** (2027-01-02): picking a clone voice sets
 intensity, guidance and randomness to what was last set by hand for it in this browser
 (`localStorage`), else to its `cb_params` in the voice list, else to the page's own 0.85 / 0.75 /
-0.15. A hand-set value goes when the voice's default changes. Pinned in
+0.15. Charlie (`rvc`) always gets the page's own: her `cb_params` (0.4 / 0.5 / 0.3) serve callers
+that send no knobs, and would change how she sounds here. A hand-set value goes when the voice's
+default changes. Pinned in
 `tests/test_hosaka_knobs_browser.py`.
 
 **The last column is the difference that matters.** Exec keeps its voice with the home machine asleep; only `/tarot` speaks from the tunnel and can lose its voice (§14d, §14e).
