@@ -138,15 +138,27 @@ def listed(page):
         .map((o) => [o.value, o.textContent, o.disabled])""")
 
 
-def test_names_are_shown_and_the_fast_charlie_comes_first(hosaka):
+def test_names_are_shown_and_a_fast_voice_is_listed_but_never_opened_on(hosaka):
     hosaka.voices = [*_voices(), FAST]
     hosaka.voices[2]["name"] = "Charlie (full sound)"
     hosaka.load()
-    assert hosaka.locator("#tts-voice").input_value() == "charlie_fast"
+    assert hosaka.locator("#tts-voice").input_value() == "charlie"
     assert [name for _, name, _ in listed(hosaka)] == [
         "Charlie (fast)", "Charlie (full sound)", "clank", "glados", "nicole"]
-    assert hosaka.evaluate("selectedBackend()") == "piper" and not hosaka.evaluate(
-        "selectedIsClone()")
+    pick(hosaka, "charlie_fast")
+    assert hosaka.evaluate("[selectedBackend(), selectedIsClone()]") == ["piper", False]
+    hosaka.voices = [v for v in hosaka.voices if v["id"] != "charlie"]
+    hosaka.load()
+    assert hosaka.locator("#tts-voice").input_value() == "clank"
+
+
+def test_a_voice_that_goes_away_is_not_replaced_by_a_fast_one(hosaka):
+    hosaka.voices = [*_voices(), FAST]
+    hosaka.load()
+    pick(hosaka, "glados")
+    hosaka.health = {"ok": True, "home": True, "piper": False}
+    hosaka.evaluate("checkHealth()")
+    assert hosaka.locator("#tts-voice").input_value() == "charlie"
 
 
 def test_with_the_home_box_off_only_glados_can_be_picked(hosaka):

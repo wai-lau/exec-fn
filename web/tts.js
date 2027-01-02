@@ -29,7 +29,10 @@ const PARAM_IDS = ["exaggeration", "cfg_weight", "temperature", "speed"];
 // voice (authoritative), that wins -- see reflectBackend().
 const CLONE_BACKENDS = new Set(["chatterbox", "rvc"]);
 
-const DEFAULT_VOICES = ["charlie_fast", "charlie"];
+// The page opens on the full Charlie, and never by itself on a fast voice (owner, 2027-01-02: the
+// fast Charlie sounds bad).
+const DEFAULT_VOICE = "charlie";
+const isFast = (o) => o.value.endsWith("_fast");
 
 // Per-voice loudness trim so every voice's default lands at ~80% of the clipping limit (output
 // peak ~0.8) at volume knob 1.0. Effective gain = volume knob * this trim, so gain = 0.8 /
@@ -193,7 +196,8 @@ function applyHealth() {
   // If the selected voice's upstream just went down, move to a live one.
   const cur = sel.selectedOptions[0];
   if (cur && cur.disabled) {
-    const live = [...sel.options].find((o) => !o.disabled);
+    const up = [...sel.options].filter((o) => !o.disabled);
+    const live = up.find((o) => !isFast(o)) || up[0];
     if (live) live.selected = true;
   }
   const liveSel = sel.selectedOptions[0];
@@ -250,9 +254,8 @@ async function loadVoices() {
     if (v.cb_params && v.backend === "chatterbox") o.dataset.params = JSON.stringify(v.cb_params);
     sel.appendChild(o);
   }
-  // Charlie is the headline voice, the fast one first; else the first one listed.
-  const byId = (id) => [...sel.options].find((o) => o.value === id);
-  const def = DEFAULT_VOICES.map(byId).find(Boolean);
+  const all = [...sel.options];
+  const def = all.find((o) => o.value === DEFAULT_VOICE) || all.find((o) => !isFast(o));
   if (def) def.selected = true;
   reflectBackend();
   applyHealth();

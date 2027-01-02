@@ -19,8 +19,9 @@ Every voice in the app — the `/hosaka` SPEAK page, the `/tarot` reader, and th
   `pick_upstream`.
 - **Voices**: `/api/hosaka/voices` queries both upstreams concurrently and merges (`merge_voices`:
   glados from piper, the rest from home, each marked `home`; an upstream error yields `[]`).
-  `/hosaka` shows a voice's `name` (else its id) in one list and opens on `charlie_fast`, else
-  `charlie`; a list loaded while the home box was away fills in when it is back.
+  `/hosaka` shows a voice's `name` (else its id) in one list and opens on `charlie`, never on a
+  `*_fast` voice (2027-01-02: the fast Charlie sounded bad); a list loaded while the home box was
+  away fills in when it is back.
 - **Health**: `/api/hosaka/health` → `{ok, home, piper}`, 200 if EITHER answers (glados alone is still ok), else 503. Liveness (`_live`) is a real `/v1/voices` response, **never a bound port** — the tunnel listener stays bound with the home box off. `/hosaka` shows "Wai's GPU offline -- glados only" when `home` is false (`applyHealth` in `tts.js`). Probe timeouts: 3s (`_live`), 5s (voices), 4s (mode fetch), 15s (mode switch).
 - **Load the models before timing anything** (`POST /api/hosaka/mode {"action":"homo"}`):
   otherwise the number is the cold load, not the voice.
@@ -78,7 +79,7 @@ All share `web/hosaka-audio.js` (`HosakaAudio.createPlayer()`): `AudioContext`, 
 
 | Surface | Script | Voice | Backend | Runs on |
 |---------|--------|-------|---------|---------|
-| `/hosaka` SPEAK UI | `tts.js` | `charlie_fast` (default, else `charlie`) + full list | chatterbox + RVC | home GPU box |
+| `/hosaka` SPEAK UI | `tts.js` | `charlie` (default) + full list | chatterbox + RVC | home GPU box |
 | `/tarot` reader | `tarot-voice.js` | `nicole` | kokoro | **home GPU box** |
 | Exec panel + bubble | `exec-voice.js` / `exec-voice-listener.js` | `glados` | piper | **this droplet** |
 
