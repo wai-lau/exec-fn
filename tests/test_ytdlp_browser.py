@@ -160,3 +160,35 @@ def test_everything_fits_above_the_nav(visit, width, height):
                nav: document.querySelector('.exec-nav').getBoundingClientRect().top,
                wide: document.documentElement.scrollWidth - innerWidth }; }""")
     assert box["save"] <= box["nav"] and box["wide"] <= 0
+
+
+def _top(page, sel):
+    return page.locator(sel).bounding_box()["y"]
+
+
+@pytest.mark.parametrize("width,height", [(390, 844), (1280, 720), (1096, 481)])
+@pytest.mark.parametrize("owner", [False, True])
+def test_the_fields_stand_in_the_middle_and_stay_there(visit, width, height, owner):
+    page = visit(Api(jobs=[READY]), owner=owner, width=width, height=height)
+    ask = page.locator(".yt-ask").bounding_box()
+    nav = page.evaluate("document.querySelector('.exec-nav').getBoundingClientRect().top")
+    assert abs(ask["y"] + ask["height"] / 2 - nav / 2) < 8
+    before = _top(page, "#yt-link")
+    page.locator("#yt-link").fill("https://youtu.be/dQw4w9WgXcQ")
+    page.locator("#yt-get").click()
+    page.locator("#yt-save").wait_for()
+    assert _top(page, "#yt-link") == before
+
+
+def test_with_too_little_room_it_starts_at_the_top_and_scrolls(visit):
+    long = {**READY, "title": "A very long title " * 20}
+    page = visit(Api(jobs=[long]), width=390, height=420)
+    page.locator("#yt-link").fill("https://youtu.be/dQw4w9WgXcQ")
+    page.locator("#yt-get").click()
+    page.locator("#yt-save").wait_for()
+    page.evaluate("document.querySelector('.yt').scrollTop = 0")
+    assert _top(page, ".yt-ask") >= 0
+    page.evaluate("document.querySelector('.yt').scrollTop = 9999")
+    nav = page.evaluate("document.querySelector('.exec-nav').getBoundingClientRect().top")
+    box = page.locator("#yt-save").bounding_box()
+    assert box["y"] + box["height"] <= nav

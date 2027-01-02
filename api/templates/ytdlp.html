@@ -2,34 +2,38 @@
 <link rel="stylesheet" href="/ytdlp.css?v=1">
 
 <main class="yt">
-  <div class="yt-top">
-    <span id="yt-note"></span>
-    <!-- owner -->
-    <span id="yt-guests" class="gpu-mode" hidden>
-      <button type="button" class="gpu-mode-btn" data-open="1">guests on</button>
-      <button type="button" class="gpu-mode-btn" data-open="">guests off</button>
-    </span>
-    <!-- /owner -->
-  </div>
-
-  <form id="yt-form" novalidate>
-    <input id="yt-link" type="url" inputmode="url" placeholder="Paste a YouTube link..."
-           aria-label="YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="yt-row">
-      <select id="yt-sound" aria-label="sound format">
-        <option value="best">best quality</option>
-        <option value="m4a">plays everywhere (m4a)</option>
-      </select>
-      <button id="yt-get">Get</button>
+  <div class="yt-ask">
+    <div class="yt-top">
+      <span id="yt-note"></span>
+      <!-- owner -->
+      <span id="yt-guests" class="gpu-mode" hidden>
+        <button type="button" class="gpu-mode-btn" data-open="1">guests on</button>
+        <button type="button" class="gpu-mode-btn" data-open="">guests off</button>
+      </span>
+      <!-- /owner -->
     </div>
-  </form>
 
-  <div id="yt-job" hidden>
-    <div id="yt-title"></div>
-    <progress id="yt-bar" max="100" value="0"></progress>
+    <form id="yt-form" novalidate>
+      <input id="yt-link" type="url" inputmode="url" placeholder="Paste a YouTube link..."
+             aria-label="YouTube link" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="yt-row">
+        <select id="yt-sound" aria-label="sound format">
+          <option value="best">best quality</option>
+          <option value="m4a">plays everywhere (m4a)</option>
+        </select>
+        <button id="yt-get">Get</button>
+      </div>
+    </form>
   </div>
-  <div id="yt-say" role="status"></div>
-  <a id="yt-save" class="yt-button" download hidden>Save</a>
+
+  <div class="yt-answer">
+    <div id="yt-job" hidden>
+      <div id="yt-title"></div>
+      <progress id="yt-bar" max="100" value="0"></progress>
+    </div>
+    <div id="yt-say" role="status"></div>
+    <a id="yt-save" class="yt-button" download hidden>Save</a>
+  </div>
 </main>
 
 <script src="/ytdlp.js?v=1"></script>

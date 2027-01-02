@@ -6,11 +6,30 @@
   overflow-y: auto;
   box-sizing: border-box;
   padding: 1.5rem 1rem calc(var(--nav-h, 64px) + 1.5rem);
+
+  /* The fields stand in the middle and what follows opens below them, so they do not move as it
+     grows; only when the lower half is full do they go up, and then the page scrolls. */
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  font: 15px/1.5 var(--font-mono);
+  color: hsl(var(--green-hsl) / 0.8);
+}
+
+.yt-ask,
+.yt-answer {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  font: 15px/1.5 var(--font-mono);
-  color: hsl(var(--green-hsl) / 0.8);
+  min-width: 0;
+}
+
+.yt-ask {
+  grid-row: 2;
+}
+
+.yt-answer {
+  grid-row: 3;
+  padding-top: var(--space-4);
 }
 
 .yt-top {
@@ -120,4 +139,17 @@
 
 #yt-say {
   min-height: 1.5em;
+}
+
+/* a short window: closer together, so that the answer still fits under the fields */
+@media (max-height: 540px) {
+  .yt {
+    padding-top: var(--space-2);
+    padding-bottom: calc(var(--nav-h, 64px) + var(--space-2));
+  }
+
+  .yt-answer {
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
 }
