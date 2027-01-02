@@ -24,8 +24,8 @@ def upstream_headers() -> dict:
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 
-# The voices of the droplet's own piper. Matched by NAME: the home box has piper voices too
-# (charlie_fast, 2027-01-02), and it advertises glados as well, which never goes there, whatever
+# The voices of the droplet's own piper. Matched by NAME: the home box can have piper voices
+# of its own, and it advertises glados as well, which never goes there, whatever
 # backend a request names (owner rule, 2026-11-25).
 DROPLET_VOICES = frozenset({"glados"})
 

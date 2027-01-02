@@ -29,8 +29,8 @@ const PARAM_IDS = ["exaggeration", "cfg_weight", "temperature", "speed"];
 // voice (authoritative), that wins -- see reflectBackend().
 const CLONE_BACKENDS = new Set(["chatterbox", "rvc"]);
 
-// The page opens on the full Charlie, and never by itself on a fast voice (owner, 2027-01-02: the
-// fast Charlie sounds bad).
+// The page opens on the full Charlie, and never by itself on a fast voice (owner, 2027-01-02: a
+// fast Charlie sounded bad and was taken out).
 const DEFAULT_VOICE = "charlie";
 const isFast = (o) => o.value.endsWith("_fast");
 
@@ -41,7 +41,7 @@ const isFast = (o) => o.value.endsWith("_fast");
 // glados; clank_cb 0.87. Unknown voices fall back to 1.0.
 const VOICE_GAIN = {
   nicole: 1.35, glados: 0.79, charlie: 0.97, clank_cb: 0.92,
-  charlie_fast: 0.79, clank_fast: 0.79,
+  clank_fast: 0.79,
 };
 const voiceGain = () => VOICE_GAIN[$("tts-voice").value] ?? 1.0;
 

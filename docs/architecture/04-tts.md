@@ -13,15 +13,15 @@ Every voice in the app — the `/hosaka` SPEAK page, the `/tarot` reader, and th
 - **Piper upstream**: `TTS_PIPER_UPSTREAM` (default `hosaka-piper:8123`), a compose service
   (`docker-compose.yml`, image `hosaka-piper:latest`, no published ports, pronunciation lexicon
   bind-mounted read-only). `tts_routing.pick_upstream` sends the voices in `DROPLET_VOICES`
-  (`glados`) there by NAME, everything else to the home box, its own piper voices (`charlie_fast`,
-  2027-01-02) included — glados never reaches the home box, even with no or a wrong `backend` (Wai,
+  (`glados`) there by NAME, everything else to the home box, its own piper voices
+  included — glados never reaches the home box, even with no or a wrong `backend` (Wai,
   2026-11-25). Server-side synthesis (`tarot/voice_synth.py`) routes through the same
   `pick_upstream`.
 - **Voices**: `/api/hosaka/voices` queries both upstreams concurrently and merges (`merge_voices`:
   glados from piper, the rest from home, each marked `home`; an upstream error yields `[]`).
   `/hosaka` shows a voice's `name` (else its id) in one list and opens on `charlie`, never on a
-  `*_fast` voice (2027-01-02: the fast Charlie sounded bad); a list loaded while the home box was
-  away fills in when it is back.
+  `*_fast` voice (2027-01-02: a fast Charlie sounded bad and was taken out); a list loaded while
+  the home box was away fills in when it is back.
 - **Health**: `/api/hosaka/health` → `{ok, home, piper}`, 200 if EITHER answers (glados alone is still ok), else 503. Liveness (`_live`) is a real `/v1/voices` response, **never a bound port** — the tunnel listener stays bound with the home box off. `/hosaka` shows "Wai's GPU offline -- glados only" when `home` is false (`applyHealth` in `tts.js`). Probe timeouts: 3s (`_live`), 5s (voices), 4s (mode fetch), 15s (mode switch).
 - **Load the models before timing anything** (`POST /api/hosaka/mode {"action":"homo"}`):
   otherwise the number is the cold load, not the voice.
