@@ -83,12 +83,13 @@ All share `web/hosaka-audio.js` (`HosakaAudio.createPlayer()`): `AudioContext`, 
 | `/tarot` reader | `tarot-voice.js` | `nicole` | kokoro | **home GPU box** |
 | Exec panel + bubble | `exec-voice.js` / `exec-voice-listener.js` | `glados` | piper | **this droplet** |
 
-**The clone sliders on `/hosaka` follow the voice** (2027-01-02): picking a clone voice sets
-intensity, guidance and randomness to what was last set by hand for it in this browser
+**The sliders on `/hosaka` follow the voice** (2027-01-02): picking a voice sets speed, and for a
+clone intensity, guidance and randomness to what was last set by hand for it in this browser
 (`localStorage`), else to its `cb_params` in the voice list, else to the page's own 0.85 / 0.75 /
 0.15. Charlie (`rvc`) always gets the page's own: her `cb_params` (0.4 / 0.5 / 0.3) serve callers
 that send no knobs, and would change how she sounds here. A hand-set value goes when the voice's
-default changes. Pinned in
+default changes. Speed works the same way: a `chatterbox` voice brings its `speed` from the list
+(Clank 1.2), every other voice starts at the page's 1.1, and Charlie is capped there. Pinned in
 `tests/test_hosaka_knobs_browser.py`.
 
 **The last column is the difference that matters.** Exec keeps its voice with the home machine asleep; only `/tarot` speaks from the tunnel and can lose its voice (§14d, §14e).

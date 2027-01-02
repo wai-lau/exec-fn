@@ -1,4 +1,4 @@
-"""The voice list on /hosaka, and the clone sliders that follow the picked voice: its own defaults
+"""The voice list on /hosaka, and the sliders that follow the picked voice: its own defaults
 from the list, or what was last set by hand for it (WebKit / playwright). The list is made up here.
 
     .venv/bin/pytest tests/test_hosaka_knobs_browser.py -q
@@ -18,13 +18,14 @@ PAGE = ["0.85", "0.75", "0.15"]         # what the page itself starts with
 CLANK = {"exaggeration": 0.5, "cfg_weight": 0.6, "temperature": 0.3}
 
 
-def _voices(clank=CLANK):
+def _voices(clank=CLANK, speed=1.2):
     return [
         {"id": "glados", "backend": "piper", "home": False, "cb": False, "cb_params": None},
         {"id": "nicole", "backend": "kokoro", "cb": False, "cb_params": None},
-        {"id": "charlie", "backend": "rvc", "cb": True,
+        {"id": "charlie", "backend": "rvc", "cb": True, "speed": 0.9,
          "cb_params": {"exaggeration": 0.4, "cfg_weight": 0.5, "temperature": 0.3}},
-        {"id": "clank", "backend": "chatterbox", "cb": True, "cb_params": clank}]
+        {"id": "clank", "backend": "chatterbox", "cb": True, "cb_params": clank,
+         "speed": speed}]
 
 
 @pytest.fixture
@@ -126,6 +127,38 @@ def test_without_storage_the_sliders_still_follow(hosaka):
     assert knobs(hosaka) == ["0.5", "0.6", "0.5"]
     pick(hosaka, "charlie")
     assert knobs(hosaka) == PAGE
+
+
+def speed(page):
+    value, shown, sent = page.evaluate("""() => [document.getElementById("tts-speed").value,
+        document.getElementById("tts-speed-val").textContent, params().speed]""")
+    assert float(value) == float(shown) == sent
+    return sent
+
+
+def test_a_chatterbox_voice_brings_its_own_speed_and_the_others_keep_the_pages(hosaka):
+    assert speed(hosaka) == 1.1             # Charlie: the page's, not the list's 0.9
+    for voice, want in (("clank", 1.2), ("nicole", 1.1), ("clank", 1.2), ("charlie", 1.1),
+                        ("clank", 1.2), ("glados", 1.1)):
+        pick(hosaka, voice)
+        assert speed(hosaka) == want, voice
+
+
+def test_a_hand_set_speed_stays_with_its_voice(hosaka):
+    for voice, value in (("clank", "1.5"), ("nicole", "0.8")):
+        pick(hosaka, voice)
+        move(hosaka, "speed", value)
+    hosaka.load()
+    for voice, want in (("charlie", 1.1), ("clank", 1.5), ("nicole", 0.8)):
+        pick(hosaka, voice)
+        assert speed(hosaka) == want, voice
+
+
+def test_a_chatterbox_voice_without_a_speed_plays_at_the_pages(hosaka):
+    hosaka.voices = _voices(speed=None)
+    hosaka.load()
+    pick(hosaka, "clank")
+    assert speed(hosaka) == 1.1
 
 
 # ── the list ─────────────────────────────────────────────────────────────────

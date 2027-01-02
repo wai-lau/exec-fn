@@ -49,10 +49,10 @@ const voiceGain = () => VOICE_GAIN[$("tts-voice").value] ?? 1.0;
 const SPEED_CAP = { charlie: 1.1 };
 const applyVolume = () => player.setVolume(parseFloat($("tts-volume").value) * voiceGain());
 
-// The clone sliders follow the voice: what was last set by hand for it, else its own defaults from
-// the voice list (`cb_params`), else the page's. A hand-set value is kept in this browser with the
-// default it replaced, and is dropped when that default changes.
-const CLONE_IDS = ["exaggeration", "cfg_weight", "temperature"];
+// The sliders follow the voice (the clone ones only for a clone): what was last set by hand for it,
+// else its own defaults from the voice list (`cb_params`, `speed`), else the page's. A hand-set
+// value is kept in this browser with the default it replaced, and is dropped when that default
+// changes.
 const KNOBS_KEY = "hosaka-knobs";
 let knobsVoice = null; // whose values the sliders show
 
@@ -71,10 +71,10 @@ function voiceDefault(name) {
 
 function applyVoiceKnobs() {
   const voice = $("tts-voice").value;
-  if (voice === knobsVoice || !selectedIsClone()) return;
+  if (voice === knobsVoice) return;
   knobsVoice = voice;
   const saved = savedKnobs()[voice] || {};
-  for (const name of CLONE_IDS) {
+  for (const name of selectedIsClone() ? PARAM_IDS : ["speed"]) {
     const el = $("tts-" + name);
     const def = voiceDefault(name);
     el.value = saved[name]?.def === def ? saved[name].value : def;
@@ -250,7 +250,9 @@ async function loadVoices() {
     // Authoritative chatterbox-clone flag from the upstream, when present.
     if (v.cb != null) o.dataset.cb = v.cb ? "1" : "0";
     // Charlie (rvc) keeps the page's own values: her `cb_params` are for callers that send none.
-    if (v.cb_params && v.backend === "chatterbox") o.dataset.params = JSON.stringify(v.cb_params);
+    if (v.backend === "chatterbox") {
+      o.dataset.params = JSON.stringify({ ...v.cb_params, speed: v.speed });
+    }
     sel.appendChild(o);
   }
   const all = [...sel.options];
@@ -276,19 +278,10 @@ function selectedIsClone() {
 // Dim the clone knobs for non-Chatterbox voices (kokoro/piper honor only speed).
 function reflectBackend() {
   $("tts-cb").classList.toggle("off", !selectedIsClone());
+  // The cap first: a slider takes no value above its max.
+  $("tts-speed").max = SPEED_CAP[$("tts-voice").value] ?? 2;
   applyVoiceKnobs();
   applyVolume(); // re-trim for the newly selected voice
-  applySpeedCap(); // charlie degrades past 1.1x
-}
-
-function applySpeedCap() {
-  const el = $("tts-speed");
-  const cap = SPEED_CAP[$("tts-voice").value] ?? 2;
-  el.max = cap;
-  if (parseFloat(el.value) > cap) {
-    el.value = cap;
-    $("tts-speed-val").textContent = parseFloat(el.value).toFixed(2);
-  }
 }
 
 function wireKnobs() {
@@ -301,7 +294,7 @@ function wireKnobs() {
     el.addEventListener("input", () => {
       show();
       if (name === "volume") applyVolume();
-      if (CLONE_IDS.includes(name)) keepKnob(name);
+      else keepKnob(name);
     });
     show();
   }
