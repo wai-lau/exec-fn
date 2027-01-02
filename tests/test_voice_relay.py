@@ -97,7 +97,7 @@ def test_a_stranger_is_turned_away(relay, path):
 def test_each_voice_goes_to_its_own_backend_and_the_sound_comes_back(relay, monkeypatch):
     monkeypatch.setenv("GPU_MODE_TOKEN", "made-up")
     with relay.websocket_connect("/ws/hosaka", headers=OWNER) as ws:
-        for text, voice in (("one", "nicole"), ("two", "glados"), ("three", "nicole")):
+        for text, voice in (("one", "nicole"), ("two", "glados"), ("three", "charlie_fast")):
             _say(ws, text, voice)
             assert ws.receive_bytes() == text.encode()
             assert ws.receive_text() == END

@@ -28,7 +28,8 @@ const PARAM_IDS = ["exaggeration", "cfg_weight", "temperature", "speed"];
 // underneath. kokoro/piper honor only speed. When the upstream sends `cb` per
 // voice (authoritative), that wins -- see reflectBackend().
 const CLONE_BACKENDS = new Set(["chatterbox", "rvc"]);
-const PIPER_BACKENDS = new Set(["piper"]);
+
+const DEFAULT_VOICES = ["charlie_fast", "charlie"];
 
 // Per-voice loudness trim so every voice's default lands at ~80% of the clipping
 // limit (output peak ~0.8) at volume knob 1.0. Effective gain = volume knob *
@@ -178,14 +179,15 @@ const wave = (() => {
   };
 })();
 
-function backendLive(backend) {
-  return PIPER_BACKENDS.has(backend) ? health.piper : health.home;
+// Only glados lives on the droplet; every other voice needs the home box (`home` in the list).
+function voiceLive(option) {
+  return option.dataset.home === "0" ? health.piper : health.home;
 }
 
 function applyHealth() {
   const sel = $("tts-voice");
   for (const o of sel.options) {
-    o.disabled = !backendLive(o.dataset.backend);
+    o.disabled = !voiceLive(o);
   }
   // If the selected voice's upstream just went down, move to a live one.
   const cur = sel.selectedOptions[0];
@@ -194,7 +196,7 @@ function applyHealth() {
     if (live) live.selected = true;
   }
   const liveSel = sel.selectedOptions[0];
-  if (liveSel && backendLive(liveSel.dataset.backend)) {
+  if (liveSel && voiceLive(liveSel)) {
     setBtn("Speak", true);
     setStatus(health.home ? "" : "Wai's GPU offline -- glados only");
   } else {
@@ -213,8 +215,12 @@ async function checkHealth() {
   } catch {
     health = { ok: false, home: false, piper: false };
   }
+  // Loaded while the home box was away: its voices are not in the list yet.
+  if (listed && health.home && !$("tts-voice").querySelector('[data-home="1"]')) await loadVoices();
   applyHealth();
 }
+
+let listed = false; // the first answer is in
 
 async function loadVoices() {
   const sel = $("tts-voice");
@@ -224,40 +230,29 @@ async function loadVoices() {
   } catch {
     voices = [];
   }
+  listed = true;
   if (!voices.length) {
     sel.innerHTML = '<option value="nicole">nicole</option>';
     return;
   }
-  const groups = {};
-  for (const v of voices) (groups[v.backend] ||= []).push(v);
-  const labels = {
-    kokoro: "kokoro (realtime)",
-    chatterbox: "chatterbox (clone)",
-    rvc: "rvc (chatterbox clone + voice conversion)",
-    piper: "piper",
-  };
   sel.innerHTML = "";
-  for (const backend of Object.keys(groups)) {
-    const og = document.createElement("optgroup");
-    og.label = labels[backend] || backend;
-    for (const v of groups[backend]) {
-      const o = document.createElement("option");
-      o.value = v.id;
-      o.dataset.backend = v.backend;
-      // Authoritative chatterbox-clone flag from the upstream, when present.
-      if (v.cb != null) o.dataset.cb = v.cb ? "1" : "0";
-      // Charlie (rvc) keeps the page's own values: her `cb_params` are for callers that send none.
-      if (v.cb_params && v.backend === "chatterbox") o.dataset.params = JSON.stringify(v.cb_params);
-      o.textContent = v.id;
-      og.appendChild(o);
-    }
-    sel.appendChild(og);
+  const label = (v) => v.name || v.id;
+  for (const v of voices.sort((a, b) => label(a).localeCompare(label(b)))) {
+    const o = document.createElement("option");
+    o.value = v.id;
+    o.textContent = label(v);
+    o.dataset.backend = v.backend;
+    o.dataset.home = v.home === false ? "0" : "1";
+    // Authoritative chatterbox-clone flag from the upstream, when present.
+    if (v.cb != null) o.dataset.cb = v.cb ? "1" : "0";
+    // Charlie (rvc) keeps the page's own values: her `cb_params` are for callers that send none.
+    if (v.cb_params && v.backend === "chatterbox") o.dataset.params = JSON.stringify(v.cb_params);
+    sel.appendChild(o);
   }
-  // Charlie (chatterbox clone + RVC) is the headline voice -- default to it
-  // when the upstream offers it; fall back to the first listed voice otherwise.
-  const def = [...sel.options].find((o) => o.value === "charlie");
+  // Charlie is the headline voice, the fast one first; else the first one listed.
+  const byId = (id) => [...sel.options].find((o) => o.value === id);
+  const def = DEFAULT_VOICES.map(byId).find(Boolean);
   if (def) def.selected = true;
-  sel.addEventListener("change", () => { reflectBackend(); applyHealth(); });
   reflectBackend();
   applyHealth();
 }
@@ -363,6 +358,7 @@ function mountPresence() {
 window.addEventListener("DOMContentLoaded", () => {
   wireKnobs();
   applyVolume();
+  $("tts-voice").addEventListener("change", applyHealth);
   loadVoices();
   wave.start(); // always-on scope -- flat baseline until audio plays
   checkHealth(); // before the cosmetics -- Speak must never wait on them

@@ -23,15 +23,20 @@ def test_pick_upstream_non_dict_defaults_home():
     assert pick_upstream("garbage", "home:1", "piper:1") == "home:1"
 
 
-def test_merge_voices_keeps_piper_from_piper_and_rest_from_home():
+def test_a_piper_voice_of_the_home_box_goes_home():
+    req = {"backend": "piper", "voice": "charlie_fast"}
+    assert pick_upstream(req, "home:1", "piper:1") == "home:1"
+    assert pick_upstream({"backend": "piper"}, "home:1", "piper:1") == "piper:1"
+
+
+def test_merge_voices_takes_glados_from_the_droplet_and_the_rest_from_home():
     piper = [{"id": "glados", "backend": "piper"}, {"id": "sneaky", "backend": "kokoro"}]
-    home = [{"id": "nicole", "backend": "kokoro"}, {"id": "glados", "backend": "piper"}]
-    out = merge_voices(piper, home)
-    pairs = [(v["id"], v["backend"]) for v in out]
-    assert ("glados", "piper") in pairs  # glados from the piper upstream
-    assert ("nicole", "kokoro") in pairs  # gpu voice from the home upstream
-    assert ("sneaky", "kokoro") not in pairs  # non-piper from piper upstream dropped
-    assert pairs.count(("glados", "piper")) == 1  # home's piper entry dropped (no dup)
+    home = [{"id": "nicole", "backend": "kokoro"}, {"id": "glados", "backend": "piper"},
+            {"id": "charlie_fast", "backend": "piper", "name": "Charlie (fast)"}]
+    assert [(v["id"], v["home"]) for v in merge_voices(piper, home)] == [
+        ("glados", False), ("nicole", True), ("charlie_fast", True)]
+    assert merge_voices(piper, home)[2]["name"] == "Charlie (fast)"
+    assert [v["id"] for v in merge_voices([], home)] == ["nicole", "charlie_fast"]
 
 
 # died_mid_utterance -- the proxy's terminal-frame guarantee. When a backend

@@ -24,19 +24,20 @@ def upstream_headers() -> dict:
     return {"Authorization": f"Bearer {token}"} if token else {}
 
 
-# Voices the droplet's piper serves. Matched by NAME as well as by backend, so
-# a request that names glados but carries no (or a wrong) backend still never
-# reaches the home box (owner rule, 2026-11-25: glados is always served by the
-# droplet, never by the home box). The home box advertises glados too.
-PIPER_VOICES = frozenset({"glados"})
+# The voices of the droplet's own piper. Matched by NAME: the home box has piper voices too
+# (charlie_fast, 2027-01-02), and it advertises glados as well, which never goes there, whatever
+# backend a request names (owner rule, 2026-11-25).
+DROPLET_VOICES = frozenset({"glados"})
 
 
 def pick_upstream(req, home: str, piper: str) -> str:
-    """Route one utterance to its backend's upstream. Glados (backend "piper",
-    or voice "glados" whatever the backend says) is served by the always-on
-    droplet container; every other voice goes to the home GPU box over the SSH
-    tunnel. A non-dict request defaults home."""
-    if isinstance(req, dict) and (req.get("backend") == "piper" or req.get("voice") in PIPER_VOICES):
+    """Route one utterance to its voice's upstream: glados to the always-on droplet container,
+    every other voice to the home box over the SSH tunnel, piper ones included. A "piper" request
+    that names no voice means glados. A non-dict request defaults home."""
+    if not isinstance(req, dict):
+        return home
+    voice = req.get("voice")
+    if voice in DROPLET_VOICES or (not voice and req.get("backend") == "piper"):
         return piper
     return home
 
@@ -55,10 +56,8 @@ def died_mid_utterance(conns: dict, busy: dict, url: str, upstream) -> bool:
 
 
 def merge_voices(piper_voices: list[dict], home_voices: list[dict]) -> list[dict]:
-    """Merge the two upstreams' voice lists: the piper voices come from the
-    always-on piper upstream, everything else from the home box. Filtering each
-    side by backend keeps glados authoritative on the droplet and avoids a
-    duplicate if the home box also happens to advertise piper."""
-    out = [v for v in piper_voices if v.get("backend") == "piper"]
-    out += [v for v in home_voices if v.get("backend") != "piper"]
+    """One list out of the two upstreams': glados from the droplet, every other voice from the home
+    box, each marked `home` (is it served there), so the page knows which one it depends on."""
+    out = [{**v, "home": False} for v in piper_voices if v.get("id") in DROPLET_VOICES]
+    out += [{**v, "home": True} for v in home_voices if v.get("id") not in DROPLET_VOICES]
     return out

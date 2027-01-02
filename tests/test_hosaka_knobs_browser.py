@@ -1,5 +1,5 @@
-"""The clone sliders on /hosaka follow the picked voice (WebKit / playwright): its own defaults from
-the voice list, or what was last set by hand for it. The voice list is made up here.
+"""The voice list on /hosaka, and the clone sliders that follow the picked voice: its own defaults
+from the list, or what was last set by hand for it (WebKit / playwright). The list is made up here.
 
     .venv/bin/pytest tests/test_hosaka_knobs_browser.py -q
 """
@@ -20,7 +20,7 @@ CLANK = {"exaggeration": 0.5, "cfg_weight": 0.6, "temperature": 0.3}
 
 def _voices(clank=CLANK):
     return [
-        {"id": "glados", "backend": "piper", "cb": False, "cb_params": None},
+        {"id": "glados", "backend": "piper", "home": False, "cb": False, "cb_params": None},
         {"id": "nicole", "backend": "kokoro", "cb": False, "cb_params": None},
         {"id": "charlie", "backend": "rvc", "cb": True,
          "cb_params": {"exaggeration": 0.4, "cfg_weight": 0.5, "temperature": 0.3}},
@@ -126,3 +126,42 @@ def test_without_storage_the_sliders_still_follow(hosaka):
     assert knobs(hosaka) == ["0.5", "0.6", "0.5"]
     pick(hosaka, "charlie")
     assert knobs(hosaka) == PAGE
+
+
+# ── the list ─────────────────────────────────────────────────────────────────
+FAST = {"id": "charlie_fast", "backend": "piper", "name": "Charlie (fast)", "home": True,
+        "cb": False, "cb_params": None}
+
+
+def listed(page):
+    return page.evaluate("""() => [...document.getElementById("tts-voice").options]
+        .map((o) => [o.value, o.textContent, o.disabled])""")
+
+
+def test_names_are_shown_and_the_fast_charlie_comes_first(hosaka):
+    hosaka.voices = [*_voices(), FAST]
+    hosaka.voices[2]["name"] = "Charlie (full sound)"
+    hosaka.load()
+    assert hosaka.locator("#tts-voice").input_value() == "charlie_fast"
+    assert [name for _, name, _ in listed(hosaka)] == [
+        "Charlie (fast)", "Charlie (full sound)", "clank", "glados", "nicole"]
+    assert hosaka.evaluate("selectedBackend()") == "piper" and not hosaka.evaluate(
+        "selectedIsClone()")
+
+
+def test_with_the_home_box_off_only_glados_can_be_picked(hosaka):
+    hosaka.voices = [*_voices(), FAST]
+    hosaka.health = {"ok": True, "home": False, "piper": True}
+    hosaka.load()
+    assert [voice for voice, _, off in listed(hosaka) if not off] == ["glados"]
+    assert hosaka.locator("#tts-voice").input_value() == "glados"
+
+
+def test_voices_that_come_back_join_the_list_without_a_reload(hosaka):
+    everything, hosaka.voices = hosaka.voices, _voices()[:1]
+    hosaka.health = {"ok": True, "home": False, "piper": True}
+    hosaka.load()
+    assert [voice for voice, _, _ in listed(hosaka)] == ["glados"]
+    hosaka.voices, hosaka.health = everything, {"ok": True, "home": True, "piper": True}
+    hosaka.evaluate("checkHealth()")
+    assert len(listed(hosaka)) == 4 and hosaka.locator("#tts-voice").input_value() == "charlie"
