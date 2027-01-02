@@ -31,13 +31,14 @@ const CLONE_BACKENDS = new Set(["chatterbox", "rvc"]);
 
 const DEFAULT_VOICES = ["charlie_fast", "charlie"];
 
-// Per-voice loudness trim so every voice's default lands at ~80% of the clipping
-// limit (output peak ~0.8) at volume knob 1.0. Effective gain = volume knob *
-// this trim, so gain = 0.8 / (voice's measured worst-case peak): nicole peaks
-// ~0.59 (kokoro, quiet) -> 1.35; glados ~1.01 (piper, hot) -> 0.79; charlie
-// ~0.83 (rvc clone) -> 0.97. Unknown voices fall back to 1.0.
+// Per-voice loudness trim so every voice's default lands at ~80% of the clipping limit (output
+// peak ~0.8) at volume knob 1.0. Effective gain = volume knob * this trim, so gain = 0.8 /
+// (voice's measured worst-case peak): nicole peaks ~0.59 (kokoro, quiet) -> 1.35; glados ~1.01
+// (piper, hot) -> 0.79; charlie ~0.83 (rvc clone) -> 0.97; the other piper voices 1.0, as
+// glados; clank_cb 0.87. Unknown voices fall back to 1.0.
 const VOICE_GAIN = {
-  nicole: 1.35, glados: 0.79, charlie: 0.97,
+  nicole: 1.35, glados: 0.79, charlie: 0.97, clank_cb: 0.92,
+  charlie_fast: 0.79, clank_fast: 0.79,
 };
 const voiceGain = () => VOICE_GAIN[$("tts-voice").value] ?? 1.0;
 
