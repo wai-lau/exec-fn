@@ -41,7 +41,6 @@ const isFast = (o) => o.value.endsWith("_fast");
 // glados; clank_cb 0.87. Unknown voices fall back to 1.0.
 const VOICE_GAIN = {
   nicole: 1.35, glados: 0.79, charlie: 0.97, clank_cb: 0.92,
-  clank_fast: 0.79,
 };
 const voiceGain = () => VOICE_GAIN[$("tts-voice").value] ?? 1.0;
 
